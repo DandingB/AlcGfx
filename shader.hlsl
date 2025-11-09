@@ -1,0 +1,51 @@
+struct VertexInput
+{
+    float3 position : POSITION;
+    float2 texcoord : TEXCOORD0;
+};
+
+struct VertexOutput
+{
+    float4 position : SV_POSITION;
+    float2 texcoord : TEXCOORD0;
+};
+
+// Constant buffer with transformation matrices ------------------------
+
+cbuffer TransformationData : register(b0)
+{
+    float4x4 modelMatrix;
+    float4x4 viewMatrix;
+    float4x4 perspectiveMatrix;
+};
+
+
+// Vertex shader -------------------------------------------------------
+
+VertexOutput VSMain(VertexInput input)
+{
+    VertexOutput output;
+
+
+    float4 worldPos = mul(modelMatrix, float4(input.position, 1.0f));
+    float4 viewPos  = mul(viewMatrix, worldPos);
+    float4 clipPos  = mul(perspectiveMatrix, viewPos);
+
+    //float4 test = mul(mul(mul(perspectiveMatrix, viewMatrix), modelMatrix ), float4(input.position, 1.0f));
+
+    output.position = clipPos;
+    output.texcoord = input.texcoord;
+
+    return output;
+}
+
+// Pixel shader --------------------------------------------------------
+
+Texture2D<float4> colorTexture : register(t0);
+SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
+
+float4 PSMain(VertexOutput input) : SV_TARGET
+{
+    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
+    return colorSample;
+}
