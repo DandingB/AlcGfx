@@ -28,13 +28,15 @@ compile:
 compileshaders:
 	dxc -T vs_6_0 -E VSMain -spirv -Fo ./temp/shaderVS.spv shader.hlsl
 	dxc -T ps_6_0 -E PSMain -spirv -Fo ./temp/shaderPS.spv shader.hlsl
+	dxc -T cs_6_0 -E generateImage -spirv -Fo ./temp/shadercompute.spv shadercompute.hlsl
 
 	spirv-cross ./temp/shaderVS.spv --msl > ./temp/shaderVS.metal --msl-decoration-binding --msl-version 20100
 	spirv-cross ./temp/shaderPS.spv --msl > ./temp/shaderPS.metal --msl-decoration-binding --msl-version 20100
+	spirv-cross ./temp/shadercompute.spv --msl > ./temp/shadercompute.metal --msl-decoration-binding --msl-version 20100
 
 	xcrun -sdk macosx metal -o ./temp/shaderVS.ir  -c ./temp/shaderVS.metal
 	xcrun -sdk macosx metal -o ./temp/shaderPS.ir  -c ./temp/shaderPS.metal
-	xcrun -sdk macosx metal -o ./temp/shadercompute.ir  -c ./shadercompute.metal
+	xcrun -sdk macosx metal -o ./temp/shadercompute.ir  -c ./temp/shadercompute.metal
 
 	xcrun -sdk macosx metallib -o ./bin/shader.metallib ./temp/shaderVS.ir ./temp/shaderPS.ir
 	xcrun -sdk macosx metallib -o ./bin/shadercompute.metallib ./temp/shadercompute.ir
