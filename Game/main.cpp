@@ -173,33 +173,33 @@ public:
 
         AlcBindingLayout bindingLayout2D = 
         {
-            { AlcResourceType::Texture, AlcShaderStage::Pixel, 0 },
+            { AlcResourceType::Texture, AlcResourceAccess::Read, AlcShaderStage::Pixel, 0 },
         };
 
 
         AlcBindingLayout bindingLayout = 
         {
-            { AlcResourceType::Buffer, AlcShaderStage::Vertex, 0 },
-            { AlcResourceType::Texture, AlcShaderStage::Pixel, 0 },
+            { AlcResourceType::Buffer, AlcResourceAccess::Read, AlcShaderStage::Vertex, 0 },
+            { AlcResourceType::Texture, AlcResourceAccess::Read, AlcShaderStage::Pixel, 0 },
         };
 
         AlcBindingLayout computeBindingLayout = 
         {
-            { AlcResourceType::Texture, AlcShaderStage::Compute, 0 },
-            { AlcResourceType::Buffer, AlcShaderStage::Compute, 0 },
+            { AlcResourceType::Texture, AlcResourceAccess::ReadWrite, AlcShaderStage::Compute, 0 },
+            { AlcResourceType::Buffer, AlcResourceAccess::Read, AlcShaderStage::Compute, 0 },
         };
 
         {
-            AlcShader* vs1 = device->CreateShader(L"./_BUILD/shader2DVS.metallib", L"VSMain");
-            AlcShader* ps1 = device->CreateShader(L"./_BUILD/shader2DPS.metallib", L"PSMain");
+            AlcShader* vs1 = device->CreateShader(L"shader2DVS.bin", "VSMain");
+            AlcShader* ps1 = device->CreateShader(L"shader2DPS.bin", "PSMain");
             pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, vs1, ps1);
             fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
             memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
         }
         
 
-        AlcShader* vs1 = device->CreateShader(L"./_BUILD/shaderVS.metallib", L"VSMain");
-        AlcShader* ps1 = device->CreateShader(L"./_BUILD/shaderPS.metallib", L"PSMain");
+        AlcShader* vs1 = device->CreateShader(L"shaderVS.bin", "VSMain");
+        AlcShader* ps1 = device->CreateShader(L"shaderPS.bin", "PSMain");
         pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, vs1, ps1);
         
         vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
@@ -207,7 +207,7 @@ public:
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
-        AlcShader* cs1 = device->CreateShader(L"./_BUILD/shadercompute.metallib", L"generateImage");
+        AlcShader* cs1 = device->CreateShader(L"shadercompute.bin", "generateImage");
         computePipelineState = device->CreateComputePipelineState(computeBindingLayout, cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
@@ -222,7 +222,7 @@ public:
             desc.arraySize = 1;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::RenderTarget;
+            desc.usage = AlcTextureUsage::DepthStencil;
             desc.access = Private;
             depthBuffer = device->CreateTexture(&desc);
         }
@@ -257,29 +257,29 @@ public:
         }
 
         {
-            ImageRGBA8 img;
-            if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
-            {
-                fprintf(stderr, "Failed to load image.\n");
-                return;
-            }
+            //ImageRGBA8 img;
+            //if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
+            //{
+            //    fprintf(stderr, "Failed to load image.\n");
+            //    return;
+            //}
 
-            AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM_SRGB;
-            desc.width = img.width;
-            desc.height = img.height;
-            desc.depth = 1;
-            desc.arraySize = 1;
-            desc.sampleCount = 1;
-            desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::ShaderRead;
-            desc.access = Private;
-            texture1 = device->CreateTexture(&desc);
+            //AlcTextureDesc desc;
+            //desc.type = AlcTextureDesc::TextureType2D;
+            //desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM_SRGB;
+            //desc.width = img.width;
+            //desc.height = img.height;
+            //desc.depth = 1;
+            //desc.arraySize = 1;
+            //desc.sampleCount = 1;
+            //desc.mipmapLevelCount = 1;
+            //desc.usage = AlcTextureUsage::ShaderRead;
+            //desc.access = Private;
+            //texture1 = device->CreateTexture(&desc);
 
-            device->CopyToTexture(texture1, img.pixels);
-            
-            free_image(&img);
+            //device->CopyToTexture(texture1, img.pixels);
+            //
+            //free_image(&img);
         }
 
         {

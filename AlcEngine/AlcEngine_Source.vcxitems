@@ -15,11 +15,15 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)application\Application.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)platform\Platform_win.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)application\Application.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxBase.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputComponent.h" />

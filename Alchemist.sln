@@ -14,6 +14,9 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game1", "Game\Game1.vcxitems", "{2A4F9DE7-F37F-4BFF-9CC5-E02793AC89B1}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game1_Windows", "Game\Game1_Windows.vcxproj", "{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}"
+	ProjectSection(ProjectDependencies) = postProject
+		{70FDE4C6-3608-4833-90DF-B605804D2D14} = {70FDE4C6-3608-4833-90DF-B605804D2D14}
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

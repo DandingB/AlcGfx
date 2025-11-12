@@ -12,7 +12,12 @@ default: compile
 compile:
 	$(CXX) main.cpp $(LIBS) $(FLAGS) -o App.exe
 
-
+compileshaders:
+	./dxc/dxc -T vs_6_0 -E VSMain -Fo ./Game/shaderVS.bin ./Game/shader.hlsl
+	./dxc/dxc -T ps_6_0 -E PSMain -Fo ./Game/shaderPS.bin ./Game/shader.hlsl
+	./dxc/dxc -T vs_6_0 -E VSMain -Fo ./Game/shader2DVS.bin ./Game/shader2D.hlsl
+	./dxc/dxc -T ps_6_0 -E PSMain -Fo ./Game/shader2DPS.bin ./Game/shader2D.hlsl
+	./dxc/dxc -T cs_6_0 -E generateImage -Fo ./Game/shadercompute.bin ./Game/shadercompute.hlsl
 else
 
 

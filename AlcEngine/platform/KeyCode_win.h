@@ -1,359 +1,342 @@
 #pragma once
 #include "KeyCode.h"
+#include <Windows.h>
 
-// Windows virtual-key (VK_*) to your KeyCode.
-// Index with a BYTE (0x00..0xFF). Values not listed remain KeyCode::Unknown.
-//
-// Example usage:
-//   KeyCode kc = g_winVkToKeyCode[static_cast<uint8_t>(vk)];
-//
-constexpr InputCode g_winVkToInputCode[256] = 
+// Windows VK -> InputCode
+// vk is typically WPARAM from WM_KEYDOWN / WM_SYSKEYDOWN.
+inline InputCode fromWinVk(int vk)
 {
-    // 0x00 – 0x07: mouse / undefined => Unknown
+    switch (vk)
+    {
+        // Basic control / navigation
+    case VK_BACK:      return InputCode::Backspace;
+    case VK_TAB:       return InputCode::Tab;
+    case VK_RETURN:    return InputCode::Enter;
+    case VK_PAUSE:     return InputCode::Pause;
+    case VK_CAPITAL:   return InputCode::CapsLock;
+    case VK_ESCAPE:    return InputCode::Escape;
+    case VK_SPACE:     return InputCode::Space;
+    case VK_PRIOR:     return InputCode::PageUp;
+    case VK_NEXT:      return InputCode::PageDown;
+    case VK_END:       return InputCode::End;
+    case VK_HOME:      return InputCode::Home;
+    case VK_LEFT:      return InputCode::ArrowLeft;
+    case VK_UP:        return InputCode::ArrowUp;
+    case VK_RIGHT:     return InputCode::ArrowRight;
+    case VK_DOWN:      return InputCode::ArrowDown;
+    case VK_SNAPSHOT:  return InputCode::PrintScreen;
+    case VK_INSERT:    return InputCode::Insert;
+    case VK_DELETE:    return InputCode::Delete;
 
-    [0x08] = InputCode::Backspace,   // VK_BACK
-    [0x09] = InputCode::Tab,         // VK_TAB
-    [0x0C] = InputCode::Unknown,     // VK_CLEAR (usually numpad 5 w/ NumLock off)
-    [0x0D] = InputCode::Enter,       // VK_RETURN
+        // Main digit row
+    case '0':          return InputCode::Digit0;
+    case '1':          return InputCode::Digit1;
+    case '2':          return InputCode::Digit2;
+    case '3':          return InputCode::Digit3;
+    case '4':          return InputCode::Digit4;
+    case '5':          return InputCode::Digit5;
+    case '6':          return InputCode::Digit6;
+    case '7':          return InputCode::Digit7;
+    case '8':          return InputCode::Digit8;
+    case '9':          return InputCode::Digit9;
 
-    // 0x10–0x12 generic Shift/Ctrl/Alt (better to use left/right below)
-    [0x10] = InputCode::Unknown,     // VK_SHIFT
-    [0x11] = InputCode::Unknown,     // VK_CONTROL
-    [0x12] = InputCode::Unknown,     // VK_MENU (Alt)
+        // Letters
+    case 'A':          return InputCode::A;
+    case 'B':          return InputCode::B;
+    case 'C':          return InputCode::C;
+    case 'D':          return InputCode::D;
+    case 'E':          return InputCode::E;
+    case 'F':          return InputCode::F;
+    case 'G':          return InputCode::G;
+    case 'H':          return InputCode::H;
+    case 'I':          return InputCode::I;
+    case 'J':          return InputCode::J;
+    case 'K':          return InputCode::K;
+    case 'L':          return InputCode::L;
+    case 'M':          return InputCode::M;
+    case 'N':          return InputCode::N;
+    case 'O':          return InputCode::O;
+    case 'P':          return InputCode::P;
+    case 'Q':          return InputCode::Q;
+    case 'R':          return InputCode::R;
+    case 'S':          return InputCode::S;
+    case 'T':          return InputCode::T;
+    case 'U':          return InputCode::U;
+    case 'V':          return InputCode::V;
+    case 'W':          return InputCode::W;
+    case 'X':          return InputCode::X;
+    case 'Y':          return InputCode::Y;
+    case 'Z':          return InputCode::Z;
 
-    [0x13] = InputCode::Pause,       // VK_PAUSE
-    [0x14] = InputCode::CapsLock,    // VK_CAPITAL
+        // Windows / menu
+    case VK_LWIN:      return InputCode::LeftSuper;
+    case VK_RWIN:      return InputCode::RightSuper;
+    case VK_APPS:      return InputCode::Menu;
 
-    [0x1B] = InputCode::Escape,      // VK_ESCAPE
+        // Numpad
+    case VK_NUMPAD0:   return InputCode::Numpad0;
+    case VK_NUMPAD1:   return InputCode::Numpad1;
+    case VK_NUMPAD2:   return InputCode::Numpad2;
+    case VK_NUMPAD3:   return InputCode::Numpad3;
+    case VK_NUMPAD4:   return InputCode::Numpad4;
+    case VK_NUMPAD5:   return InputCode::Numpad5;
+    case VK_NUMPAD6:   return InputCode::Numpad6;
+    case VK_NUMPAD7:   return InputCode::Numpad7;
+    case VK_NUMPAD8:   return InputCode::Numpad8;
+    case VK_NUMPAD9:   return InputCode::Numpad9;
 
-    [0x20] = InputCode::Space,       // VK_SPACE
-    [0x21] = InputCode::PageUp,      // VK_PRIOR
-    [0x22] = InputCode::PageDown,    // VK_NEXT
-    [0x23] = InputCode::End,         // VK_END
-    [0x24] = InputCode::Home,        // VK_HOME
-    [0x25] = InputCode::ArrowLeft,   // VK_LEFT
-    [0x26] = InputCode::ArrowUp,     // VK_UP
-    [0x27] = InputCode::ArrowRight,  // VK_RIGHT
-    [0x28] = InputCode::ArrowDown,   // VK_DOWN
-    [0x2C] = InputCode::PrintScreen, // VK_SNAPSHOT
-    [0x2D] = InputCode::Insert,      // VK_INSERT
-    [0x2E] = InputCode::Delete,      // VK_DELETE
+    case VK_MULTIPLY:  return InputCode::NumpadMultiply;
+    case VK_ADD:       return InputCode::NumpadAdd;
+    case VK_SEPARATOR: return InputCode::Unknown;        // rarely used
+    case VK_SUBTRACT:  return InputCode::NumpadSubtract;
+    case VK_DECIMAL:   return InputCode::NumpadDecimal;
+    case VK_DIVIDE:    return InputCode::NumpadDivide;
 
-    // Number row (main keyboard): '0'–'9' → Digit0..Digit9
-    [0x30] = InputCode::Digit0,
-    [0x31] = InputCode::Digit1,
-    [0x32] = InputCode::Digit2,
-    [0x33] = InputCode::Digit3,
-    [0x34] = InputCode::Digit4,
-    [0x35] = InputCode::Digit5,
-    [0x36] = InputCode::Digit6,
-    [0x37] = InputCode::Digit7,
-    [0x38] = InputCode::Digit8,
-    [0x39] = InputCode::Digit9,
+        // Function keys
+    case VK_F1:        return InputCode::F1;
+    case VK_F2:        return InputCode::F2;
+    case VK_F3:        return InputCode::F3;
+    case VK_F4:        return InputCode::F4;
+    case VK_F5:        return InputCode::F5;
+    case VK_F6:        return InputCode::F6;
+    case VK_F7:        return InputCode::F7;
+    case VK_F8:        return InputCode::F8;
+    case VK_F9:        return InputCode::F9;
+    case VK_F10:       return InputCode::F10;
+    case VK_F11:       return InputCode::F11;
+    case VK_F12:       return InputCode::F12;
+    case VK_F13:       return InputCode::F13;
+    case VK_F14:       return InputCode::F14;
+    case VK_F15:       return InputCode::F15;
+    case VK_F16:       return InputCode::F16;
+    case VK_F17:       return InputCode::F17;
+    case VK_F18:       return InputCode::F18;
+    case VK_F19:       return InputCode::F19;
+    case VK_F20:       return InputCode::F20;
+    case VK_F21:       return InputCode::F21;
+    case VK_F22:       return InputCode::F22;
+    case VK_F23:       return InputCode::F23;
+    case VK_F24:       return InputCode::F24;
 
-    // Letters: VK_A..VK_Z (0x41..0x5A)
-    [0x41] = InputCode::A,
-    [0x42] = InputCode::B,
-    [0x43] = InputCode::C,
-    [0x44] = InputCode::D,
-    [0x45] = InputCode::E,
-    [0x46] = InputCode::F,
-    [0x47] = InputCode::G,
-    [0x48] = InputCode::H,
-    [0x49] = InputCode::I,
-    [0x4A] = InputCode::J,
-    [0x4B] = InputCode::K,
-    [0x4C] = InputCode::L,
-    [0x4D] = InputCode::M,
-    [0x4E] = InputCode::N,
-    [0x4F] = InputCode::O,
-    [0x50] = InputCode::P,
-    [0x51] = InputCode::Q,
-    [0x52] = InputCode::R,
-    [0x53] = InputCode::S,
-    [0x54] = InputCode::T,
-    [0x55] = InputCode::U,
-    [0x56] = InputCode::V,
-    [0x57] = InputCode::W,
-    [0x58] = InputCode::X,
-    [0x59] = InputCode::Y,
-    [0x5A] = InputCode::Z,
+    case VK_NUMLOCK:   return InputCode::NumLock;
+    case VK_SCROLL:    return InputCode::ScrollLock;
 
-    // Windows / Menu keys
-    [0x5B] = InputCode::LeftSuper,   // VK_LWIN
-    [0x5C] = InputCode::RightSuper,  // VK_RWIN
-    [0x5D] = InputCode::Menu,        // VK_APPS
+        // Left/right modifiers
+    case VK_LSHIFT:    return InputCode::LeftShift;
+    case VK_RSHIFT:    return InputCode::RightShift;
+    case VK_LCONTROL:  return InputCode::LeftCtrl;
+    case VK_RCONTROL:  return InputCode::RightCtrl;
+    case VK_LMENU:     return InputCode::LeftAlt;
+    case VK_RMENU:     return InputCode::RightAlt;
 
-    // Numpad 0..9
-    [0x60] = InputCode::Numpad0,     // VK_NUMPAD0
-    [0x61] = InputCode::Numpad1,
-    [0x62] = InputCode::Numpad2,
-    [0x63] = InputCode::Numpad3,
-    [0x64] = InputCode::Numpad4,
-    [0x65] = InputCode::Numpad5,
-    [0x66] = InputCode::Numpad6,
-    [0x67] = InputCode::Numpad7,
-    [0x68] = InputCode::Numpad8,
-    [0x69] = InputCode::Numpad9,
+        // Browser keys
+    case VK_BROWSER_BACK:      return InputCode::BrowserBack;
+    case VK_BROWSER_FORWARD:   return InputCode::BrowserForward;
+    case VK_BROWSER_REFRESH:   return InputCode::BrowserRefresh;
+    case VK_BROWSER_STOP:      return InputCode::BrowserStop;
+    case VK_BROWSER_SEARCH:    return InputCode::BrowserSearch;
+    case VK_BROWSER_FAVORITES: return InputCode::BrowserFavorites;
+    case VK_BROWSER_HOME:      return InputCode::BrowserHome;
 
-    [0x6A] = InputCode::NumpadMultiply, // VK_MULTIPLY
-    [0x6B] = InputCode::NumpadAdd,      // VK_ADD
-    [0x6C] = InputCode::Unknown,        // VK_SEPARATOR
-    [0x6D] = InputCode::NumpadSubtract, // VK_SUBTRACT
-    [0x6E] = InputCode::NumpadDecimal,  // VK_DECIMAL
-    [0x6F] = InputCode::NumpadDivide,   // VK_DIVIDE
+        // Volume / media
+    case VK_VOLUME_MUTE:       return InputCode::VolumeMute;
+    case VK_VOLUME_DOWN:       return InputCode::VolumeDown;
+    case VK_VOLUME_UP:         return InputCode::VolumeUp;
+    case VK_MEDIA_NEXT_TRACK:  return InputCode::MediaNextTrack;
+    case VK_MEDIA_PREV_TRACK:  return InputCode::MediaPrevTrack;
+    case VK_MEDIA_STOP:        return InputCode::MediaStop;
+    case VK_MEDIA_PLAY_PAUSE:  return InputCode::MediaPlayPause;
 
-    // Function keys
-    [0x70] = InputCode::F1,
-    [0x71] = InputCode::F2,
-    [0x72] = InputCode::F3,
-    [0x73] = InputCode::F4,
-    [0x74] = InputCode::F5,
-    [0x75] = InputCode::F6,
-    [0x76] = InputCode::F7,
-    [0x77] = InputCode::F8,
-    [0x78] = InputCode::F9,
-    [0x79] = InputCode::F10,
-    [0x7A] = InputCode::F11,
-    [0x7B] = InputCode::F12,
-    [0x7C] = InputCode::F13,
-    [0x7D] = InputCode::F14,
-    [0x7E] = InputCode::F15,
-    [0x7F] = InputCode::F16,
-    [0x80] = InputCode::F17,
-    [0x81] = InputCode::F18,
-    [0x82] = InputCode::F19,
-    [0x83] = InputCode::F20,
-    [0x84] = InputCode::F21,
-    [0x85] = InputCode::F22,
-    [0x86] = InputCode::F23,
-    [0x87] = InputCode::F24,
+        // App / launch keys
+    case VK_LAUNCH_MAIL:       return InputCode::Mail;
+    case VK_LAUNCH_MEDIA_SELECT:return InputCode::MediaSelect;
+    case VK_LAUNCH_APP1:       return InputCode::Computer;
+    case VK_LAUNCH_APP2:       return InputCode::Calculator;
 
-    [0x90] = InputCode::NumLock,     // VK_NUMLOCK
-    [0x91] = InputCode::ScrollLock,  // VK_SCROLL
+        // OEM punctuation (US layout positions)
+    case VK_OEM_1:     return InputCode::Semicolon;   // ;:
+    case VK_OEM_PLUS:  return InputCode::Equal;       // =+
+    case VK_OEM_COMMA: return InputCode::Comma;       // ,<
+    case VK_OEM_MINUS: return InputCode::Minus;       // -_
+    case VK_OEM_PERIOD:return InputCode::Period;      // .>
+    case VK_OEM_2:     return InputCode::Slash;       // /?
+    case VK_OEM_3:     return InputCode::Grave;       // `~
+    case VK_OEM_4:     return InputCode::LeftBracket; // [{
+    case VK_OEM_5:     return InputCode::Backslash;   // \|
+    case VK_OEM_6:     return InputCode::RightBracket;// ]}
+    case VK_OEM_7:     return InputCode::Apostrophe;  // '"
+    case VK_OEM_102:   return InputCode::IntlBackslash; // extra ISO key near left Shift
 
-    // Distinct left/right modifiers
-    [0xA0] = InputCode::LeftShift,   // VK_LSHIFT
-    [0xA1] = InputCode::RightShift,  // VK_RSHIFT
-    [0xA2] = InputCode::LeftCtrl,    // VK_LCONTROL
-    [0xA3] = InputCode::RightCtrl,   // VK_RCONTROL
-    [0xA4] = InputCode::LeftAlt,     // VK_LMENU
-    [0xA5] = InputCode::RightAlt,    // VK_RMENU
-
-    // Browser keys
-    [0xA6] = InputCode::BrowserBack,
-    [0xA7] = InputCode::BrowserForward,
-    [0xA8] = InputCode::BrowserRefresh,
-    [0xA9] = InputCode::BrowserStop,
-    [0xAA] = InputCode::BrowserSearch,
-    [0xAB] = InputCode::BrowserFavorites,
-    [0xAC] = InputCode::BrowserHome,
-
-    // Volume / media
-    [0xAD] = InputCode::VolumeMute,
-    [0xAE] = InputCode::VolumeDown,
-    [0xAF] = InputCode::VolumeUp,
-    [0xB0] = InputCode::MediaNextTrack,
-    [0xB1] = InputCode::MediaPrevTrack,
-    [0xB2] = InputCode::MediaStop,
-    [0xB3] = InputCode::MediaPlayPause,
-
-    // Launch keys
-    [0xB4] = InputCode::Mail,        // VK_LAUNCH_MAIL
-    [0xB5] = InputCode::MediaSelect, // VK_LAUNCH_MEDIA_SELECT
-    [0xB6] = InputCode::Computer,    // VK_LAUNCH_APP1
-    [0xB7] = InputCode::Calculator,  // VK_LAUNCH_APP2 (often mapped to calc on many keyboards)
-
-    // OEM punctuation keys (US layout mapping)
-    [0xBA] = InputCode::Semicolon,     // VK_OEM_1   ;:
-    [0xBB] = InputCode::Equal,         // VK_OEM_PLUS =+
-    [0xBC] = InputCode::Comma,         // VK_OEM_COMMA ,<
-    [0xBD] = InputCode::Minus,         // VK_OEM_MINUS -_
-    [0xBE] = InputCode::Period,        // VK_OEM_PERIOD .>
-    [0xBF] = InputCode::Slash,         // VK_OEM_2   /?
-    [0xC0] = InputCode::Grave,         // VK_OEM_3   `~
-
-    [0xDB] = InputCode::LeftBracket,   // VK_OEM_4   [{
-    [0xDC] = InputCode::Backslash,     // VK_OEM_5   \|
-    [0xDD] = InputCode::RightBracket,  // VK_OEM_6   ]}
-    [0xDE] = InputCode::Apostrophe,    // VK_OEM_7   '"
-    // 0xDF = VK_OEM_8 (rare/OEM specific) -> Unknown
-
-    // Intl / OEM specific (optional guesses)
-    // [0xE2] = KeyCode::IntlBackslash, // VK_OEM_102 on some layouts
-};
-
-inline InputCode fromWinVk(uint8_t vk) 
-{
-    return g_winVkToInputCode[vk];
+    default:
+        return InputCode::Unknown;
+    }
 }
 
-// 0 means "no VK mapping" for this KeyCode.
-constexpr uint8_t g_inputCodeToWinVk[static_cast<size_t>(InputCode::Count)] = {
-    // default-initialize everything to 0 (Unknown) first,
-    // then override the ones we know:
-    [static_cast<size_t>(InputCode::Backspace)]   = 0x08, // VK_BACK
-    [static_cast<size_t>(InputCode::Tab)]         = 0x09, // VK_TAB
-    [static_cast<size_t>(InputCode::Enter)]       = 0x0D, // VK_RETURN
-    [static_cast<size_t>(InputCode::Pause)]       = 0x13, // VK_PAUSE
-    [static_cast<size_t>(InputCode::CapsLock)]    = 0x14, // VK_CAPITAL
-    [static_cast<size_t>(InputCode::Escape)]      = 0x1B, // VK_ESCAPE
-    [static_cast<size_t>(InputCode::Space)]       = 0x20, // VK_SPACE
-    [static_cast<size_t>(InputCode::PageUp)]      = 0x21, // VK_PRIOR
-    [static_cast<size_t>(InputCode::PageDown)]    = 0x22, // VK_NEXT
-    [static_cast<size_t>(InputCode::End)]         = 0x23, // VK_END
-    [static_cast<size_t>(InputCode::Home)]        = 0x24, // VK_HOME
-    [static_cast<size_t>(InputCode::ArrowLeft)]   = 0x25, // VK_LEFT
-    [static_cast<size_t>(InputCode::ArrowUp)]     = 0x26, // VK_UP
-    [static_cast<size_t>(InputCode::ArrowRight)]  = 0x27, // VK_RIGHT
-    [static_cast<size_t>(InputCode::ArrowDown)]   = 0x28, // VK_DOWN
-    [static_cast<size_t>(InputCode::PrintScreen)] = 0x2C, // VK_SNAPSHOT
-    [static_cast<size_t>(InputCode::Insert)]      = 0x2D, // VK_INSERT
-    [static_cast<size_t>(InputCode::Delete)]      = 0x2E, // VK_DELETE
-
-    // Digits (main keyboard)
-    [static_cast<size_t>(InputCode::Digit0)]      = 0x30,
-    [static_cast<size_t>(InputCode::Digit1)]      = 0x31,
-    [static_cast<size_t>(InputCode::Digit2)]      = 0x32,
-    [static_cast<size_t>(InputCode::Digit3)]      = 0x33,
-    [static_cast<size_t>(InputCode::Digit4)]      = 0x34,
-    [static_cast<size_t>(InputCode::Digit5)]      = 0x35,
-    [static_cast<size_t>(InputCode::Digit6)]      = 0x36,
-    [static_cast<size_t>(InputCode::Digit7)]      = 0x37,
-    [static_cast<size_t>(InputCode::Digit8)]      = 0x38,
-    [static_cast<size_t>(InputCode::Digit9)]      = 0x39,
-
-    // Letters
-    [static_cast<size_t>(InputCode::A)]           = 0x41,
-    [static_cast<size_t>(InputCode::B)]           = 0x42,
-    [static_cast<size_t>(InputCode::C)]           = 0x43,
-    [static_cast<size_t>(InputCode::D)]           = 0x44,
-    [static_cast<size_t>(InputCode::E)]           = 0x45,
-    [static_cast<size_t>(InputCode::F)]           = 0x46,
-    [static_cast<size_t>(InputCode::G)]           = 0x47,
-    [static_cast<size_t>(InputCode::H)]           = 0x48,
-    [static_cast<size_t>(InputCode::I)]           = 0x49,
-    [static_cast<size_t>(InputCode::J)]           = 0x4A,
-    [static_cast<size_t>(InputCode::K)]           = 0x4B,
-    [static_cast<size_t>(InputCode::L)]           = 0x4C,
-    [static_cast<size_t>(InputCode::M)]           = 0x4D,
-    [static_cast<size_t>(InputCode::N)]           = 0x4E,
-    [static_cast<size_t>(InputCode::O)]           = 0x4F,
-    [static_cast<size_t>(InputCode::P)]           = 0x50,
-    [static_cast<size_t>(InputCode::Q)]           = 0x51,
-    [static_cast<size_t>(InputCode::R)]           = 0x52,
-    [static_cast<size_t>(InputCode::S)]           = 0x53,
-    [static_cast<size_t>(InputCode::T)]           = 0x54,
-    [static_cast<size_t>(InputCode::U)]           = 0x55,
-    [static_cast<size_t>(InputCode::V)]           = 0x56,
-    [static_cast<size_t>(InputCode::W)]           = 0x57,
-    [static_cast<size_t>(InputCode::X)]           = 0x58,
-    [static_cast<size_t>(InputCode::Y)]           = 0x59,
-    [static_cast<size_t>(InputCode::Z)]           = 0x5A,
-
-    // Windows / Menu
-    [static_cast<size_t>(InputCode::LeftSuper)]   = 0x5B, // VK_LWIN
-    [static_cast<size_t>(InputCode::RightSuper)]  = 0x5C, // VK_RWIN
-    [static_cast<size_t>(InputCode::Menu)]        = 0x5D, // VK_APPS
-
-    // Numpad
-    [static_cast<size_t>(InputCode::Numpad0)]     = 0x60, // VK_NUMPAD0
-    [static_cast<size_t>(InputCode::Numpad1)]     = 0x61,
-    [static_cast<size_t>(InputCode::Numpad2)]     = 0x62,
-    [static_cast<size_t>(InputCode::Numpad3)]     = 0x63,
-    [static_cast<size_t>(InputCode::Numpad4)]     = 0x64,
-    [static_cast<size_t>(InputCode::Numpad5)]     = 0x65,
-    [static_cast<size_t>(InputCode::Numpad6)]     = 0x66,
-    [static_cast<size_t>(InputCode::Numpad7)]     = 0x67,
-    [static_cast<size_t>(InputCode::Numpad8)]     = 0x68,
-    [static_cast<size_t>(InputCode::Numpad9)]     = 0x69,
-    [static_cast<size_t>(InputCode::NumpadMultiply)] = 0x6A,
-    [static_cast<size_t>(InputCode::NumpadAdd)]      = 0x6B,
-    [static_cast<size_t>(InputCode::NumpadSubtract)] = 0x6D,
-    [static_cast<size_t>(InputCode::NumpadDecimal)]  = 0x6E,
-    [static_cast<size_t>(InputCode::NumpadDivide)]   = 0x6F,
-
-    // Function keys
-    [static_cast<size_t>(InputCode::F1)]          = 0x70,
-    [static_cast<size_t>(InputCode::F2)]          = 0x71,
-    [static_cast<size_t>(InputCode::F3)]          = 0x72,
-    [static_cast<size_t>(InputCode::F4)]          = 0x73,
-    [static_cast<size_t>(InputCode::F5)]          = 0x74,
-    [static_cast<size_t>(InputCode::F6)]          = 0x75,
-    [static_cast<size_t>(InputCode::F7)]          = 0x76,
-    [static_cast<size_t>(InputCode::F8)]          = 0x77,
-    [static_cast<size_t>(InputCode::F9)]          = 0x78,
-    [static_cast<size_t>(InputCode::F10)]         = 0x79,
-    [static_cast<size_t>(InputCode::F11)]         = 0x7A,
-    [static_cast<size_t>(InputCode::F12)]         = 0x7B,
-    [static_cast<size_t>(InputCode::F13)]         = 0x7C,
-    [static_cast<size_t>(InputCode::F14)]         = 0x7D,
-    [static_cast<size_t>(InputCode::F15)]         = 0x7E,
-    [static_cast<size_t>(InputCode::F16)]         = 0x7F,
-    [static_cast<size_t>(InputCode::F17)]         = 0x80,
-    [static_cast<size_t>(InputCode::F18)]         = 0x81,
-    [static_cast<size_t>(InputCode::F19)]         = 0x82,
-    [static_cast<size_t>(InputCode::F20)]         = 0x83,
-    [static_cast<size_t>(InputCode::F21)]         = 0x84,
-    [static_cast<size_t>(InputCode::F22)]         = 0x85,
-    [static_cast<size_t>(InputCode::F23)]         = 0x86,
-    [static_cast<size_t>(InputCode::F24)]         = 0x87,
-
-    [static_cast<size_t>(InputCode::NumLock)]     = 0x90,
-    [static_cast<size_t>(InputCode::ScrollLock)]  = 0x91,
-
-    // Left/right modifiers
-    [static_cast<size_t>(InputCode::LeftShift)]   = 0xA0, // VK_LSHIFT
-    [static_cast<size_t>(InputCode::RightShift)]  = 0xA1,
-    [static_cast<size_t>(InputCode::LeftCtrl)]    = 0xA2, // VK_LCONTROL
-    [static_cast<size_t>(InputCode::RightCtrl)]   = 0xA3,
-    [static_cast<size_t>(InputCode::LeftAlt)]     = 0xA4, // VK_LMENU
-    [static_cast<size_t>(InputCode::RightAlt)]    = 0xA5, // VK_RMENU
-
-    // Browser
-    [static_cast<size_t>(InputCode::BrowserBack)]      = 0xA6,
-    [static_cast<size_t>(InputCode::BrowserForward)]   = 0xA7,
-    [static_cast<size_t>(InputCode::BrowserRefresh)]   = 0xA8,
-    [static_cast<size_t>(InputCode::BrowserStop)]      = 0xA9,
-    [static_cast<size_t>(InputCode::BrowserSearch)]    = 0xAA,
-    [static_cast<size_t>(InputCode::BrowserFavorites)] = 0xAB,
-    [static_cast<size_t>(InputCode::BrowserHome)]      = 0xAC,
-
-    // Volume / media
-    [static_cast<size_t>(InputCode::VolumeMute)]       = 0xAD,
-    [static_cast<size_t>(InputCode::VolumeDown)]       = 0xAE,
-    [static_cast<size_t>(InputCode::VolumeUp)]         = 0xAF,
-    [static_cast<size_t>(InputCode::MediaNextTrack)]   = 0xB0,
-    [static_cast<size_t>(InputCode::MediaPrevTrack)]   = 0xB1,
-    [static_cast<size_t>(InputCode::MediaStop)]        = 0xB2,
-    [static_cast<size_t>(InputCode::MediaPlayPause)]   = 0xB3,
-
-    // Launch keys
-    [static_cast<size_t>(InputCode::Mail)]        = 0xB4,
-    [static_cast<size_t>(InputCode::MediaSelect)] = 0xB5,
-    [static_cast<size_t>(InputCode::Computer)]    = 0xB6,
-    [static_cast<size_t>(InputCode::Calculator)]  = 0xB7,
-
-    // OEM punctuation (US layout positions)
-    [static_cast<size_t>(InputCode::Semicolon)]   = 0xBA, // VK_OEM_1
-    [static_cast<size_t>(InputCode::Equal)]       = 0xBB, // VK_OEM_PLUS
-    [static_cast<size_t>(InputCode::Comma)]       = 0xBC, // VK_OEM_COMMA
-    [static_cast<size_t>(InputCode::Minus)]       = 0xBD, // VK_OEM_MINUS
-    [static_cast<size_t>(InputCode::Period)]      = 0xBE, // VK_OEM_PERIOD
-    [static_cast<size_t>(InputCode::Slash)]       = 0xBF, // VK_OEM_2
-    [static_cast<size_t>(InputCode::Grave)]       = 0xC0, // VK_OEM_3
-    [static_cast<size_t>(InputCode::LeftBracket)] = 0xDB, // VK_OEM_4
-    [static_cast<size_t>(InputCode::Backslash)]   = 0xDC, // VK_OEM_5
-    [static_cast<size_t>(InputCode::RightBracket)]= 0xDD, // VK_OEM_6
-    [static_cast<size_t>(InputCode::Apostrophe)]  = 0xDE, // VK_OEM_7
-
-    // IntlBackslash as VK_OEM_102 (0xE2) on ISO layouts
-    [static_cast<size_t>(InputCode::IntlBackslash)] = 0xE2,
-};
-
-// Helper:
-inline uint8_t toWinVk(InputCode kc) 
+// InputCode -> Windows VK
+// Returns 0 if there is no VK mapping (you probably want to ignore those).
+inline int toWinVk(InputCode code)
 {
-    auto idx = static_cast<size_t>(kc);
-    return (idx < static_cast<size_t>(InputCode::Count)) ? g_inputCodeToWinVk[idx] : 0;
+    switch (code)
+    {
+        // Basic control / navigation
+    case InputCode::Backspace:      return VK_BACK;
+    case InputCode::Tab:            return VK_TAB;
+    case InputCode::Enter:          return VK_RETURN;
+    case InputCode::Pause:          return VK_PAUSE;
+    case InputCode::CapsLock:       return VK_CAPITAL;
+    case InputCode::Escape:         return VK_ESCAPE;
+    case InputCode::Space:          return VK_SPACE;
+    case InputCode::PageUp:         return VK_PRIOR;
+    case InputCode::PageDown:       return VK_NEXT;
+    case InputCode::End:            return VK_END;
+    case InputCode::Home:           return VK_HOME;
+    case InputCode::ArrowLeft:      return VK_LEFT;
+    case InputCode::ArrowUp:        return VK_UP;
+    case InputCode::ArrowRight:     return VK_RIGHT;
+    case InputCode::ArrowDown:      return VK_DOWN;
+    case InputCode::PrintScreen:    return VK_SNAPSHOT;
+    case InputCode::Insert:         return VK_INSERT;
+    case InputCode::Delete:         return VK_DELETE;
+
+        // Main digit row
+    case InputCode::Digit0:         return '0';
+    case InputCode::Digit1:         return '1';
+    case InputCode::Digit2:         return '2';
+    case InputCode::Digit3:         return '3';
+    case InputCode::Digit4:         return '4';
+    case InputCode::Digit5:         return '5';
+    case InputCode::Digit6:         return '6';
+    case InputCode::Digit7:         return '7';
+    case InputCode::Digit8:         return '8';
+    case InputCode::Digit9:         return '9';
+
+        // Letters
+    case InputCode::A:              return 'A';
+    case InputCode::B:              return 'B';
+    case InputCode::C:              return 'C';
+    case InputCode::D:              return 'D';
+    case InputCode::E:              return 'E';
+    case InputCode::F:              return 'F';
+    case InputCode::G:              return 'G';
+    case InputCode::H:              return 'H';
+    case InputCode::I:              return 'I';
+    case InputCode::J:              return 'J';
+    case InputCode::K:              return 'K';
+    case InputCode::L:              return 'L';
+    case InputCode::M:              return 'M';
+    case InputCode::N:              return 'N';
+    case InputCode::O:              return 'O';
+    case InputCode::P:              return 'P';
+    case InputCode::Q:              return 'Q';
+    case InputCode::R:              return 'R';
+    case InputCode::S:              return 'S';
+    case InputCode::T:              return 'T';
+    case InputCode::U:              return 'U';
+    case InputCode::V:              return 'V';
+    case InputCode::W:              return 'W';
+    case InputCode::X:              return 'X';
+    case InputCode::Y:              return 'Y';
+    case InputCode::Z:              return 'Z';
+
+        // Windows / menu
+    case InputCode::LeftSuper:      return VK_LWIN;
+    case InputCode::RightSuper:     return VK_RWIN;
+    case InputCode::Menu:           return VK_APPS;
+
+        // Numpad
+    case InputCode::Numpad0:        return VK_NUMPAD0;
+    case InputCode::Numpad1:        return VK_NUMPAD1;
+    case InputCode::Numpad2:        return VK_NUMPAD2;
+    case InputCode::Numpad3:        return VK_NUMPAD3;
+    case InputCode::Numpad4:        return VK_NUMPAD4;
+    case InputCode::Numpad5:        return VK_NUMPAD5;
+    case InputCode::Numpad6:        return VK_NUMPAD6;
+    case InputCode::Numpad7:        return VK_NUMPAD7;
+    case InputCode::Numpad8:        return VK_NUMPAD8;
+    case InputCode::Numpad9:        return VK_NUMPAD9;
+
+    case InputCode::NumpadMultiply: return VK_MULTIPLY;
+    case InputCode::NumpadAdd:      return VK_ADD;
+    case InputCode::NumpadSubtract: return VK_SUBTRACT;
+    case InputCode::NumpadDecimal:  return VK_DECIMAL;
+    case InputCode::NumpadDivide:   return VK_DIVIDE;
+
+        // Function keys
+    case InputCode::F1:             return VK_F1;
+    case InputCode::F2:             return VK_F2;
+    case InputCode::F3:             return VK_F3;
+    case InputCode::F4:             return VK_F4;
+    case InputCode::F5:             return VK_F5;
+    case InputCode::F6:             return VK_F6;
+    case InputCode::F7:             return VK_F7;
+    case InputCode::F8:             return VK_F8;
+    case InputCode::F9:             return VK_F9;
+    case InputCode::F10:            return VK_F10;
+    case InputCode::F11:            return VK_F11;
+    case InputCode::F12:            return VK_F12;
+    case InputCode::F13:            return VK_F13;
+    case InputCode::F14:            return VK_F14;
+    case InputCode::F15:            return VK_F15;
+    case InputCode::F16:            return VK_F16;
+    case InputCode::F17:            return VK_F17;
+    case InputCode::F18:            return VK_F18;
+    case InputCode::F19:            return VK_F19;
+    case InputCode::F20:            return VK_F20;
+    case InputCode::F21:            return VK_F21;
+    case InputCode::F22:            return VK_F22;
+    case InputCode::F23:            return VK_F23;
+    case InputCode::F24:            return VK_F24;
+
+    case InputCode::NumLock:        return VK_NUMLOCK;
+    case InputCode::ScrollLock:     return VK_SCROLL;
+
+        // Left/right modifiers
+    case InputCode::LeftShift:      return VK_LSHIFT;
+    case InputCode::RightShift:     return VK_RSHIFT;
+    case InputCode::LeftCtrl:       return VK_LCONTROL;
+    case InputCode::RightCtrl:      return VK_RCONTROL;
+    case InputCode::LeftAlt:        return VK_LMENU;
+    case InputCode::RightAlt:       return VK_RMENU;
+
+        // Browser
+    case InputCode::BrowserBack:        return VK_BROWSER_BACK;
+    case InputCode::BrowserForward:     return VK_BROWSER_FORWARD;
+    case InputCode::BrowserRefresh:     return VK_BROWSER_REFRESH;
+    case InputCode::BrowserStop:        return VK_BROWSER_STOP;
+    case InputCode::BrowserSearch:      return VK_BROWSER_SEARCH;
+    case InputCode::BrowserFavorites:   return VK_BROWSER_FAVORITES;
+    case InputCode::BrowserHome:        return VK_BROWSER_HOME;
+
+        // Volume / media
+    case InputCode::VolumeMute:         return VK_VOLUME_MUTE;
+    case InputCode::VolumeDown:         return VK_VOLUME_DOWN;
+    case InputCode::VolumeUp:           return VK_VOLUME_UP;
+    case InputCode::MediaNextTrack:     return VK_MEDIA_NEXT_TRACK;
+    case InputCode::MediaPrevTrack:     return VK_MEDIA_PREV_TRACK;
+    case InputCode::MediaStop:          return VK_MEDIA_STOP;
+    case InputCode::MediaPlayPause:     return VK_MEDIA_PLAY_PAUSE;
+
+        // Launch / app
+    case InputCode::Mail:               return VK_LAUNCH_MAIL;
+    case InputCode::MediaSelect:        return VK_LAUNCH_MEDIA_SELECT;
+    case InputCode::Computer:           return VK_LAUNCH_APP1;
+    case InputCode::Calculator:         return VK_LAUNCH_APP2;
+
+        // OEM punctuation (US layout positions)
+    case InputCode::Semicolon:          return VK_OEM_1;
+    case InputCode::Equal:              return VK_OEM_PLUS;
+    case InputCode::Comma:              return VK_OEM_COMMA;
+    case InputCode::Minus:              return VK_OEM_MINUS;
+    case InputCode::Period:             return VK_OEM_PERIOD;
+    case InputCode::Slash:              return VK_OEM_2;
+    case InputCode::Grave:              return VK_OEM_3;
+    case InputCode::LeftBracket:        return VK_OEM_4;
+    case InputCode::Backslash:          return VK_OEM_5;
+    case InputCode::RightBracket:       return VK_OEM_6;
+    case InputCode::Apostrophe:         return VK_OEM_7;
+    case InputCode::IntlBackslash:      return VK_OEM_102;
+
+    default:
+        return 0; // no mapping
+    }
 }

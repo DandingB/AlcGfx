@@ -12,7 +12,7 @@ enum AlcPixelFormat
 
 enum AlcFormat
 {
-    Unknown = 0,
+    Unknownf = 0,
     Float = 1,
     Float2 = 2,
     Float3 = 3,
@@ -37,6 +37,7 @@ enum AlcTextureUsage {
     ShaderRead =    1 << 0,
     ShaderWrite =   1 << 1,
     RenderTarget =  1 << 2,
+    DepthStencil =  1 << 3,
 };
 
 struct AlcTextureDesc
@@ -60,7 +61,7 @@ struct AlcTextureDesc
     uint32_t        arraySize;
     uint32_t        sampleCount;
     uint32_t        mipmapLevelCount;
-    AlcTextureUsage    usage;
+    AlcTextureUsage usage;
     AlcAccess       access;
 };
 
@@ -87,6 +88,13 @@ enum class AlcResourceType
     Sampler,
 };
 
+enum class AlcResourceAccess
+{
+    Read,
+    ReadWrite,
+};
+
+
 enum class AlcShaderStage : uint32_t
 {
     Vertex  = 1 << 0,
@@ -106,9 +114,10 @@ inline bool operator&(AlcShaderStage a, AlcShaderStage b)
 
 struct AlcBindingDesc
 {
-    AlcResourceType type;
-    AlcShaderStage  stages;
-    uint32_t        shaderRegister;
+    AlcResourceType   type;
+    AlcResourceAccess access;
+    AlcShaderStage    stages;
+    uint32_t          shaderRegister;
 };
 
 // The index of the element is the slot of the binding
@@ -189,7 +198,7 @@ public:
     virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
     virtual AlcBuffer*        CreateBuffer(AlcBufferDesc desc) = 0;
     virtual AlcTexture*       CreateTexture(AlcTextureDesc* desc) = 0;
-    virtual AlcShader*        CreateShader(std::wstring filepath, std::wstring entry) = 0;
+    virtual AlcShader*        CreateShader(std::wstring filepath, std::string entry) = 0;
 
     // Function to copy data to a private texture
     virtual void CopyToTexture(AlcTexture* dest, void* bytes) = 0;
