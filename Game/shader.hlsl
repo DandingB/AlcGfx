@@ -26,12 +26,9 @@ VertexOutput VSMain(VertexInput input)
 {
     VertexOutput output;
 
-
     float4 worldPos = mul(modelMatrix, float4(input.position, 1.0f));
     float4 viewPos  = mul(viewMatrix, worldPos);
     float4 clipPos  = mul(perspectiveMatrix, viewPos);
-
-    //float4 test = mul(mul(mul(perspectiveMatrix, viewMatrix), modelMatrix ), float4(input.position, 1.0f));
 
     output.position = clipPos;
     output.texcoord = input.texcoord;

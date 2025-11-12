@@ -1,3 +1,5 @@
+#pragma once
+
 class Application 
 {
     bool m_Running;

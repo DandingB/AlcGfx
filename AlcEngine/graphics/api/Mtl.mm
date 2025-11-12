@@ -54,9 +54,32 @@ static const MTLStorageMode s_MTLStorageModeMap[] =
 
 static const uint8_t kMaxInflightBuffers = 3;
 
+static uint64_t g_CurrentFenceValue = 0;
+static uint64_t g_CompletedFenceValue = 0;
 
 id<MTLDepthStencilState> depthStencilState;
 id<MTLSamplerState> sampler;
+
+NSString* WStringToNSString(std::wstring wstr)
+{
+    return [[NSString alloc] initWithBytes:wstr.data() length:wstr.size() * sizeof(wchar_t) encoding:NSUTF32LittleEndianStringEncoding];
+}
+
+MtlShader::MtlShader(std::wstring filepath, std::wstring entry, id<MTLDevice> device)
+{
+    NSError* error;
+    id<MTLLibrary> library = [device newLibraryWithURL:[NSURL fileURLWithPath:WStringToNSString(filepath)] error:&error];
+    if(!library) {
+        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
+    }
+
+    m_MtlFunction = [library newFunctionWithName:WStringToNSString(entry)];
+}
+
+MtlShader::~MtlShader()
+{
+    [m_MtlFunction release];
+}
 
 
 MtlTexture::MtlTexture() : texture(nullptr)
@@ -117,10 +140,12 @@ void* MtlBuffer::Data()
 }
 
 
-MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, id<MTLDevice> device) 
+MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, id<MTLDevice> device) 
     : m_MtlComputePipelineState(nil)
 {
     NSError* error;
+    MtlShader* mtlVertexShader = static_cast<MtlShader*>(vertexShader);
+    MtlShader* mtlPixelShader = static_cast<MtlShader*>(pixelShader);
     m_BindingLayout = bindingLayout;
 
     // Search for available slot for vertex buffer, max 512
@@ -144,15 +169,9 @@ MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout 
         }
     }
 
-
-    id<MTLLibrary> library = [device newLibraryWithURL:[NSURL fileURLWithPath:@"./bin/shader.metallib"] error:&error];
-    if(!library) {
-        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
-    }
-
     MTLRenderPipelineDescriptor* pipelineDescriptor = [[MTLRenderPipelineDescriptor alloc] init];
-    pipelineDescriptor.vertexFunction = [library newFunctionWithName:@"VSMain"];
-    pipelineDescriptor.fragmentFunction = [library newFunctionWithName:@"PSMain"];
+    pipelineDescriptor.vertexFunction = mtlVertexShader->m_MtlFunction;
+    pipelineDescriptor.fragmentFunction = mtlPixelShader->m_MtlFunction;
     pipelineDescriptor.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
     pipelineDescriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
 
@@ -182,19 +201,15 @@ MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout 
     [vertexDescriptor release];
 }
 
-MtlPipelineState::MtlPipelineState(AlcBindingLayout bindingLayout, id<MTLDevice> device)
+MtlPipelineState::MtlPipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, id<MTLDevice> device)
     : m_MtlRenderPipelineState(nil)
 {
     NSError* error;
+    MtlShader* mtlComputeShader = static_cast<MtlShader*>(computeShader);
+
     m_BindingLayout = bindingLayout;
 
-    id<MTLLibrary> library = [device newLibraryWithURL:[NSURL fileURLWithPath:@"./bin/shadercompute.metallib"] error:&error];
-    if(!library) {
-        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
-    }
-
-    id<MTLFunction> computeFunc = [library newFunctionWithName:@"generateImage"];
-    m_MtlComputePipelineState = [device newComputePipelineStateWithFunction:computeFunc error:&error];
+    m_MtlComputePipelineState = [device newComputePipelineStateWithFunction:mtlComputeShader->m_MtlFunction error:&error];
 }
 
 MtlCommandBuffer::MtlCommandBuffer()
@@ -222,9 +237,16 @@ void MtlCommandBuffer::BeginRenderPass(RenderPassOptions& options)
         m_MtlPassDescriptor.colorAttachments[i].storeAction = MTLStoreActionStore;
     }
 
-    m_MtlPassDescriptor.depthAttachment.texture = (static_cast<MtlTexture*>(options.depthAttachment))->texture;
-    m_MtlPassDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
-
+    if (options.depthAttachment)
+    {
+        m_MtlPassDescriptor.depthAttachment.texture = (static_cast<MtlTexture*>(options.depthAttachment))->texture;
+        m_MtlPassDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
+    }
+    else 
+    {
+        m_MtlPassDescriptor.depthAttachment = nil;
+    }
+    
     m_MtlRenderCommandEncoder = [m_MtlCommandBuffer renderCommandEncoderWithDescriptor: m_MtlPassDescriptor];
 }
 
@@ -280,7 +302,7 @@ void MtlCommandBuffer::SetComputePipeline(AlcPipelineState* state)
 
 void MtlCommandBuffer::BindDynamicBuffer(int slot, void* buffer, size_t size)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(slot < m_CurrentPipelineState->m_BindingLayout.size() && "No such slot.");
     
     AlcBindingDesc& binding = m_CurrentPipelineState->m_BindingLayout.at(slot);
 
@@ -305,7 +327,7 @@ void MtlCommandBuffer::BindDynamicBuffer(int slot, void* buffer, size_t size)
 
 void MtlCommandBuffer::BindBuffer(int slot, AlcBuffer* buffer)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(slot < m_CurrentPipelineState->m_BindingLayout.size() && "No such slot.");
 
     MtlBuffer* mtlBuffer = static_cast<MtlBuffer*>(buffer);
     
@@ -331,7 +353,7 @@ void MtlCommandBuffer::BindBuffer(int slot, AlcBuffer* buffer)
 
 void MtlCommandBuffer::BindTexture(int slot, AlcTexture* texture)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(slot < m_CurrentPipelineState->m_BindingLayout.size() && "No such slot.");
 
     MtlTexture* mtlTexture = static_cast<MtlTexture*>(texture);
     
@@ -382,7 +404,7 @@ void MtlCommandBuffer::DrawIndexed(size_t indexCount)
 void MtlCommandBuffer::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
 {
     assert(m_MtlComputeCommandEncoder);
-    [m_MtlComputeCommandEncoder dispatchThreads:MTLSizeMake(threadGroupCountX,threadGroupCountY,threadGroupCountZ) threadsPerThreadgroup:MTLSizeMake(1,1,1)];
+    [m_MtlComputeCommandEncoder dispatchThreads:MTLSizeMake(threadGroupCountX,threadGroupCountY,threadGroupCountZ) threadsPerThreadgroup:MTLSizeMake(4,4,1)];
 }
 
 MtlGraphicsDevice::MtlGraphicsDevice()
@@ -474,11 +496,12 @@ void MtlGraphicsDevice::SubmitFrame(AlcCommandBuffer** commands, size_t count)
                 // GPU work is complete
                 // Signal the semaphore to start the CPU work
                 dispatch_semaphore_signal(frameBoundarySemaphore);
+                g_CompletedFenceValue++;
             }];
         }
         [commandBuffer commit];
     }
-
+    g_CurrentFenceValue++;
     m_UsedCommandLists = 0;
 }
 
@@ -486,10 +509,8 @@ AlcCommandBuffer* MtlGraphicsDevice::BeginCommandList()
 {
     if (m_UsedCommandLists >= m_CommandLists.size())
     {
-        printf("Make cl %d\n", m_UsedCommandLists);
         m_CommandLists.emplace_back(std::make_unique<MtlCommandBuffer>());
     }
-    printf("Set commandBuffer %d\n", m_UsedCommandLists);
     m_CommandLists[m_UsedCommandLists]->m_MtlCommandBuffer = [commandQueue commandBuffer];
     return static_cast<AlcCommandBuffer*>(m_CommandLists[m_UsedCommandLists++].get());
 }
@@ -500,15 +521,15 @@ AlcCommandBuffer* MtlGraphicsDevice::CreateCommandBuffer()
     return out;
 }
 
-AlcPipelineState* MtlGraphicsDevice::CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout)
+AlcPipelineState* MtlGraphicsDevice::CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader)
 {
-    MtlPipelineState* out = new MtlPipelineState(inputLayout, bindingLayout, device);
+    MtlPipelineState* out = new MtlPipelineState(inputLayout, bindingLayout, vertexShader, pixelShader, device);
     return out;
 }
 
-AlcPipelineState* MtlGraphicsDevice::CreateComputePipelineState(AlcBindingLayout bindingLayout)
+AlcPipelineState* MtlGraphicsDevice::CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader)
 {
-    MtlPipelineState* out = new MtlPipelineState(bindingLayout, device);
+    MtlPipelineState* out = new MtlPipelineState(bindingLayout, computeShader, device);
     return out;
 }
 
@@ -521,6 +542,12 @@ AlcBuffer* MtlGraphicsDevice::CreateBuffer(AlcBufferDesc desc)
 AlcTexture* MtlGraphicsDevice::CreateTexture(AlcTextureDesc* desc)
 {
     MtlTexture* out = new MtlTexture(desc, device);
+    return out;
+}
+
+AlcShader* MtlGraphicsDevice::CreateShader(std::wstring filepath, std::wstring entry)
+{
+    MtlShader* out = new MtlShader(filepath, entry, device);
     return out;
 }
 

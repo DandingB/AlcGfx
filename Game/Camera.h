@@ -1,0 +1,27 @@
+#pragma once
+#include "input/InputComponent.h"
+#include "math/math.h"
+
+class CCamera
+{
+    alc::vec3 position;
+    alc::vec2 rotation;
+
+    float speed = 1.0;
+
+public:
+    CCamera();
+    ~CCamera();
+
+    void SetupInput();
+
+    void LookUpDown(float value);
+    void LookLeftRight(float value);
+    void MoveForward(float value);
+    void MoveLeftRight(float value);
+
+    alc::mat4 GetViewMatrix();
+
+public:
+    InputComponent inputComponent;
+};

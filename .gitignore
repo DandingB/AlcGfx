@@ -1,3 +1,6 @@
 .vscode/
 bin/
 temp/
+_BUILD/
+_TEMP/
+.DS_Store

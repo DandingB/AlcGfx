@@ -1,3 +1,6 @@
+#pragma once
+#include "../application/Application.h"
+#include "KeyCode.h"
 
 namespace Platform
 {
@@ -8,4 +11,7 @@ namespace Platform
 
     float GetScreenWidth();
     float GetScreenHeight();
+
+    bool IsKeyPressed(InputCode keyCode);
+    void GetMouseDelta(float& x, float& y);
 }

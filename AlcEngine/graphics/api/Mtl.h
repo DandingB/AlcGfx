@@ -8,6 +8,19 @@
 #include <vector>
 #include "../GfxBase.h"
 
+
+class MtlShader : public AlcShader
+{
+public:
+    id<MTLFunction> m_MtlFunction;
+
+public:
+    MtlShader(std::wstring filepath, std::wstring entry, id<MTLDevice> device);
+    ~MtlShader();
+};
+
+
+
 class MtlTexture : public AlcTexture
 {
 public:
@@ -44,8 +57,8 @@ public:
     uint32_t m_MtlVertexBufferIndex;
 
 public:
-    MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, id<MTLDevice> device);
-    MtlPipelineState(AlcBindingLayout bindingLayout, id<MTLDevice> device);
+    MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, id<MTLDevice> device);
+    MtlPipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, id<MTLDevice> device);
 };
 
 
@@ -98,11 +111,11 @@ public:
     AlcCommandBuffer* BeginCommandList() override;
 
     AlcCommandBuffer* CreateCommandBuffer() override;
-    AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout) override;
-    AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout) override;
+    AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) override;
+    AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcBuffer*        CreateBuffer(AlcBufferDesc desc) override;
     AlcTexture*       CreateTexture(AlcTextureDesc* desc) override;
-
+    AlcShader*        CreateShader(std::wstring filepath, std::wstring entry) override;
     // Function to copy data to a private texture
     void CopyToTexture(AlcTexture* dest, void* bytes) override;
 

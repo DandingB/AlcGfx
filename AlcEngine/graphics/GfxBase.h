@@ -185,10 +185,11 @@ public:
     virtual AlcCommandBuffer* BeginCommandList() = 0;
 
     virtual AlcCommandBuffer* CreateCommandBuffer() = 0;
-    virtual AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout) = 0;
-    virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout) = 0;
+    virtual AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) = 0;
+    virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
     virtual AlcBuffer*        CreateBuffer(AlcBufferDesc desc) = 0;
     virtual AlcTexture*       CreateTexture(AlcTextureDesc* desc) = 0;
+    virtual AlcShader*        CreateShader(std::wstring filepath, std::wstring entry) = 0;
 
     // Function to copy data to a private texture
     virtual void CopyToTexture(AlcTexture* dest, void* bytes) = 0;

@@ -1,11 +1,17 @@
-#include "Application.h"
+#include "application/Application.h"
 #include "platform/Platform.h"
 #include "graphics/GfxBase.h"
+#include "input/InputManager.h"
+
+#include "math/math.h"
+
 #include <cstdio>
 #include <simd/simd.h>
+
+
 #include "bmp.h"
 
-#include "math.h"
+#include "Camera.h"
 
 
 struct Vertex {
@@ -17,6 +23,14 @@ struct Vertex {
     } texcoords;
 };
 
+struct Vertex2D {
+    struct {
+        float x, y;
+    } pos; 
+    struct {
+        float x, y;
+    } texcoords;
+};
 
 
 
@@ -86,7 +100,11 @@ uint16_t indices[] = {
 };
 
 
-
+Vertex2D quad[] = {
+    {{0.0, 0.0}, {0.0, 0.0}},
+    {{1.0, 1.0}, {1.0, 1.0}},
+    {{1.0, 0.0}, {1.0, 0.0}},
+};
 
 float g_Time = 0.f;
 
@@ -95,6 +113,11 @@ class GameApp : public Application
     AlcGraphicsDevice* device;
 
     AlcTexture* depthBuffer;
+    AlcTexture* renderTarget1;
+    AlcTexture* renderTarget2;
+
+    AlcPipelineState* pipelineState2D;
+    AlcBuffer* fullscreenQuad;
 
     AlcPipelineState* pipelineState;
     AlcBuffer* vertexBuffer;
@@ -104,6 +127,8 @@ class GameApp : public Application
     AlcPipelineState* computePipelineState;
     AlcBuffer*  computeBuffer;
     AlcTexture* texture2;
+
+    CCamera camera;
 
 public:
     GameApp()
@@ -117,11 +142,41 @@ public:
 
         device->Initialize(Platform::GetPlatformWindow());
 
+        InputManager::Get().m_AxisMappings.AddAxisMapping("MoveForward");
+        InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::W, 1.0);
+        InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::S, -1.0);
+        InputManager::Get().m_AxisMappings.AddAxisMapping("MoveLeftRight");
+        InputManager::Get().m_AxisMappings.AddAxisSource("MoveLeftRight", InputCode::D, 1.0);
+        InputManager::Get().m_AxisMappings.AddAxisSource("MoveLeftRight", InputCode::A, -1.0);
+
+        InputManager::Get().m_AxisMappings.AddAxisMapping("LookX");
+        InputManager::Get().m_AxisMappings.AddAxisMapping("LookY");
+        InputManager::Get().m_AxisMappings.AddAxisSource("LookX", InputCode::MouseDeltaX, 0.2f);
+        InputManager::Get().m_AxisMappings.AddAxisSource("LookY", InputCode::MouseDeltaY, 0.2f);
+
+        InputManager::Get().RegisterInputComponent(&camera.inputComponent);
+
+        camera.SetupInput();
+
+
+
         AlcInputLayout inputLayout = 
         {
             { "POSITION", Float3 },
             { "TEXCOORD", Float2 },
         };
+
+        AlcInputLayout inputLayout2D = 
+        {
+            { "POSITION", Float2 },
+            { "TEXCOORD", Float2 },
+        };
+
+        AlcBindingLayout bindingLayout2D = 
+        {
+            { AlcResourceType::Texture, AlcShaderStage::Pixel, 0 },
+        };
+
 
         AlcBindingLayout bindingLayout = 
         {
@@ -135,14 +190,26 @@ public:
             { AlcResourceType::Buffer, AlcShaderStage::Compute, 0 },
         };
 
-        pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout);
+        {
+            AlcShader* vs1 = device->CreateShader(L"./_BUILD/shader2DVS.metallib", L"VSMain");
+            AlcShader* ps1 = device->CreateShader(L"./_BUILD/shader2DPS.metallib", L"PSMain");
+            pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, vs1, ps1);
+            fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
+            memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
+        }
+        
+
+        AlcShader* vs1 = device->CreateShader(L"./_BUILD/shaderVS.metallib", L"VSMain");
+        AlcShader* ps1 = device->CreateShader(L"./_BUILD/shaderPS.metallib", L"PSMain");
+        pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, vs1, ps1);
         
         vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
         indexBuffer = device->CreateBuffer({sizeof(indices), Shared});
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
-        computePipelineState = device->CreateComputePipelineState(computeBindingLayout);
+        AlcShader* cs1 = device->CreateShader(L"./_BUILD/shadercompute.metallib", L"generateImage");
+        computePipelineState = device->CreateComputePipelineState(computeBindingLayout, cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
 
@@ -162,8 +229,37 @@ public:
         }
 
         {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.width = Platform::GetScreenWidth();
+            desc.height = Platform::GetScreenHeight();
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::RenderTarget;
+            desc.access = Private;
+            renderTarget1 = device->CreateTexture(&desc);
+        }
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.width = Platform::GetScreenWidth();
+            desc.height = Platform::GetScreenHeight();
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::RenderTarget;
+            desc.access = Private;
+            renderTarget2 = device->CreateTexture(&desc);
+        }
+
+        {
             ImageRGBA8 img;
-            if (!load_bmp_rgba("texture1.bmp", &img)) 
+            if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
             {
                 fprintf(stderr, "Failed to load image.\n");
                 return;
@@ -191,8 +287,8 @@ public:
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
             desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
-            desc.width = 512;
-            desc.height = 512;
+            desc.width = 32;
+            desc.height = 32;
             desc.depth = 1;
             desc.arraySize = 1;
             desc.sampleCount = 1;
@@ -205,6 +301,8 @@ public:
 
     void OnUpdate() override
     {   
+        InputManager::Get().Update(0.01);
+
         device->BeginFrame();
 
         memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
@@ -214,13 +312,19 @@ public:
             cmdBuffer1->SetComputePipeline(computePipelineState);
             cmdBuffer1->BindTexture(0, texture2);
             cmdBuffer1->BindBuffer(1, computeBuffer);
-            cmdBuffer1->Dispatch(512,512,1);
+            cmdBuffer1->Dispatch(32,32,1);
         }
 
         AlcCommandBuffer* cmdBuffer2 = device->BeginCommandList();
         {
+            // AlcCommandBuffer::RenderPassOptions options = {
+            //     {renderTarget1, renderTarget2},
+            //     depthBuffer, 
+            //     true
+            // };
+
             AlcCommandBuffer::RenderPassOptions options = {
-                {device->GetCurrentBackbuffer(),0,0,0,0,0,0,0},
+                {device->GetCurrentBackbuffer()},
                 depthBuffer, 
                 true
             };
@@ -230,19 +334,9 @@ public:
 
             float angleInDegrees = g_Time/2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateX(angleInRadians);
+            alc::mat4 rotationMatrix = alc::rotateX(0);
 
             alc::mat4 modelMatrix = translationMatrix * rotationMatrix;
-
-            alc::vec3 R = alc::vec3({1, 0, 0}); // Unit-Right
-            alc::vec3 U = alc::vec3({0, 1, 0}); // Unit-Up
-            alc::vec3 F = alc::vec3({0, 0,-1}); // Unit-Forward
-            alc::vec3 P = alc::vec3({0, 0, 1}); // Camera Position in World Space
-
-            alc::mat4 viewMatrix = alc::mat4::from_rows({R.x, R.y, R.z, dot(-R, P)},
-                                            {U.x, U.y, U.z, dot(-U, P)},
-                                            {-F.x,-F.y,-F.z, dot( F, P)},
-                                            {0, 0, 0, 1});
 
             float aspectRatio = (Platform::GetScreenWidth() / Platform::GetScreenHeight());
             float fov = 90 * (M_PI / 180.0f);
@@ -255,7 +349,7 @@ public:
                 alc::mat4 modelMatrix;
                 alc::mat4 viewMatrix;
                 alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, viewMatrix, perspectiveMatrix };
+            } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
                 
             cmdBuffer2->SetRenderPipeline(pipelineState);
             cmdBuffer2->BindVertexBuffer(vertexBuffer);
@@ -265,6 +359,21 @@ public:
             cmdBuffer2->BindTexture(1, texture2);
             cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint16_t));
         }
+
+        // AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
+        // {
+        //     AlcCommandBuffer::RenderPassOptions options = {
+        //         {device->GetCurrentBackbuffer()},
+        //         nullptr, 
+        //         true
+        //     };
+        //     cmdBuffer3->BeginRenderPass(options);
+        //     cmdBuffer3->SetRenderPipeline(pipelineState2D);
+
+        //     cmdBuffer3->BindTexture(0, renderTarget1);
+        //     cmdBuffer3->BindVertexBuffer(fullscreenQuad);
+        //     cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
+        // }
 
         AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2};
         device->SubmitFrame(cmdToSubmit, 2);

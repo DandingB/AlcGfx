@@ -13,36 +13,83 @@ compile:
 	$(CXX) main.cpp $(LIBS) $(FLAGS) -o App.exe
 
 
-
 else
 
 
 CXX = g++ -std=gnu++14
-FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework MetalKit -framework System -framework QuartzCore
+FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework MetalKit -framework System -framework QuartzCore -framework Carbon
 
 default: compile
 
 compile:
-	$(CXX) main.cpp Application.cpp bmp.cpp platform/Platform_osx.mm graphics/api/Mtl.mm $(FRAMEWORKS) -o ./bin/App
+	$(CXX) $(FRAMEWORKS) ./Game/main.cpp ./Game/Camera.cpp ./Game/bmp.cpp -I./AlcEngine -L"_BUILD" -lAlcEngine -o ./_BUILD/App
+
+
+compilelib:
+	$(CXX) -c AlcEngine/application/Application.cpp -o ./_TEMP/Application.o
+	$(CXX) -c AlcEngine/input/InputManager.cpp -o ./_TEMP/InputManager.o
+	$(CXX) -c AlcEngine/input/InputComponent.cpp -o ./_TEMP/InputComponent.o
+	$(CXX) -c AlcEngine/platform/Platform_osx.mm -o ./_TEMP/Platform_osx.o
+	$(CXX) -c AlcEngine/graphics/api/Mtl.mm -o ./_TEMP/Mtl.o
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o
+	
 
 compileshaders:
-	dxc -T vs_6_0 -E VSMain -spirv -Fo ./temp/shaderVS.spv shader.hlsl
-	dxc -T ps_6_0 -E PSMain -spirv -Fo ./temp/shaderPS.spv shader.hlsl
-	dxc -T cs_6_0 -E generateImage -spirv -Fo ./temp/shadercompute.spv shadercompute.hlsl
+	$(MAKE)  compileshader SHADER=shader OUT=shaderVS ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=shader OUT=shaderPS ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=shader2D OUT=shader2DVS ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=shader2D OUT=shader2DPS ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=shadercompute OUT=shadercompute ENTRY=generateImage PROFILE=cs_6_0
 
-	spirv-cross ./temp/shaderVS.spv --msl > ./temp/shaderVS.metal --msl-decoration-binding --msl-version 20100
-	spirv-cross ./temp/shaderPS.spv --msl > ./temp/shaderPS.metal --msl-decoration-binding --msl-version 20100
-	spirv-cross ./temp/shadercompute.spv --msl > ./temp/shadercompute.metal --msl-decoration-binding --msl-version 20100
 
-	xcrun -sdk macosx metal -o ./temp/shaderVS.ir  -c ./temp/shaderVS.metal
-	xcrun -sdk macosx metal -o ./temp/shaderPS.ir  -c ./temp/shaderPS.metal
-	xcrun -sdk macosx metal -o ./temp/shadercompute.ir  -c ./temp/shadercompute.metal
 
-	xcrun -sdk macosx metallib -o ./bin/shader.metallib ./temp/shaderVS.ir ./temp/shaderPS.ir
-	xcrun -sdk macosx metallib -o ./bin/shadercompute.metallib ./temp/shadercompute.ir
 
-compileshaders2:
-	xcrun -sdk macosx metal -o ./temp/shader.ir  -c ./shader.metal
-	xcrun -sdk macosx metallib -o ./bin/shader.metallib ./temp/shader.ir
+# ------------------------------------------------
+# Shader compilation section
+# ------------------------------------------------
+
+# 	dxc -T vs_6_0 -E VSMain -spirv -Fo ./temp/shaderVS.spv shader.hlsl
+# 	spirv-cross ./temp/shaderVS.spv --msl > ./temp/shaderVS.metal --msl-decoration-binding --msl-version 20100
+# 	xcrun -sdk macosx metal -o ./temp/shaderVS.ir  -c ./temp/shaderVS.metal
+# 	xcrun -sdk macosx metallib -o ./bin/shader.metallib ./temp/shaderVS.ir ./temp/shaderPS.ir
+
+# Configurable shader vars
+SHADER   ?= shaderVS        # input HLSL base name (without .hlsl)
+ENTRY    ?= VSMain          # HLSL entry point
+PROFILE  ?= vs_6_0          # Shader profile, e.g. vs_6_0, ps_6_0
+
+# Output base name (without extension). Defaults to SHADER if not set.
+OUT      ?= $(SHADER)
+
+TEMP_DIR := ./_TEMP
+BIN_DIR  := ./_BUILD
+
+HLSL     := $(SHADER).hlsl
+SPV      := $(TEMP_DIR)/$(OUT).spv
+MSL      := $(TEMP_DIR)/$(OUT).metal
+IR       := $(TEMP_DIR)/$(OUT).ir
+METALLIB := $(BIN_DIR)/$(OUT).metallib
+
+.PHONY: compileshader cleanshaders
+
+# Call this explicitly: `make compileshaders SHADER=... OUT=...`
+compileshader: $(METALLIB)
+
+$(SPV): $(HLSL)
+	mkdir -p $(TEMP_DIR) $(BIN_DIR)
+	dxc -T $(PROFILE) -E $(ENTRY) -spirv -Fo $@ $<
+
+$(MSL): $(SPV)
+	spirv-cross $< --msl --msl-decoration-binding --msl-version 20100 > $@
+
+$(IR): $(MSL)
+	xcrun -sdk macosx metal -o $@ -c $<
+
+$(METALLIB): $(IR)
+	xcrun -sdk macosx metallib -o $@ $<
+
+cleanshaders:
+	rm -rf $(TEMP_DIR) $(METALLIB)
+
 
 endif

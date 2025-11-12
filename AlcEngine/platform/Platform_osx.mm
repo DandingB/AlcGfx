@@ -1,6 +1,9 @@
 #import <AppKit/AppKit.h>
+#include <Carbon/Carbon.h>
 #include <thread>
-#include "../Application.h"
+#include "../application/Application.h"
+
+#include "KeyCode_osx.h"
 
 static Application* g_App = nullptr;
 
@@ -122,6 +125,23 @@ namespace Platform
                                     dequeue: YES];
                 if (event) 
                 {
+                    NSEventType eventType = [event type];
+                    switch (eventType)
+                    {
+                        case NSEventTypeKeyDown:
+                        {
+                            printf("Down\n");
+                            break;
+                        }
+                        case NSEventTypeKeyUp:
+                        {
+                            printf("Up\n");
+                            break;
+                        }
+                        default:
+                            break;
+                    }
+
                     [NSApp sendEvent:event];
                 }
                 [NSApp updateWindows];
@@ -145,5 +165,21 @@ namespace Platform
         NSRect frame = [g_Window.contentView frame];
         float scale = [g_Window backingScaleFactor];
         return frame.size.height * scale;
+    }
+
+    bool IsKeyPressed(InputCode keyCode)
+    {
+        uint16_t osxKeyCode = toMacInputCode(keyCode);
+        unsigned char keyMap[16];
+        GetKeys((BigEndianUInt32*) &keyMap);
+        return (0 != ((keyMap[osxKeyCode >> 3] >> (osxKeyCode & 7)) & 1));
+    }
+
+    void GetMouseDelta(float& x, float& y)
+    {
+        int32_t deltaX, deltaY;
+        CGGetLastMouseDelta(&deltaX, &deltaY);
+        x = deltaX;
+        y = deltaY;
     }
 }
