@@ -6,8 +6,7 @@
 #include "math/math.h"
 
 #include <cstdio>
-#include <simd/simd.h>
-
+#define M_PI 3.14159
 
 #include "bmp.h"
 

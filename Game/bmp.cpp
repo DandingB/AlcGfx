@@ -1,5 +1,29 @@
 #include "bmp.h"
 
+#ifdef __GNUC__
+#define clz(x) __builtin_clz(x)
+#else
+static uint32_t popcnt(uint32_t x)
+{
+    x -= ((x >> 1) & 0x55555555);
+    x = (((x >> 2) & 0x33333333) + (x & 0x33333333));
+    x = (((x >> 4) + x) & 0x0f0f0f0f);
+    x += (x >> 8);
+    x += (x >> 16);
+    return x & 0x0000003f;
+}
+static uint32_t clz(uint32_t x)
+{
+    x |= (x >> 1);
+    x |= (x >> 2);
+    x |= (x >> 4);
+    x |= (x >> 8);
+    x |= (x >> 16);
+    return 32 - popcnt(x);
+}
+
+#endif
+
 // ---- little-endian readers (portable) ----
 static uint16_t rd_u16le(FILE *f) {
     uint8_t b[2];
@@ -133,9 +157,9 @@ bool load_bmp_rgba(const char *path, ImageRGBA8 *out_img) {
                 while (((rmask >> rshift) & 1u) == 0 && rshift < 32) rshift++;
                 while (((gmask >> gshift) & 1u) == 0 && gshift < 32) gshift++;
                 while (((bmask >> bshift) & 1u) == 0 && bshift < 32) bshift++;
-                int rbits = 32 - __builtin_clz(rmask) - rshift;
-                int gbits = 32 - __builtin_clz(gmask) - gshift;
-                int bbits = 32 - __builtin_clz(bmask) - bshift;
+                int rbits = 32 - clz(rmask) - rshift;
+                int gbits = 32 - clz(gmask) - gshift;
+                int bbits = 32 - clz(bmask) - bshift;
 
                 const uint32_t *src = (const uint32_t*)row;
                 for (uint32_t x = 0; x < w; ++x) {

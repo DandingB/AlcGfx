@@ -1,0 +1,61 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.10.35013.160
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AlcEngine_Source", "AlcEngine\AlcEngine_Source.vcxitems", "{F58301CA-8AA4-4491-9710-865862F20072}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Engine", "Engine", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AlcEngine_Windows", "AlcEngine\AlcEngine_Windows.vcxproj", "{70FDE4C6-3608-4833-90DF-B605804D2D14}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Games", "Games", "{D955D14B-D475-4BD1-A2BE-BBE7078AE81B}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game1", "Game\Game1.vcxitems", "{2A4F9DE7-F37F-4BFF-9CC5-E02793AC89B1}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game1_Windows", "Game\Game1_Windows.vcxproj", "{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Debug|x64.ActiveCfg = Debug|x64
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Debug|x64.Build.0 = Debug|x64
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Debug|x86.ActiveCfg = Debug|Win32
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Debug|x86.Build.0 = Debug|Win32
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Release|x64.ActiveCfg = Release|x64
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Release|x64.Build.0 = Release|x64
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Release|x86.ActiveCfg = Release|Win32
+		{70FDE4C6-3608-4833-90DF-B605804D2D14}.Release|x86.Build.0 = Release|Win32
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Debug|x64.ActiveCfg = Debug|x64
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Debug|x64.Build.0 = Debug|x64
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Debug|x86.ActiveCfg = Debug|Win32
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Debug|x86.Build.0 = Debug|Win32
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Release|x64.ActiveCfg = Release|x64
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Release|x64.Build.0 = Release|x64
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Release|x86.ActiveCfg = Release|Win32
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F58301CA-8AA4-4491-9710-865862F20072} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{70FDE4C6-3608-4833-90DF-B605804D2D14} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{2A4F9DE7-F37F-4BFF-9CC5-E02793AC89B1} = {D955D14B-D475-4BD1-A2BE-BBE7078AE81B}
+		{AFC3D277-7BDE-4081-9C92-1A61D33CDEC2} = {D955D14B-D475-4BD1-A2BE-BBE7078AE81B}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {FB2FE9C6-1254-4DEC-9AE0-B6A675F6E57A}
+	EndGlobalSection
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		Game\Game1.vcxitems*{2a4f9de7-f37f-4bff-9cc5-e02793ac89b1}*SharedItemsImports = 9
+		AlcEngine\AlcEngine_Source.vcxitems*{70fde4c6-3608-4833-90df-b605804d2d14}*SharedItemsImports = 4
+		Game\Game1.vcxitems*{afc3d277-7bde-4081-9c92-1a61d33cdec2}*SharedItemsImports = 4
+		AlcEngine\AlcEngine_Source.vcxitems*{f58301ca-8aa4-4491-9710-865862f20072}*SharedItemsImports = 9
+	EndGlobalSection
+EndGlobal
