@@ -161,11 +161,6 @@ D3d12Texture::~D3d12Texture()
     m_Resource->Release();
 }
 
-void D3d12Texture::ResourceBarrier(D3D12_RESOURCE_STATES newState, ID3D12GraphicsCommandList* cmdList)
-{
-    cmdList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(renderTargets[frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET));
-}
-
 D3d12Buffer::D3d12Buffer(AlcBufferDesc desc, ID3D12Device* device) : m_Desc(desc)
 {
     D3D12_HEAP_PROPERTIES properties;
@@ -395,8 +390,6 @@ D3d12PipelineState::D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader
     sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
     // Root Signature
-
-
 
     for (int i = 0; i < bindingLayout.size(); i++)
     {

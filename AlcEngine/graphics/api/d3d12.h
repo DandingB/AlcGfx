@@ -49,9 +49,6 @@ public:
     D3d12Texture();
     D3d12Texture(AlcTextureDesc* desc, ID3D12Device* device);
     ~D3d12Texture();
-
-public:
-    void ResourceBarrier(D3D12_RESOURCE_STATES newState);
 };
 
 
