@@ -103,7 +103,7 @@ D3d12Texture::D3d12Texture(AlcTextureDesc* desc, ID3D12Device* device)
         &CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT),
         D3D12_HEAP_FLAG_NONE,
         &textureDesc,
-        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+        desc->usage & AlcTextureUsage::DepthStencil ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
         nullptr,
         IID_PPV_ARGS(&m_Resource)
     );
@@ -492,7 +492,7 @@ D3d12CommandBuffer::D3d12CommandBuffer(ID3D12Device* device)
 
         device->CreateDescriptorHeap(&descriptorHeapDesc, IID_PPV_ARGS(&m_GPUVisibleHeap_SrvUavCbv[i]));
 
-        device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_D3d12CommandAllocator[currentFrame]));
+        device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_D3d12CommandAllocator[i]));
     }
 
     device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_D3d12CommandAllocator[currentFrame].Get(), NULL, IID_PPV_ARGS(&m_D3d12CommandList));
@@ -514,7 +514,9 @@ void D3d12CommandBuffer::BeginRenderPass(RenderPassOptions& options)
         if (!texture)
             break;
 
-        m_D3d12CommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(texture->m_Resource.Get(), texture->m_State, D3D12_RESOURCE_STATE_RENDER_TARGET));
+
+        m_D3d12CommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(texture->m_Resource.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET));
+
 
         if (options.clear)
             m_D3d12CommandList->ClearRenderTargetView(texture->m_RtvDescHandle, clear, 0, nullptr);
@@ -603,6 +605,8 @@ void D3d12CommandBuffer::BindTexture(int slot, AlcTexture* texture)
     assert(m_CurrentPipelineState);
 
     D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(texture);
+
+    m_D3d12CommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(d3d12Texture->m_Resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE));
 
     AlcBindingDesc& binding = m_CurrentPipelineState->m_BindingLayout.at(slot);
     if (binding.access == AlcResourceAccess::Read)
@@ -868,7 +872,9 @@ void D3d12GraphicsDevice::BeginFrame()
     UINT rtvDescriptorSize = m_D3d12Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle(m_RtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart(), frameIndex, rtvDescriptorSize);
 
+    
     currentBackbuffer.m_RtvDescHandle = rtvHandle;
+    currentBackbuffer.m_Resource = m_RenderTargets[frameIndex];
 }
 
 void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commands, size_t count)
@@ -878,6 +884,9 @@ void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commands, size_t count)
     for (int i = 0; i < count; i++)
     {
         D3d12CommandBuffer* d3d12CommandBuffer = (D3d12CommandBuffer*)commands[i];
+
+        if (i == count - 1)
+            d3d12CommandBuffer->m_D3d12CommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(m_RenderTargets[frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT));
         d3d12CommandBuffer->m_D3d12CommandList->Close();
 
         lists[i] = d3d12CommandBuffer->m_D3d12CommandList.Get();

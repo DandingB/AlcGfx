@@ -72,7 +72,7 @@ Vertex vertices[] = {
     {{ 0.5f,  0.5f,  0.5f}, {0.0f, 1.0f}}, // 23
 };
 
-uint16_t indices[] = {
+uint32_t indices[] = {
     // Front
     0, 1, 2,
     2, 3, 0,
@@ -356,7 +356,7 @@ public:
 
             cmdBuffer2->BindDynamicBuffer(0, &transformationData, sizeof(TransformationData));
             cmdBuffer2->BindTexture(1, texture2);
-            cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint16_t));
+            cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
         }
 
         // AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
