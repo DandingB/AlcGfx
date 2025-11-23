@@ -65,7 +65,7 @@ NSString* WStringToNSString(std::wstring wstr)
     return [[NSString alloc] initWithBytes:wstr.data() length:wstr.size() * sizeof(wchar_t) encoding:NSUTF32LittleEndianStringEncoding];
 }
 
-MtlShader::MtlShader(std::wstring filepath, std::wstring entry, id<MTLDevice> device)
+MtlShader::MtlShader(std::wstring filepath, std::string entry, id<MTLDevice> device)
 {
     NSError* error;
     id<MTLLibrary> library = [device newLibraryWithURL:[NSURL fileURLWithPath:WStringToNSString(filepath)] error:&error];
@@ -73,7 +73,10 @@ MtlShader::MtlShader(std::wstring filepath, std::wstring entry, id<MTLDevice> de
         [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
     }
 
-    m_MtlFunction = [library newFunctionWithName:WStringToNSString(entry)];
+    NSString* entryns = [NSString stringWithCString:(entry.c_str()) encoding:[NSString defaultCStringEncoding]];
+
+
+    m_MtlFunction = [library newFunctionWithName:entryns];
 }
 
 MtlShader::~MtlShader()
@@ -545,7 +548,7 @@ AlcTexture* MtlGraphicsDevice::CreateTexture(AlcTextureDesc* desc)
     return out;
 }
 
-AlcShader* MtlGraphicsDevice::CreateShader(std::wstring filepath, std::wstring entry)
+AlcShader* MtlGraphicsDevice::CreateShader(std::wstring filepath, std::string entry)
 {
     MtlShader* out = new MtlShader(filepath, entry, device);
     return out;

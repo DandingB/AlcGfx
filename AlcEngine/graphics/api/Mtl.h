@@ -15,7 +15,7 @@ public:
     id<MTLFunction> m_MtlFunction;
 
 public:
-    MtlShader(std::wstring filepath, std::wstring entry, id<MTLDevice> device);
+    MtlShader(std::wstring filepath, std::string entry, id<MTLDevice> device);
     ~MtlShader();
 };
 
@@ -115,7 +115,7 @@ public:
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcBuffer*        CreateBuffer(AlcBufferDesc desc) override;
     AlcTexture*       CreateTexture(AlcTextureDesc* desc) override;
-    AlcShader*        CreateShader(std::wstring filepath, std::wstring entry) override;
+    AlcShader*        CreateShader(std::wstring filepath, std::string entry) override;
     // Function to copy data to a private texture
     void CopyToTexture(AlcTexture* dest, void* bytes) override;
 

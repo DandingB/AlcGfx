@@ -190,16 +190,16 @@ public:
         };
 
         {
-            AlcShader* vs1 = device->CreateShader(L"shader2DVS.bin", "VSMain");
-            AlcShader* ps1 = device->CreateShader(L"shader2DPS.bin", "PSMain");
+            AlcShader* vs1 = device->CreateShader(L"_BUILD/shader2DVS.metallib", "VSMain");
+            AlcShader* ps1 = device->CreateShader(L"_BUILD/shader2DPS.metallib", "PSMain");
             pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, vs1, ps1);
             fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
             memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
         }
         
 
-        AlcShader* vs1 = device->CreateShader(L"shaderVS.bin", "VSMain");
-        AlcShader* ps1 = device->CreateShader(L"shaderPS.bin", "PSMain");
+        AlcShader* vs1 = device->CreateShader(L"_BUILD/shaderVS.metallib", "VSMain");
+        AlcShader* ps1 = device->CreateShader(L"_BUILD/shaderPS.metallib", "PSMain");
         pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, vs1, ps1);
         
         vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
@@ -207,7 +207,7 @@ public:
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
-        AlcShader* cs1 = device->CreateShader(L"shadercompute.bin", "generateImage");
+        AlcShader* cs1 = device->CreateShader(L"_BUILD/shadercompute.metallib", "generateImage");
         computePipelineState = device->CreateComputePipelineState(computeBindingLayout, cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
