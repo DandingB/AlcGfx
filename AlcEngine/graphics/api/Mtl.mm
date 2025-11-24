@@ -401,7 +401,7 @@ void MtlCommandBuffer::Draw(size_t vertexCount)
 void MtlCommandBuffer::DrawIndexed(size_t indexCount)
 {
     assert(m_MtlRenderCommandEncoder);
-    [m_MtlRenderCommandEncoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount indexType:MTLIndexTypeUInt16 indexBuffer:m_BoundIndexBuffer->m_MtlBuffer indexBufferOffset:0];
+    [m_MtlRenderCommandEncoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount indexType:MTLIndexTypeUInt32 indexBuffer:m_BoundIndexBuffer->m_MtlBuffer indexBufferOffset:0];
 }
 
 void MtlCommandBuffer::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
