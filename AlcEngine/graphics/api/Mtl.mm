@@ -109,7 +109,7 @@ MtlTexture::MtlTexture(AlcTextureDesc* desc, id<MTLDevice> device)
         usage |= MTLTextureUsageShaderRead;
     if (desc->usage & AlcTextureUsage::ShaderWrite)
         usage |= MTLTextureUsageShaderWrite;
-    if (desc->usage & AlcTextureUsage::RenderTarget)
+    if (desc->usage & AlcTextureUsage::RenderTarget || desc->usage & AlcTextureUsage::DepthStencil)
         usage |= MTLTextureUsageRenderTarget;
     
     textureDesc.usage = usage;

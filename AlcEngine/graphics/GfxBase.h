@@ -50,9 +50,6 @@ struct AlcTextureDesc
         TextureType3D,
     };
     
-
-
-
     TextureType     type;
     AlcPixelFormat  pixelFormat;
     uint32_t        width;
