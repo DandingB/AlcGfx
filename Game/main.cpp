@@ -298,9 +298,9 @@ public:
         }
     }
 
-    void OnUpdate() override
+    void OnUpdate(float delta) override
     {   
-        InputManager::Get().Update(0.01);
+        InputManager::Get().Update(delta);
 
         int frame = device->BeginFrame();
 
@@ -386,13 +386,16 @@ public:
         AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2};
         device->SubmitFrame(cmdToSubmit, 2);
 
-        g_Time += 0.01;
+        g_Time += delta;
     }
 
-    void OnResize(float width, float height) override
+    void OnResize(uint32_t width, uint32_t height) override
     {
         if (device)
         {
+            if (width == 0 || height == 0)
+                return;
+
             device->Resize(width, height);
 
             if (depthBuffer)
@@ -413,6 +416,7 @@ public:
             desc.usage = AlcTextureUsage::DepthStencil;
             desc.access = Private;
             depthBuffer = device->CreateTexture(desc);
+            
         }
     }
 };
