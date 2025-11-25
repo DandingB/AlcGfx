@@ -257,29 +257,29 @@ public:
         }
 
         {
-            //ImageRGBA8 img;
-            //if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
-            //{
-            //    fprintf(stderr, "Failed to load image.\n");
-            //    return;
-            //}
+            ImageRGBA8 img;
+            if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
+            {
+                fprintf(stderr, "Failed to load image.\n");
+                return;
+            }
 
-            //AlcTextureDesc desc;
-            //desc.type = AlcTextureDesc::TextureType2D;
-            //desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM_SRGB;
-            //desc.width = img.width;
-            //desc.height = img.height;
-            //desc.depth = 1;
-            //desc.arraySize = 1;
-            //desc.sampleCount = 1;
-            //desc.mipmapLevelCount = 1;
-            //desc.usage = AlcTextureUsage::ShaderRead;
-            //desc.access = Private;
-            //texture1 = device->CreateTexture(desc);
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.width = img.width;
+            desc.height = img.height;
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::ShaderRead;
+            desc.access = Private;
+            texture1 = device->CreateTexture(desc);
 
-            //device->CopyToTexture(texture1, img.pixels);
-            //
-            //free_image(&img);
+            device->CopyToTexture(texture1, img.pixels, img.width * img.height * 4);
+            
+            free_image(&img);
         }
 
         {
@@ -362,7 +362,7 @@ public:
             cmdBuffer2->BindIndexBuffer(indexBuffer);
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-            cmdBuffer2->BindTexture(1, texture2);
+            cmdBuffer2->BindTexture(1, texture1);
             cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
             cmdBuffer2->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
