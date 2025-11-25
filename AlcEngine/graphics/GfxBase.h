@@ -138,7 +138,7 @@ enum class AlcResourceState
 class AlcShader
 {
 public:
-    AlcShader(std::wstring path)
+    AlcShader(std::string path, std::string entry) : entry(entry)
     {
         std::ifstream input(path, std::ios::binary);
 
@@ -150,9 +150,11 @@ public:
 
     void* GetData() { return m_Bytes.data(); }
     size_t GetSizeBytes() { return m_Bytes.size(); }
+    std::string GetEntry() { return entry; }
 
 private:
     std::vector<char> m_Bytes;
+    std::string entry;
 };
 
 //class AlcShader
@@ -229,7 +231,6 @@ public:
     virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
     virtual AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) = 0;
     virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;
-    virtual AlcShader*        CreateShader(std::wstring filepath, std::string entry) = 0;
 
     // Function to copy data to a private texture
     virtual void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) = 0;

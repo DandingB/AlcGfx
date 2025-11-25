@@ -173,42 +173,42 @@ public:
 
         AlcBindingLayout bindingLayout2D = 
         {
-            { AlcResourceType::Texture, AlcResourceAccess::Read, AlcShaderStage::Pixel, 0 },
+            { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
         };
 
 
         AlcBindingLayout bindingLayout = 
         {
-            { AlcResourceType::Buffer, AlcResourceAccess::Read, AlcShaderStage::Vertex, 0 },
-            { AlcResourceType::Texture, AlcResourceAccess::Read, AlcShaderStage::Pixel, 0 },
+            { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
+            { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
         };
 
         AlcBindingLayout computeBindingLayout = 
         {
-            { AlcResourceType::Texture, AlcResourceAccess::ReadWrite, AlcShaderStage::Compute, 0 },
-            { AlcResourceType::Buffer, AlcResourceAccess::Read, AlcShaderStage::Compute, 0 },
+            { AlcResourceType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
+            { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
         };
 
         {
-            AlcShader* vs1 = device->CreateShader(L"_BUILD/shader2DVS.metallib", "VSMain");
-            AlcShader* ps1 = device->CreateShader(L"_BUILD/shader2DPS.metallib", "PSMain");
-            pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, vs1, ps1);
+            AlcShader vs1("_BUILD/shader2DVS.metallib", "VSMain");
+            AlcShader ps1("_BUILD/shader2DPS.metallib", "PSMain");
+            pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, &vs1, &ps1);
             fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
             memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
         }
         
 
-        AlcShader* vs1 = device->CreateShader(L"_BUILD/shaderVS.metallib", "VSMain");
-        AlcShader* ps1 = device->CreateShader(L"_BUILD/shaderPS.metallib", "PSMain");
-        pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, vs1, ps1);
+        AlcShader vs1("_BUILD/shaderVS.metallib", "VSMain");
+        AlcShader ps1("_BUILD/shaderPS.metallib", "PSMain");
+        pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, &vs1, &ps1);
         
         vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
         indexBuffer = device->CreateBuffer({sizeof(indices), Shared});
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
-        AlcShader* cs1 = device->CreateShader(L"_BUILD/shadercompute.metallib", "generateImage");
-        computePipelineState = device->CreateComputePipelineState(computeBindingLayout, cs1);
+        AlcShader cs1("_BUILD/shadercompute.metallib", "generateImage");
+        computePipelineState = device->CreateComputePipelineState(computeBindingLayout, &cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
 
@@ -224,7 +224,7 @@ public:
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::DepthStencil;
             desc.access = Private;
-            depthBuffer = device->CreateTexture(&desc);
+            depthBuffer = device->CreateTexture(desc);
         }
 
         {
@@ -239,7 +239,7 @@ public:
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::RenderTarget;
             desc.access = Private;
-            renderTarget1 = device->CreateTexture(&desc);
+            renderTarget1 = device->CreateTexture(desc);
         }
         {
             AlcTextureDesc desc;
@@ -253,7 +253,7 @@ public:
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::RenderTarget;
             desc.access = Private;
-            renderTarget2 = device->CreateTexture(&desc);
+            renderTarget2 = device->CreateTexture(desc);
         }
 
         {
@@ -275,7 +275,7 @@ public:
             //desc.mipmapLevelCount = 1;
             //desc.usage = AlcTextureUsage::ShaderRead;
             //desc.access = Private;
-            //texture1 = device->CreateTexture(&desc);
+            //texture1 = device->CreateTexture(desc);
 
             //device->CopyToTexture(texture1, img.pixels);
             //
@@ -294,7 +294,7 @@ public:
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite;
             desc.access = Private;
-            texture2 = device->CreateTexture(&desc);
+            texture2 = device->CreateTexture(desc);
         }
     }
 
@@ -350,11 +350,11 @@ public:
                 alc::mat4 perspectiveMatrix;
             } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
                 
-            cmdBuffer2->SetRenderPipeline(pipelineState);
+            cmdBuffer2->SetGraphicsPipeline(pipelineState);
             cmdBuffer2->BindVertexBuffer(vertexBuffer);
             cmdBuffer2->BindIndexBuffer(indexBuffer);
 
-            cmdBuffer2->BindDynamicBuffer(0, &transformationData, sizeof(TransformationData));
+            cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture2);
             cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
         }
@@ -401,7 +401,7 @@ public:
         desc.mipmapLevelCount = 1;
         desc.usage = AlcTextureUsage::RenderTarget;
         desc.access = Private;
-        depthBuffer = device->CreateTexture(&desc);
+        depthBuffer = device->CreateTexture(desc);
     }
 };
 
