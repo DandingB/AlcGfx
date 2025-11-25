@@ -2,6 +2,7 @@
 #include "../platform/Platform.h"
 
 #include <thread>
+#include <chrono>
 
 static Application* g_App = nullptr;
 
@@ -12,15 +13,25 @@ Application::Application()
 
 void Application::GameLoop()
 {
+    float delta = 0.0;
+
     while (m_Running)
     {
+        std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
+
         if (m_ShouldResize)
         {
             OnResize(m_Width, m_Height);
             m_ShouldResize = false;
         }
 
-        OnUpdate();
+        OnUpdate(delta);
+
+        std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
+
+        std::chrono::duration<float> time_span = std::chrono::duration_cast<std::chrono::duration<float>>(t2 - t1);
+
+        delta = time_span.count();
     }
 }
 

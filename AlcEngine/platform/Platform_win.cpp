@@ -4,15 +4,15 @@
 #include <Windows.h>
 #include <thread>
 
-static uint32_t g_Width = 0;
-static uint32_t g_Height = 0;
 
-static float g_MouseDeltaX = 0.f;
-static float g_MouseDeltaY = 0.f;
 
 namespace Platform
 {
 	HWND g_hWnd = NULL;
+	static uint32_t g_Width = 0;
+	static uint32_t g_Height = 0;
+	static float g_MouseDeltaX = 0.f;
+	static float g_MouseDeltaY = 0.f;
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 

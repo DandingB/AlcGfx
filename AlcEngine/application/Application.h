@@ -13,8 +13,8 @@ public:
     Application();
 
     virtual void Initialize() = 0;
-    virtual void OnUpdate() = 0;
-    virtual void OnResize(float width, float height) {};
+    virtual void OnUpdate(float delta) = 0;
+    virtual void OnResize(uint32_t width, uint32_t height) {};
 
     void Stop() { m_Running = false; } 
     void GameLoop();
