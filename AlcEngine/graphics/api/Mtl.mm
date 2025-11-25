@@ -463,7 +463,7 @@ void MtlGraphicsDevice::Resize(float width, float height)
     metalLayer.drawableSize = CGSizeMake(width, height);
 }
 
-uint8_t MtlGraphicsDevice::BeginFrame()
+int MtlGraphicsDevice::BeginFrame()
 {
     dispatch_semaphore_wait(frameBoundarySemaphore, DISPATCH_TIME_FOREVER);
     frameIndex = (frameIndex + 1) % kMaxInflightBuffers;
