@@ -190,16 +190,16 @@ public:
         };
 
         {
-            AlcShader vs1("_BUILD/shader2DVS.metallib", "VSMain");
-            AlcShader ps1("_BUILD/shader2DPS.metallib", "PSMain");
+            AlcShader vs1("_BUILD/shader2DVS.shaderbin", "VSMain");
+            AlcShader ps1("_BUILD/shader2DPS.shaderbin", "PSMain");
             pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, &vs1, &ps1);
             fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
             memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
         }
         
 
-        AlcShader vs1("_BUILD/shaderVS.metallib", "VSMain");
-        AlcShader ps1("_BUILD/shaderPS.metallib", "PSMain");
+        AlcShader vs1("_BUILD/shaderVS.shaderbin", "VSMain");
+        AlcShader ps1("_BUILD/shaderPS.shaderbin", "PSMain");
         pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, &vs1, &ps1);
         
         vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
@@ -207,7 +207,7 @@ public:
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
-        AlcShader cs1("_BUILD/shadercompute.metallib", "generateImage");
+        AlcShader cs1("_BUILD/shadercompute.shaderbin", "generateImage");
         computePipelineState = device->CreateComputePipelineState(computeBindingLayout, &cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
@@ -308,14 +308,20 @@ public:
 
         AlcCommandBuffer* cmdBuffer1 = device->BeginCommandList();
         {
+            cmdBuffer1->TransitionResource(texture2, AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+
             cmdBuffer1->SetComputePipeline(computePipelineState);
             cmdBuffer1->BindTexture(0, texture2);
             cmdBuffer1->BindBuffer(1, computeBuffer);
             cmdBuffer1->Dispatch(32,32,1);
+
+            cmdBuffer1->TransitionResource(texture2, AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
         }
 
         AlcCommandBuffer* cmdBuffer2 = device->BeginCommandList();
         {
+            cmdBuffer2->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
+
             // AlcCommandBuffer::RenderPassOptions options = {
             //     {renderTarget1, renderTarget2},
             //     depthBuffer, 
@@ -342,6 +348,7 @@ public:
             float nearZ = 0.1f;
             float farZ = 100.0f;
 
+
             alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
             struct TransformationData {
@@ -357,6 +364,8 @@ public:
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture2);
             cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
+
+            cmdBuffer2->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
         }
 
         // AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
@@ -399,7 +408,7 @@ public:
         desc.arraySize = 1;
         desc.sampleCount = 1;
         desc.mipmapLevelCount = 1;
-        desc.usage = AlcTextureUsage::RenderTarget;
+        desc.usage = AlcTextureUsage::DepthStencil;
         desc.access = Private;
         depthBuffer = device->CreateTexture(desc);
     }

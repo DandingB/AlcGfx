@@ -7,6 +7,12 @@
 
 static Application* g_App = nullptr;
 
+static uint32_t g_Width = 0;
+static uint32_t g_Height = 0;
+
+static float g_MouseDeltaX = 0.f;
+static float g_MouseDeltaY = 0.f;
+
 namespace Platform
 {
 	HWND g_hWnd = NULL;
@@ -64,28 +70,41 @@ namespace Platform
 
 		ShowWindow(g_hWnd, true);
 
+		g_App = &app;
+
 		app.Initialize();
-		std::thread t(Application::Run, std::ref(app));
+		//std::thread t(Application::Run, std::ref(app));
 
 		MSG msg = { };
-		while (GetMessage(&msg, NULL, 0, 0) > 0)
+		while (true)
 		{
-			TranslateMessage(&msg);
-			DispatchMessage(&msg);
+			if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
+			{
+				if (msg.message == WM_QUIT)
+					break;
+
+				TranslateMessage(&msg);
+				DispatchMessage(&msg);
+			}
+			else
+			{
+				app.OnUpdate();
+			}
 		}
 
+
 		app.Stop();
-		t.join();
+		//t.join();
 	}
 
 	float GetScreenWidth()
 	{
-		return 500;
+		return g_Width;
 	}
 
 	float GetScreenHeight()
 	{
-		return 500;
+		return g_Height;
 	}
 
 	bool IsKeyPressed(InputCode keyCode)
@@ -95,6 +114,11 @@ namespace Platform
 
 	void GetMouseDelta(float& x, float& y)
 	{
+		x = g_MouseDeltaX;
+		y = g_MouseDeltaY;
+
+		g_MouseDeltaX = 0;
+		g_MouseDeltaY = 0;
 	}
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -110,8 +134,11 @@ namespace Platform
 			RECT clientRect = {};
 			GetClientRect(hwnd, &clientRect);
 
-			int width = clientRect.right - clientRect.left;
-			int height = clientRect.bottom - clientRect.top;
+			g_Width = clientRect.right - clientRect.left;
+			g_Height = clientRect.bottom - clientRect.top;
+
+			if (g_App)
+				g_App->OnResize(g_Width, g_Height);
 
 			break;
 		}
@@ -133,8 +160,10 @@ namespace Platform
 
 			if (raw->header.dwType == RIM_TYPEMOUSE)
 			{
-				//InputManager::Get().MouseCallback(raw->data.mouse.lLastX, raw->data.mouse.lLastY);
+				g_MouseDeltaX = raw->data.mouse.lLastX;
+				g_MouseDeltaY = raw->data.mouse.lLastY;
 			}
+
 
 			delete[] lpb;
 			break;

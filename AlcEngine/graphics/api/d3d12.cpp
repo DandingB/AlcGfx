@@ -10,6 +10,11 @@
 #include <functional>
 #include <D3Dcompiler.h>
 
+#pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "d3dcompiler.lib")
+#pragma comment(lib, "dxguid.lib")
+
 
 static const DXGI_FORMAT s_D3d12PixelFormatMap[] =
 {
@@ -963,7 +968,7 @@ void DXUploadBuffer::Page::Reset()
 
 void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
 {
-    float clearColor[] = { 0.0f, 0.2f, 0.4f, 1.0f };
+    float clearColor[] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
     D3D12_CPU_DESCRIPTOR_HANDLE handles[8] = {};
 
@@ -989,6 +994,25 @@ void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
     {
         m_D3d12CmdList->ClearDepthStencilView(d3d12DepthTexture->GetDsvCpuHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
     }
+
+    AlcTextureDesc desc = options.colorAttachment[0]->GetDesc();
+
+    D3D12_VIEWPORT viewport;
+    D3D12_RECT scissorRect;
+    viewport.TopLeftX = 0;
+    viewport.TopLeftY = 0;
+    viewport.Width = desc.width;
+    viewport.Height = desc.height;
+    viewport.MinDepth = 0.0f;
+    viewport.MaxDepth = 1.0f;
+
+    scissorRect.left = 0;
+    scissorRect.top = 0;
+    scissorRect.right = desc.width;
+    scissorRect.bottom = desc.height;
+
+    m_D3d12CmdList->RSSetViewports(1, &viewport);
+    m_D3d12CmdList->RSSetScissorRects(1, &scissorRect);
 
 }
 
@@ -1523,3 +1547,7 @@ AlcTexture* D3d12GraphicsDevice::GetCurrentBackbuffer()
     return m_Backbuffers[m_FrameIndex].get();
 }
 
+AlcGraphicsDevice* MakeGraphicsDevice()
+{
+    return new D3d12GraphicsDevice;
+}
