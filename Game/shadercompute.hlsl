@@ -11,7 +11,10 @@ void addOneToBuffer(uint3 DTid : SV_DispatchThreadID)
 
 
 RWTexture2D<float4>   colorTexture : register(u0);
-StructuredBuffer<float> data2       : register(t0);
+cbuffer data : register(b0)
+{
+    float time;
+}
 
 [numthreads(1, 1, 1)]
 void generateImage(uint3 DTid : SV_DispatchThreadID)
@@ -24,7 +27,7 @@ void generateImage(uint3 DTid : SV_DispatchThreadID)
     float2 uv = (float2)gid / float2(width, height);
     float2 p  = uv * 2.0 - 1.0;
 
-    float t = data2[0];
+    float t = time;
 
     float v = 0.0;
     v += sin(10.0 * p.x + t * 1.3);

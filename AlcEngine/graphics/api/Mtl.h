@@ -103,7 +103,7 @@ public:
     void Initialize(void* platformWindow) override;
     void Shutdown() override;
 
-    void BeginFrame() override;
+    uint8_t BeginFrame() override;
     void SubmitFrame(AlcCommandBuffer** commands, size_t count) override;
 
     void Resize(float width, float height) override;

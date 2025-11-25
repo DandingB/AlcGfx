@@ -186,8 +186,8 @@ public:
     virtual void Initialize(void* platformWindow) = 0;
     virtual void Shutdown() = 0;
 
-    virtual void BeginFrame() = 0;
-    virtual void SubmitFrame(AlcCommandBuffer** commands, size_t count) = 0;
+    virtual uint8_t BeginFrame() = 0;
+    virtual void    SubmitFrame(AlcCommandBuffer** commands, size_t count) = 0;
 
     virtual void Resize(float width, float height) = 0;
 

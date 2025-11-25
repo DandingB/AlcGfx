@@ -463,13 +463,15 @@ void MtlGraphicsDevice::Resize(float width, float height)
     metalLayer.drawableSize = CGSizeMake(width, height);
 }
 
-void MtlGraphicsDevice::BeginFrame()
+uint8_t MtlGraphicsDevice::BeginFrame()
 {
     dispatch_semaphore_wait(frameBoundarySemaphore, DISPATCH_TIME_FOREVER);
     frameIndex = (frameIndex + 1) % kMaxInflightBuffers;
 
     drawable = [metalLayer nextDrawable];
     currentBackbuffer.texture = [drawable texture];
+
+    return frameIndex;
 }
 
 void MtlGraphicsDevice::SubmitFrame(AlcCommandBuffer** commands, size_t count)
