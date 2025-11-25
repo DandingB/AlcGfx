@@ -15,8 +15,9 @@ public:
     virtual void Initialize() = 0;
     virtual void OnUpdate(float delta) = 0;
     virtual void OnResize(uint32_t width, uint32_t height) {};
+    virtual void OnClosing() {};
 
-    void Stop() { m_Running = false; } 
+    void Stop() { OnClosing();  m_Running = false; }
     void GameLoop();
     void Resize(uint32_t width, uint32_t height);
 

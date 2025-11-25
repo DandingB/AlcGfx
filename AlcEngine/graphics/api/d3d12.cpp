@@ -22,6 +22,7 @@ static const DXGI_FORMAT s_D3d12PixelFormatMap[] =
     DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
     DXGI_FORMAT_R32G32B32A32_FLOAT,
     DXGI_FORMAT_D32_FLOAT,
+    DXGI_FORMAT_BC3_UNORM,
 };
 
 static const DXGI_FORMAT s_D3d12VertexFormatMap[] =
@@ -1500,36 +1501,48 @@ void D3d12GraphicsDevice::WaitIdle()
     }
 }
 
-void D3d12GraphicsDevice::CopyToTexture(AlcTexture* dest, void* bytes, size_t size)
+void D3d12GraphicsDevice::CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources)
 {
     D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(dest);
     AlcTextureDesc desc = dest->GetDesc();
 
     ComPtr<ID3D12Resource> textureUpload;
-    UINT64 uploadBufferSize;
 
-    m_D3d12Device->GetCopyableFootprints(&d3d12Texture->GetResource()->GetDesc(), 0, 1, 0, nullptr, nullptr, nullptr, &uploadBufferSize);
+    D3D12_RESOURCE_DESC textureDesc = d3d12Texture->GetResource()->GetDesc();
+
+    std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> layouts(numSubresources);
+    std::vector<UINT64> rowSizesInBytes(numSubresources);
+    std::vector<UINT> rowCounts(numSubresources);
+    UINT64 totalBytes = 0;
+    m_D3d12Device->GetCopyableFootprints(&textureDesc, 0, numSubresources, 0, layouts.data(), rowCounts.data(), rowSizesInBytes.data(), &totalBytes);
 
     dx12_check(m_D3d12Device->CreateCommittedResource(
         &CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD),
         D3D12_HEAP_FLAG_NONE,
-        &CD3DX12_RESOURCE_DESC::Buffer(uploadBufferSize),
+        &CD3DX12_RESOURCE_DESC::Buffer(totalBytes),
         D3D12_RESOURCE_STATE_GENERIC_READ,
         nullptr,
         IID_PPV_ARGS(&textureUpload)
     ));
 
-    D3D12_SUBRESOURCE_DATA textureData = {};
-    textureData.pData = bytes;
-    textureData.RowPitch = desc.width * 4;
-    textureData.SlicePitch = desc.width * desc.height * 4;
+
+    std::vector<D3D12_SUBRESOURCE_DATA> textureData(numSubresources);
+    for (int i = 0; i < layouts.size(); i++)
+    {
+        textureData[i].pData = data;
+        textureData[i].RowPitch = rowSizesInBytes[i];
+        textureData[i].SlicePitch = rowSizesInBytes[i] * rowCounts[i];
+
+        data += rowSizesInBytes[i] * rowCounts[i];
+    }
+
 
     m_CopyCommandAllocator->Reset();
     m_CopyCommandList->Reset(m_CopyCommandAllocator.Get(), nullptr);
 
     m_CopyCommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(d3d12Texture->GetResource(), D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST));
 
-    UpdateSubresources(m_CopyCommandList.Get(), d3d12Texture->GetResource(), textureUpload.Get(), 0, 0, 1, &textureData);
+    UpdateSubresources(m_CopyCommandList.Get(), d3d12Texture->GetResource(), textureUpload.Get(), 0, 0, numSubresources, textureData.data());
 
     m_CopyCommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(d3d12Texture->GetResource(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE));
 

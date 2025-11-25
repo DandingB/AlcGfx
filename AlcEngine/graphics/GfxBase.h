@@ -12,6 +12,8 @@ enum AlcPixelFormat
     R8G8B8A8_UNORM_SRGB,
     R32G32B32A32_Float,
     D32_Float,
+
+    BC3_UNORM,
 };
 
 enum AlcFormat
@@ -135,6 +137,13 @@ enum class AlcResourceState
     Present
 };
 
+struct AlcTextureData
+{
+    void* pData;
+    uint32_t rowPitch;
+    uint32_t slicePitch;
+};
+
 class AlcShader
 {
 public:
@@ -226,7 +235,7 @@ public:
     virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;
 
     // Function to copy data to a private texture
-    virtual void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) = 0;
+    virtual void CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources) = 0;
 
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
 };
