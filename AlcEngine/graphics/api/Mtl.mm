@@ -516,12 +516,6 @@ AlcCommandBuffer* MtlGraphicsDevice::BeginCommandList()
     return static_cast<AlcCommandBuffer*>(m_CommandLists[m_UsedCommandLists++].get());
 }
 
-AlcCommandBuffer* MtlGraphicsDevice::CreateCommandBuffer()
-{
-    MtlCommandBuffer* out = new MtlCommandBuffer;
-    return out;
-}
-
 AlcPipelineState* MtlGraphicsDevice::CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader)
 {
     MtlPipelineState* out = new MtlPipelineState(inputLayout, bindingLayout, vertexShader, pixelShader, device);

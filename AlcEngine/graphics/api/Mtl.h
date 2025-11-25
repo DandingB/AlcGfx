@@ -109,7 +109,6 @@ public:
     
     AlcCommandBuffer* BeginCommandList() override;
 
-    AlcCommandBuffer* CreateCommandBuffer() override;
     AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) override;
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcBuffer*        CreateBuffer(AlcBufferDesc desc) override;

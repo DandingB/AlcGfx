@@ -1,6 +1,10 @@
+#pragma once
 #include <memory>
 #include <vector>
 #include <string>
+#include <fstream>
+#include <iterator>
+#include <cassert>
 
 enum AlcPixelFormat
 {
@@ -85,18 +89,20 @@ enum class AlcResourceType
     Sampler,
 };
 
-enum class AlcResourceAccess
+enum class AlcShaderAccess
 {
     Read,
     ReadWrite,
 };
 
 
-enum class AlcShaderStage : uint32_t
+enum class AlcShaderStage
 {
-    Vertex  = 1 << 0,
-    Pixel   = 1 << 1,
+    Vertex = 1 << 0,
+    Pixel = 1 << 1,
     Compute = 1 << 2,
+    Hull = 1 << 3,
+    Domain = 1 << 4,
 };
 
 inline AlcShaderStage operator|(AlcShaderStage a, AlcShaderStage b)
@@ -112,7 +118,7 @@ inline bool operator&(AlcShaderStage a, AlcShaderStage b)
 struct AlcBindingDesc
 {
     AlcResourceType   type;
-    AlcResourceAccess access;
+    AlcShaderAccess   access;
     AlcShaderStage    stages;
     uint32_t          shaderRegister;
 };
@@ -120,21 +126,49 @@ struct AlcBindingDesc
 // The index of the element is the slot of the binding
 typedef std::vector<AlcBindingDesc> AlcBindingLayout;
 
+enum class AlcResourceState
+{
+    Common,
+    ShaderRead,
+    ShaderWrite,
+    RenderTarget,
+    Present
+};
 
 class AlcShader
 {
 public:
-    virtual ~AlcShader() = default;
+    AlcShader(std::wstring path)
+    {
+        std::ifstream input(path, std::ios::binary);
+
+        std::vector<char> bytes((std::istreambuf_iterator<char>(input)), (std::istreambuf_iterator<char>()));
+        m_Bytes = bytes;
+
+        input.close();
+    }
+
+    void* GetData() { return m_Bytes.data(); }
+    size_t GetSizeBytes() { return m_Bytes.size(); }
+
+private:
+    std::vector<char> m_Bytes;
 };
+
+//class AlcShader
+//{
+//public:
+//    virtual ~AlcShader() = default;
+//};
 
 class AlcTexture
 {
-protected:
-    AlcTextureDesc m_Descriptor;
-
 public:
     virtual ~AlcTexture() = default;
-    AlcTextureDesc GetDescriptor() { return m_Descriptor; }
+    AlcTextureDesc& GetDesc() { return m_Desc; }
+
+protected:
+    AlcTextureDesc m_Desc;
 };
 
 class AlcBuffer
@@ -142,6 +176,11 @@ class AlcBuffer
 public:
     virtual ~AlcBuffer() = default;
     virtual void* Data() = 0;
+
+    size_t GetBufferSize() { return m_Size; }
+
+protected:
+    size_t m_Size;
 };
 
 class AlcPipelineState
@@ -162,19 +201,17 @@ public:
 
 public:
     virtual void BeginRenderPass(RenderPassOptions& options) = 0;
-
-    virtual void SetRenderPipeline(AlcPipelineState* state) = 0;
+    virtual void SetGraphicsPipeline(AlcPipelineState* state) = 0;
     virtual void SetComputePipeline(AlcPipelineState* state) = 0;
-
-    virtual void BindDynamicBuffer(int slot, void* buffer, size_t size) = 0;
+    virtual void BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData) = 0;
     virtual void BindBuffer(int slot, AlcBuffer* buffer) = 0;
     virtual void BindTexture(int slot, AlcTexture* texture) = 0;
     virtual void BindVertexBuffer(AlcBuffer* buffer) = 0;
     virtual void BindIndexBuffer(AlcBuffer* buffer) = 0;
     virtual void Draw(size_t vertexCount) = 0;
     virtual void DrawIndexed(size_t indexCount) = 0;
-
     virtual void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) = 0;
+    virtual void TransitionResource(AlcTexture* texture, AlcResourceState before, AlcResourceState after) = 0;
 };
 
 class AlcGraphicsDevice 
@@ -184,18 +221,18 @@ public:
     virtual int  BeginFrame() = 0;
     virtual void SubmitFrame(AlcCommandBuffer** commands, size_t count) = 0;
     virtual void Resize(unsigned int width, unsigned int height) = 0;
+    virtual void WaitIdle() = 0;
 
     virtual AlcCommandBuffer* BeginCommandList() = 0;
 
-    virtual AlcCommandBuffer* CreateCommandBuffer() = 0;
     virtual AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) = 0;
     virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
-    virtual AlcBuffer*        CreateBuffer(AlcBufferDesc desc) = 0;
-    virtual AlcTexture*       CreateTexture(AlcTextureDesc* desc) = 0;
+    virtual AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) = 0;
+    virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;
     virtual AlcShader*        CreateShader(std::wstring filepath, std::string entry) = 0;
 
     // Function to copy data to a private texture
-    virtual void CopyToTexture(AlcTexture* dest, void* bytes) = 0;
+    virtual void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) = 0;
 
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
 };

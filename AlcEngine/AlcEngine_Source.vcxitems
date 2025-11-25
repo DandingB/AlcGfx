@@ -23,6 +23,7 @@
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)application\Application.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12helper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxBase.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />

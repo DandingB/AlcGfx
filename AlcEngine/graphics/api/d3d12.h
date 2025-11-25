@@ -1,76 +1,124 @@
 #pragma once
-#include <Windows.h>
-#include <windowsx.h>
-#include <wrl.h>
-
-#include <d3d12.h>
-#include <dxgi1_6.h>
-#include <D3Dcompiler.h>
-
-#include <cassert>
-#include <memory>
-#include <vector>
-
 #include "../GfxBase.h"
 
+#include <stdint.h>
+#include <d3d12.h>
+#include <dxgi1_6.h>
+#include <wrl.h>
+
+#include <mutex>
+#include <vector>
+#include <deque>
+#include <cassert>
 
 using Microsoft::WRL::ComPtr;
 
+static const int frameBufferCount = 3;
 
-class D3d12Shader : public AlcShader
+class D3d12GraphicsDevice;
+
+#define _KB(x) (x * 1024)
+#define _MB(x) (x * 1024 * 1024)
+
+#define _64KB _KB(64)
+#define _1MB _MB(1)
+#define _2MB _MB(2)
+#define _4MB _MB(4)
+#define _8MB _MB(8)
+#define _16MB _MB(16)
+#define _32MB _MB(32)
+#define _64MB _MB(64)
+#define _128MB _MB(128)
+#define _256MB _MB(256)
+
+
+struct D3d12RootParameterMapping
 {
-public:
-    //ComPtr<ID3DBlob> m_Blob;
+    bool isDescriptorTable;
 
-    std::vector<char> m_Bytes;
-    D3D12_SHADER_BYTECODE m_Pointer;
+    // If descriptor table, fill with the slot index that corresponds to this descriptor
+    std::vector<uint32_t> descriptorTable;
 
-
-public:
-    D3d12Shader(std::wstring filepath, std::string entry);
-    ~D3d12Shader();
+    // If not descriptor table, fill with the slot index that corresponds to root parameter
+    uint32_t slotIndex;
 };
 
-
-
-class D3d12Texture : public AlcTexture
-{
-public:
-    ComPtr<ID3D12DescriptorHeap> m_SrvDesc;
-    ComPtr<ID3D12DescriptorHeap> m_RtvDesc;
-    ComPtr<ID3D12DescriptorHeap> m_DsvDesc;
-    ComPtr<ID3D12Resource> m_Resource;
-
-    D3D12_CPU_DESCRIPTOR_HANDLE m_RtvDescHandle;
-
-    D3D12_RESOURCE_STATES m_State;
-
-public:
-    D3d12Texture();
-    D3d12Texture(AlcTextureDesc* desc, ID3D12Device* device);
-    ~D3d12Texture();
-};
-
-
+typedef std::vector<D3d12RootParameterMapping> D3d12RootParameterMappings;
 
 class D3d12Buffer : public AlcBuffer
 {
 public:
-    AlcBufferDesc m_Desc;
+    D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device);
+    ~D3d12Buffer();
 
-    ComPtr<ID3D12DescriptorHeap> m_CbvDesc;
+    void* Data() override { return m_CPUPtr; }
+    D3D12_GPU_VIRTUAL_ADDRESS GPUPtr() { return m_GPUPtr; }
+
+private:
     ComPtr<ID3D12Resource> m_Resource;
 
     D3D12_GPU_VIRTUAL_ADDRESS m_GPUPtr;
     void* m_CPUPtr;
 
-    D3D12_RESOURCE_STATES m_State;
+};
 
+class D3d12Texture : public AlcTexture
+{
 public:
-    D3d12Buffer(AlcBufferDesc desc, ID3D12Device* device);
-    ~D3d12Buffer();
+    D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device);
+    D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, ID3D12Device* device);
+    ~D3d12Texture();
 
-    void* Data() override;
+    // --- Getters ---
+
+    ID3D12Resource* GetResource()     const { return m_resource.Get(); }
+    D3D12_RESOURCE_STATES     GetCurrentState() const { return m_currentState; }
+
+    // SRV/UAV heap
+    ID3D12DescriptorHeap* GetSrvUavHeap()   const { return m_srvUavHeap.Get(); }
+
+    bool                      HasSrv()         const { return m_srvCpu.ptr != 0; }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCpuHandle() const { return m_srvCpu; }
+    //D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpuHandle() const { return m_srvGpu; }
+
+    bool                      HasUav()         const { return m_uavCpu.ptr != 0; }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetUavCpuHandle() const { return m_uavCpu; }
+    //D3D12_GPU_DESCRIPTOR_HANDLE GetUavGpuHandle() const { return m_uavGpu; }
+
+    bool                      HasRtv()         const { return m_rtvCpu.ptr != 0; }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetRtvCpuHandle() const { return m_rtvCpu; }
+    ID3D12DescriptorHeap* GetRtvHeap()     const { return m_rtvHeap.Get(); }
+
+    bool                      HasDsv()         const { return m_dsvCpu.ptr != 0; }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetDsvCpuHandle() const { return m_dsvCpu; }
+    ID3D12DescriptorHeap* GetDsvHeap()     const { return m_dsvHeap.Get(); }
+
+
+private:
+    ComPtr<ID3D12Resource>   m_resource;
+    D3D12_RESOURCE_STATES    m_currentState{ D3D12_RESOURCE_STATE_COMMON };
+
+    DXGI_FORMAT              m_resourceFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_srvFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_rtvFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_dsvFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_uavFormat{ DXGI_FORMAT_UNKNOWN };
+
+    // SRV/UAV heap
+    ComPtr<ID3D12DescriptorHeap> m_srvUavHeap;
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_srvCpu{};
+    //D3D12_GPU_DESCRIPTOR_HANDLE  m_srvGpu{};
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_uavCpu{};
+    //D3D12_GPU_DESCRIPTOR_HANDLE  m_uavGpu{};
+
+    // RTV heap (CPU-only)
+    ComPtr<ID3D12DescriptorHeap> m_rtvHeap;
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_rtvCpu{};
+
+    // DSV heap (CPU-only)
+    ComPtr<ID3D12DescriptorHeap> m_dsvHeap;
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_dsvCpu{};
+
 };
 
 
@@ -78,69 +126,119 @@ public:
 class D3d12PipelineState : public AlcPipelineState
 {
 public:
-    ComPtr<ID3D12PipelineState> m_D3d12PipelineState;
-    ComPtr<ID3D12RootSignature> m_D3d12RootSignature;
-
-    uint32_t numSrv = 0;
-    uint32_t numCbv = 0;
-    uint32_t numUav = 0;
-
-    uint32_t vertexStride;
-
-public:
-    D3d12PipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, ID3D12Device* device);
+    D3d12PipelineState(AlcInputLayout inputLayout2, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, ID3D12Device* device);
     D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, ID3D12Device* device);
+    ~D3d12PipelineState();
+
+    ID3D12RootSignature* GetRootSignature() const { return m_RootSignature.Get(); }
+    ID3D12PipelineState* GetPipelineState() const { return m_PipelineState.Get(); }
+    D3d12RootParameterMappings GetRootParameterMap() { return m_RootParameterMap; }
+    uint32_t GetVertexStride() { return m_VertexStride; }
+
+private:
+    ComPtr<ID3D12RootSignature> m_RootSignature;
+    ComPtr<ID3D12PipelineState> m_PipelineState;
+
+    D3d12RootParameterMappings m_RootParameterMap;
+
+    uint32_t m_VertexStride;
 };
 
 
 
-class D3d12CommandBuffer : public AlcCommandBuffer
+
+
+
+class DXUploadBuffer
 {
 public:
-    D3d12CommandBuffer(ID3D12Device* device);
+    struct Allocation
+    {
+        void* CPU;
+        D3D12_GPU_VIRTUAL_ADDRESS GPU;
+    };
+    explicit DXUploadBuffer(size_t pageSize = _2MB);
 
+    virtual ~DXUploadBuffer();
+
+    size_t GetPageSize() const { return m_PageSize; }
+    Allocation Allocate(size_t sizeInBytes, size_t alignment, ID3D12Device* device);
+    void Reset();
+
+private:
+    struct Page
+    {
+        Page(size_t sizeInBytes, ID3D12Device* device);
+        ~Page();
+
+        bool HasSpace(size_t sizeInBytes, size_t alignment) const;
+        Allocation Allocate(size_t sizeInBytes, size_t alignment);
+        void Reset();
+
+    private:
+        Microsoft::WRL::ComPtr<ID3D12Resource> m_d3d12Resource;
+        void* m_CPUPtr;
+        D3D12_GPU_VIRTUAL_ADDRESS m_GPUPtr;
+        size_t m_PageSize;
+        size_t m_Offset;
+    };
+
+    using PagePool = std::deque< std::shared_ptr<Page> >;
+
+    std::shared_ptr<Page> RequestPage(ID3D12Device* device);
+
+    PagePool m_PagePool;
+    PagePool m_AvailablePages;
+    std::shared_ptr<Page> m_CurrentPage;
+    size_t m_PageSize;
+};
+
+
+enum class CmdListState
+{
+    Available,  // can be reused immediately
+    Recording,  // returned by BeginCommandList, user is recording into it
+    InFlight    // submitted to GPU, cannot be reset yet
+};
+
+class D3d12CommandList : public AlcCommandBuffer
+{
+public:
     void BeginRenderPass(RenderPassOptions& options) override;
-
-    void SetRenderPipeline(AlcPipelineState* state) override;
-    void SetComputePipeline(AlcPipelineState* state) override;
-
-    void BindDynamicBuffer(int slot, void* buffer, size_t size) override;
+    void SetGraphicsPipeline(AlcPipelineState* pipelineState) override;
+    void SetComputePipeline(AlcPipelineState* pipelineState) override;
+    void BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData) override;
     void BindBuffer(int slot, AlcBuffer* buffer) override;
-    void BindTexture(int slot, AlcTexture* texture) override;
+    void BindTexture(int slot, AlcTexture* texture);
     void BindVertexBuffer(AlcBuffer* buffer) override;
     void BindIndexBuffer(AlcBuffer* buffer) override;
     void Draw(size_t vertexCount) override;
     void DrawIndexed(size_t indexCount) override;
-
     void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ) override;
+    void TransitionResource(AlcTexture* texture, AlcResourceState before, AlcResourceState after) override;
+
+    void ApplyDescriptors(bool compute = false);
+    void CreateDescriptorHeap(ID3D12Device* device);
 
 public:
+    ComPtr<ID3D12CommandAllocator>      m_D3d12CmdAllocator;
+    ComPtr<ID3D12GraphicsCommandList>   m_D3d12CmdList;
 
-    // Internal
-    void Reset(int frameIndex);
-    void CopyStagedDescriptors(bool compute);
+    UINT64 lastFenceValue = 0;
+    CmdListState state = CmdListState::Available;
 
+    D3D12_GPU_VIRTUAL_ADDRESS    m_CBVCache[32];
 
-public:
-    D3d12Buffer* m_BoundIndexBuffer = nullptr;
-    D3d12PipelineState* m_CurrentPipelineState = nullptr;
+    ComPtr<ID3D12DescriptorHeap> m_DescriptorHeap;
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_DescriptorCache[32];
+    D3D12_CPU_DESCRIPTOR_HANDLE  m_DestCpu;
+    D3D12_GPU_DESCRIPTOR_HANDLE  m_DestGpu;
 
-    ComPtr<ID3D12CommandAllocator> m_D3d12CommandAllocator[3];
-    ComPtr<ID3D12GraphicsCommandList> m_D3d12CommandList;
+    std::unique_ptr<DXUploadBuffer> m_UploadBuffer;
 
-    // SRVs, UAVs, CBV
-    D3D12_CPU_DESCRIPTOR_HANDLE m_DescriptorCacheSRV[32];
-    D3D12_CPU_DESCRIPTOR_HANDLE m_DescriptorCacheUAV[32];
-    D3D12_CPU_DESCRIPTOR_HANDLE m_DescriptorCacheCBV[32];
-
-    ComPtr<ID3D12DescriptorHeap> m_GPUVisibleHeap_SrvUavCbv[3];
-    uint32_t m_DescriptorHandleIncrementSize;
-
-    ID3D12Device* deviceReference;
-
-    uint32_t currentFrame;
+    D3d12PipelineState* m_CurrentPipelineState;
+    D3d12GraphicsDevice* m_DeviceRef;
 };
-
 
 
 
@@ -148,46 +246,62 @@ class D3d12GraphicsDevice : public AlcGraphicsDevice
 {
 public:
     D3d12GraphicsDevice();
+    ~D3d12GraphicsDevice();
 
     void Initialize(void* platformWindow) override;
-    void Shutdown() override;
-
-    void BeginFrame() override;
-    void SubmitFrame(AlcCommandBuffer** commands, size_t count) override;
-
-    void Resize(float width, float height) override;
+    int  BeginFrame() override;
+    void SubmitFrame(AlcCommandBuffer** commandLists, size_t count) override;
+    void Resize(uint32_t width, uint32_t height) override;
+    void WaitIdle() override;
 
     AlcCommandBuffer* BeginCommandList() override;
-
-    AlcCommandBuffer* CreateCommandBuffer() override;
     AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) override;
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
-    AlcBuffer* CreateBuffer(AlcBufferDesc desc) override;
-    AlcTexture* CreateTexture(AlcTextureDesc* desc) override;
-    AlcShader* CreateShader(std::wstring filepath, std::string entry) override;
-    // Function to copy data to a private texture
-    void CopyToTexture(AlcTexture* dest, void* bytes) override;
+    AlcTexture* CreateTexture(const AlcTextureDesc& desc) override;
+    AlcTexture* CreateTextureFromSwapchain(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState);
+    AlcBuffer* CreateBuffer(const AlcBufferDesc& desc) override;
+
+    void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
 
+    ID3D12Device5* GetDevice() { return m_D3d12Device.Get(); }
+    inline uint32_t GetCbvSrvUavDescriptorSize() { return g_CbvSrvUavDescriptorSize; }
 
-public:
-    ComPtr<ID3D12Device5> m_D3d12Device;
-    ComPtr<ID3D12CommandQueue> m_D3d12CommandQueue;
-    ComPtr<IDXGISwapChain4> m_D3d12SwapChain;
+private:
+    void CreateBackbuffers();
 
-    ComPtr<ID3D12DescriptorHeap> m_RtvDescriptorHeap;
-    ComPtr<ID3D12Resource> m_RenderTargets[3];
+private:
+    ComPtr<ID3D12Device5>		m_D3d12Device;
+    ComPtr<ID3D12CommandQueue>	m_D3d12CommandQueue;
+    ComPtr<IDXGISwapChain4>		m_D3d12SwapChain;
 
-    ComPtr<ID3D12Fence> m_Fence;
-    HANDLE fenceEvent;
-    UINT64 fenceValue = 0;
-    UINT64 fenceValues[3];
+    ComPtr<IDXGIFactory4>		m_dxgiFactory;
 
-    D3d12Texture currentBackbuffer;
+    ComPtr<ID3D12Fence> fence;
+    HANDLE m_FenceEvent;
+    UINT64 m_CurrentFenceValue = 0;
+    UINT64 m_FenceValues[frameBufferCount];
 
-    uint64_t frameIndex;
+    std::unique_ptr<AlcTexture> m_Backbuffers[frameBufferCount];
 
-    std::vector< std::unique_ptr<D3d12CommandBuffer> > m_CommandLists;
-    uint32_t m_UsedCommandLists;
+    uint8_t m_FrameIndex;
+
+    std::mutex m_mutex;
+    std::vector<std::unique_ptr<D3d12CommandList>> m_pool;
+
+    ComPtr<ID3D12CommandQueue>	m_D3d12CopyCommandQueue;
+    ComPtr<ID3D12CommandAllocator> m_CopyCommandAllocator;
+    ComPtr<ID3D12GraphicsCommandList> m_CopyCommandList;
+    ComPtr<ID3D12Fence> m_CopyFence;
+    HANDLE m_CopyEvent;
+    UINT64 m_CopyFenceValue;
+
+    uint32_t m_Width;
+    uint32_t m_Height;
+
+    uint32_t g_CbvSrvUavDescriptorSize;
+    uint32_t g_RtvDescriptorSize;
+    uint32_t g_DsvDescriptorSize;
 };
+
