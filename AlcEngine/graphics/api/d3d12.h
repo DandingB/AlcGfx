@@ -261,7 +261,7 @@ public:
     AlcTexture* CreateTextureFromSwapchain(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState);
     AlcBuffer* CreateBuffer(const AlcBufferDesc& desc) override;
 
-    void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) override;
+    void CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
 

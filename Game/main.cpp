@@ -9,6 +9,7 @@
 #define M_PI 3.14159
 
 #include "bmp.h"
+#include "dds.h"
 
 #include "Camera.h"
 
@@ -257,29 +258,28 @@ public:
         }
 
         {
-            ImageRGBA8 img;
-            if (!load_bmp_rgba("./Game/texture1.bmp", &img)) 
+            DDSImage img;
+            std::string err;
+            if (!LoadDDS("./Game/texture1BC3.dds", img, &err))
             {
-                fprintf(stderr, "Failed to load image.\n");
+                std::cerr << "Load failed: " << err << "\n";
                 return;
             }
 
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.pixelFormat = AlcPixelFormat::BC3_UNORM;
             desc.width = img.width;
             desc.height = img.height;
             desc.depth = 1;
             desc.arraySize = 1;
             desc.sampleCount = 1;
-            desc.mipmapLevelCount = 1;
+            desc.mipmapLevelCount = img.mipCount;
             desc.usage = AlcTextureUsage::ShaderRead;
             desc.access = Private;
             texture1 = device->CreateTexture(desc);
 
-            device->CopyToTexture(texture1, img.pixels, img.width * img.height * 4);
-            
-            free_image(&img);
+            device->CopyToTexture(texture1, img.data.data(), img.mipCount);
         }
 
         {
@@ -418,6 +418,11 @@ public:
             depthBuffer = device->CreateTexture(desc);
             
         }
+    }
+
+    void OnClosing() override
+    {
+        device->WaitIdle();
     }
 };
 

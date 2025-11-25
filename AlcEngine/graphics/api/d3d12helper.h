@@ -89,6 +89,14 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
 
+    case BC3_UNORM:
+        outResourceFormat = DXGI_FORMAT_BC3_UNORM;
+        outSrvFormat = DXGI_FORMAT_BC3_UNORM;   // if ShaderRead is set
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
+        break;
+
     default:
         outResourceFormat = DXGI_FORMAT_UNKNOWN;
         outSrvFormat = DXGI_FORMAT_UNKNOWN;
