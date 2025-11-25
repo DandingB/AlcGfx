@@ -453,7 +453,7 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
 
     metalLayer = [CAMetalLayer layer];
     metalLayer.device = device;
-    metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
+    metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
     metalLayer.drawableSize = CGSizeMake(frame.size.width * scale, frame.size.height * scale);
     window.contentView.layer = metalLayer;
     window.contentView.wantsLayer = YES;
