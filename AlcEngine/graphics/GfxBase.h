@@ -183,7 +183,7 @@ public:
     virtual void Initialize(void* platformWindow) = 0;
     virtual int  BeginFrame() = 0;
     virtual void SubmitFrame(AlcCommandBuffer** commands, size_t count) = 0;
-    virtual void Resize(float width, float height) = 0;
+    virtual void Resize(unsigned int width, unsigned int height) = 0;
 
     virtual AlcCommandBuffer* BeginCommandList() = 0;
 

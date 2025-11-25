@@ -302,7 +302,7 @@ public:
     {   
         InputManager::Get().Update(0.01);
 
-        device->BeginFrame();
+        int frame = device->BeginFrame();
 
         memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
 

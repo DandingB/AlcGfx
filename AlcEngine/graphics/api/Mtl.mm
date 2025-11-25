@@ -454,13 +454,9 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
     frameIndex = 0;
 }
 
-void MtlGraphicsDevice::Shutdown()
+void MtlGraphicsDevice::Resize(unsigned int width, unsigned int height)
 {
-}
-
-void MtlGraphicsDevice::Resize(float width, float height)
-{
-    metalLayer.drawableSize = CGSizeMake(width, height);
+    metalLayer.drawableSize = CGSizeMake((float)width, (float)height);
 }
 
 int MtlGraphicsDevice::BeginFrame()
