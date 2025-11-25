@@ -478,7 +478,7 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
     samplerDesc.tAddressMode = MTLSamplerAddressModeClampToEdge;
     samplerDesc.lodMinClamp = 0.0f;
     samplerDesc.lodMaxClamp = FLT_MAX;
-    samplerDesc.maxAnisotropy = 1;
+    samplerDesc.maxAnisotropy = 4;
     sampler = [device newSamplerStateWithDescriptor:samplerDesc];
 
 
