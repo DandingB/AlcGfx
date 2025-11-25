@@ -12,7 +12,8 @@ enum AlcPixelFormat
     R8G8B8A8_UNORM_SRGB,
     R32G32B32A32_Float,
     D32_Float,
-
+    BC1_UNORM,
+    BC2_UNORM,
     BC3_UNORM,
 };
 
@@ -235,9 +236,41 @@ public:
     virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;
 
     // Function to copy data to a private texture
-    virtual void CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources) = 0;
+    virtual void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresources) = 0;
 
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
 };
 
 AlcGraphicsDevice* MakeGraphicsDevice();
+
+
+inline size_t BytesPerRow(AlcPixelFormat fmt, uint32_t width)
+{
+    if (width == 0) return 0;
+
+    switch (fmt)
+    {
+    case R8G8B8A8_UNORM:
+    case R8G8B8A8_UNORM_SRGB:
+        return static_cast<std::size_t>(width) * 4u;
+    case R32G32B32A32_Float:
+        return static_cast<std::size_t>(width) * 16u;
+    case D32_Float:
+        return static_cast<std::size_t>(width) * 4u;
+
+    case BC1_UNORM:
+    {
+        std::uint32_t blocksX = (width + 3u) / 4u;
+        return static_cast<std::size_t>(blocksX) * 8u;
+    }
+    case BC2_UNORM:
+    case BC3_UNORM:
+    {
+        std::uint32_t blocksX = (width + 3u) / 4u;
+        return static_cast<std::size_t>(blocksX) * 16u;
+    }
+
+    default:
+        throw std::invalid_argument("Unknown pixel format");
+    }
+}

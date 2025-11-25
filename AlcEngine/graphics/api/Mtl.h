@@ -116,7 +116,7 @@ public:
     AlcTexture*       CreateTexture(const AlcTextureDesc& desc) override;
     
     // Function to copy data to a private texture
-    void CopyToTexture(AlcTexture* dest, void* bytes, size_t size) override;
+    void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresource) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
 

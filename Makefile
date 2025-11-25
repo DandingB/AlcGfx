@@ -27,7 +27,7 @@ FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework Meta
 default: compile
 
 compile:
-	$(CXX) $(FRAMEWORKS) ./Game/main.cpp ./Game/Camera.cpp ./Game/bmp.cpp -I./AlcEngine -L"_BUILD" -lAlcEngine -o ./_BUILD/App
+	$(CXX) $(FRAMEWORKS) ./Game/main.cpp ./Game/Camera.cpp ./Game/bmp.cpp ./Game/dds.cpp -I./AlcEngine -L"_BUILD" -lAlcEngine -o ./_BUILD/App
 
 
 compilelib:

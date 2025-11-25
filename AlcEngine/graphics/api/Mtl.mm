@@ -1,4 +1,5 @@
 #include "Mtl.h"
+#include <Metal/Metal.h>
 #include <type_traits>
 
 static const MTLVertexFormat s_MTLVertexFormatMap[] = 
@@ -16,6 +17,9 @@ static const MTLPixelFormat s_MTLPixelFormatMap[] =
     MTLPixelFormatRGBA8Unorm_sRGB,
     MTLPixelFormatRGBA32Float,
     MTLPixelFormatDepth32Float,
+    MTLPixelFormatBC1_RGBA,
+    MTLPixelFormatBC2_RGBA,
+    MTLPixelFormatBC3_RGBA,
 };
 
 static const uint8_t s_MTLVertexFormatSize[] = 
@@ -573,7 +577,7 @@ AlcTexture* MtlGraphicsDevice::CreateTexture(const AlcTextureDesc& desc)
     return out;
 }
 
-void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, void* bytes, size_t size)
+void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresource)
 {
     MtlTexture* destTexture = (MtlTexture*)dest;
     
@@ -594,10 +598,21 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, void* bytes, size_t size
 
     stagingTexture = [device newTextureWithDescriptor:textureDesc];
 
-    MTLRegion region = MTLRegionMake2D(0, 0, desc.width, desc.height);
-    NSUInteger bytesPerRow = desc.width * 4;
+    NSUInteger width = desc.width;
+    NSUInteger height = desc.width;
 
-    [stagingTexture replaceRegion:region mipmapLevel:0 withBytes:bytes bytesPerRow:bytesPerRow];
+    for (int i = 0; i < numSubresource; i++)
+    {
+        AlcTextureData& subresource = data[i];
+        if (subresource.pData)
+        {
+            MTLRegion region = MTLRegionMake2D(0, 0, width, height);
+            [stagingTexture replaceRegion:region mipmapLevel:i withBytes:subresource.pData bytesPerRow:subresource.rowPitch];
+        }
+        width = width / 2;
+        height = height / 2;
+    }
+    
 
     id<MTLCommandBuffer> cb = [commandQueue commandBuffer];
     id<MTLBlitCommandEncoder> bce = [cb blitCommandEncoder];

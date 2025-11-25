@@ -279,7 +279,18 @@ public:
             desc.access = Private;
             texture1 = device->CreateTexture(desc);
 
-            device->CopyToTexture(texture1, img.data.data(), img.mipCount);
+            uint32_t width = img.width;
+            std::vector<AlcTextureData> subresources(img.mipCount);
+            for (int i = 0; i < img.mipCount; i++)
+            {
+                
+                subresources[i].pData = img.data.data() + img.mipOffsets[i];
+                subresources[i].rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, width);
+
+                width = width / 2;
+            }
+
+            device->CopyToTexture(texture1, subresources.data(), subresources.size());
         }
 
         {

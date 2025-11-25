@@ -1501,7 +1501,7 @@ void D3d12GraphicsDevice::WaitIdle()
     }
 }
 
-void D3d12GraphicsDevice::CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources)
+void D3d12GraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresources)
 {
     D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(dest);
     AlcTextureDesc desc = dest->GetDesc();
