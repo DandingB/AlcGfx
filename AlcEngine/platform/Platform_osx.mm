@@ -5,8 +5,6 @@
 
 #include "KeyCode_osx.h"
 
-static Application* g_App = nullptr;
-
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
 {
@@ -50,7 +48,7 @@ static Application* g_App = nullptr;
     NSRect frame = [window.contentView frame];
     float scale = [window backingScaleFactor];
 
-    g_App->OnResize(frame.size.width * scale, frame.size.height * scale);
+    Application::Get().Resize(frame.size.width * scale, frame.size.height * scale);
 }   
 @end
 
@@ -59,24 +57,18 @@ static Application* g_App = nullptr;
 namespace Platform
 {
     NSWindow* g_Window = nullptr;
-
-    Application* GetApplication()
-    {
-        return g_App;
-    }
+    id appDelegate;
 
     void* GetPlatformWindow()
     {
         return g_Window;
     }
 
-    void Run(Application& app)
-    {
-        g_App = &app;
-
+    void Initalize()
+	{
         [NSApplication sharedApplication];
 
-        id appDelegate = [AppDelegate sharedDelegate];
+        appDelegate = [AppDelegate sharedDelegate];
         [NSApp setDelegate: appDelegate];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 
@@ -109,13 +101,12 @@ namespace Platform
         [g_Window setDelegate: [WindowDelegate new]];
 
         [g_Window makeKeyAndOrderFront: NSApp];
+    }
 
-        app.Initialize();
-        std::thread t(Application::Run, std::ref(app));
-
+    void Run()
+    {
         while (![appDelegate applicationHasTerminated]) 
         {
-            
             @autoreleasepool 
             {
                 NSEvent* event =    [NSApp 
@@ -148,9 +139,6 @@ namespace Platform
             }
 
         }
-
-        app.Stop();
-        t.join();
     }
 
     float GetScreenWidth()

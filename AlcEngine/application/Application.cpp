@@ -1,5 +1,5 @@
 #include "Application.h"
-#include "platform/Platform.h"
+#include "../platform/Platform.h"
 
 #include <thread>
 

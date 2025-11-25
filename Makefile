@@ -40,11 +40,11 @@ compilelib:
 	
 
 compileshaders:
-	$(MAKE)  compileshader SHADER=shader OUT=shaderVS ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=shader OUT=shaderPS ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=shader2D OUT=shader2DVS ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=shader2D OUT=shader2DPS ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=shadercompute OUT=shadercompute ENTRY=generateImage PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader OUT=shaderVS ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader OUT=shaderPS ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader2D OUT=shader2DVS ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader2D OUT=shader2DPS ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shadercompute OUT=shadercompute ENTRY=generateImage PROFILE=cs_6_0
 
 
 
@@ -73,7 +73,7 @@ HLSL     := $(SHADER).hlsl
 SPV      := $(TEMP_DIR)/$(OUT).spv
 MSL      := $(TEMP_DIR)/$(OUT).metal
 IR       := $(TEMP_DIR)/$(OUT).ir
-METALLIB := $(BIN_DIR)/$(OUT).metallib
+METALLIB := $(BIN_DIR)/$(OUT).shaderbin
 
 .PHONY: compileshader cleanshaders
 
