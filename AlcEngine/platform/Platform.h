@@ -4,10 +4,10 @@
 
 namespace Platform
 {
-    Application* GetApplication();
     void* GetPlatformWindow();
 
-    void Run(Application& app);
+    void Initalize();
+    void Run();
 
     float GetScreenWidth();
     float GetScreenHeight();

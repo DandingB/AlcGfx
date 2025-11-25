@@ -4,9 +4,6 @@
 #include <Windows.h>
 #include <thread>
 
-
-static Application* g_App = nullptr;
-
 static uint32_t g_Width = 0;
 static uint32_t g_Height = 0;
 
@@ -19,17 +16,12 @@ namespace Platform
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
-	Application* GetApplication()
-	{
-		return g_App;
-	}
-
 	void* GetPlatformWindow()
 	{
 		return g_hWnd;
 	}
 
-	void Run(Application& app)
+	void Initalize()
 	{
 		const wchar_t CLASS_NAME[] = L"MAIN_WINDOW";
 
@@ -69,12 +61,10 @@ namespace Platform
 		RegisterRawInputDevices(rid, 1, sizeof(rid[0]));
 
 		ShowWindow(g_hWnd, true);
+	}
 
-		g_App = &app;
-
-		app.Initialize();
-		//std::thread t(Application::Run, std::ref(app));
-
+	void Run()
+	{
 		MSG msg = { };
 		while (true)
 		{
@@ -88,13 +78,9 @@ namespace Platform
 			}
 			else
 			{
-				app.OnUpdate();
+				//Application::Get().OnUpdate();
 			}
 		}
-
-
-		app.Stop();
-		//t.join();
 	}
 
 	float GetScreenWidth()
@@ -137,8 +123,7 @@ namespace Platform
 			g_Width = clientRect.right - clientRect.left;
 			g_Height = clientRect.bottom - clientRect.top;
 
-			if (g_App)
-				g_App->OnResize(g_Width, g_Height);
+			Application::Get().Resize(g_Width, g_Height);
 
 			break;
 		}

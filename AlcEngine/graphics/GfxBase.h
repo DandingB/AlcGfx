@@ -157,12 +157,6 @@ private:
     std::string entry;
 };
 
-//class AlcShader
-//{
-//public:
-//    virtual ~AlcShader() = default;
-//};
-
 class AlcTexture
 {
 public:
@@ -193,7 +187,6 @@ public:
 
 class AlcCommandBuffer 
 {
-
 public:
     struct RenderPassOptions {
         AlcTexture* colorAttachment[8];
