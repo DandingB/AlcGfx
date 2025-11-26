@@ -255,7 +255,7 @@ static D3D12_SHADER_VISIBILITY MapVisibility(AlcShaderStage stages)
     return D3D12_SHADER_VISIBILITY_ALL;
 }
 
-static void ToD3d12RootSignature(AlcBindingLayout& bindingLayout, std::vector<D3D12_ROOT_PARAMETER>& outRootParameters, std::vector<D3D12_DESCRIPTOR_RANGE>& outRanges, D3d12RootParameterMappings& outParameterMappings)
+static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D12_ROOT_PARAMETER>& outRootParameters, std::vector<D3D12_DESCRIPTOR_RANGE>& outRanges, D3d12RootParameterMappings& outParameterMappings)
 {
 
     // Root parameters (ordered exactly as they will be put into the root signature)

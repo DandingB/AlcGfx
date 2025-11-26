@@ -101,9 +101,10 @@ uint32_t indices[] = {
 
 
 Vertex2D quad[] = {
-    {{0.0, 0.0}, {0.0, 0.0}},
-    {{1.0, 1.0}, {1.0, 1.0}},
-    {{1.0, 0.0}, {1.0, 0.0}},
+
+    {{-1.0, 1.0}, {0.0, 0.0}},
+    {{-1.0, -3.0}, {0.0, 2.0}},
+    {{3.0, 1.0}, {2.0, 0.0}},
 };
 
 float g_Time = 0.f;
@@ -159,57 +160,85 @@ public:
         camera.SetupInput();
 
 
-
-        AlcInputLayout inputLayout = 
-        {
-            { "POSITION", Float3 },
-            { "TEXCOORD", Float2 },
-        };
-
-        AlcInputLayout inputLayout2D = 
-        {
-            { "POSITION", Float2 },
-            { "TEXCOORD", Float2 },
-        };
-
-        AlcBindingLayout bindingLayout2D = 
-        {
-            { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-        };
-
-
-        AlcBindingLayout bindingLayout = 
-        {
-            { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
-            { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-        };
-
-        AlcBindingLayout computeBindingLayout = 
-        {
-            { AlcResourceType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
-            { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
-        };
-
         {
             AlcShader vs1("_BUILD/shader2DVS.shaderbin", "VSMain");
             AlcShader ps1("_BUILD/shader2DPS.shaderbin", "PSMain");
-            pipelineState2D = device->CreateGraphicsPipelineState(inputLayout2D, bindingLayout2D, &vs1, &ps1);
-            fullscreenQuad = device->CreateBuffer({sizeof(quad), Shared});
-            memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
+
+            AlcInputLayout inputLayout2D =
+            {
+                { "POSITION", Float2 },
+                { "TEXCOORD", Float2 },
+            };
+
+            AlcBindingLayout bindingLayout2D =
+            {
+                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+            };
+
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout = inputLayout2D;
+            pipelineDesc.bindingLayout = bindingLayout2D;
+            pipelineDesc.renderTargetFormats =
+            {
+                AlcPixelFormat::R8G8B8A8_UNORM,
+            };
+            pipelineDesc.depthStencil = false;
+            pipelineDesc.vertexShader = &vs1;
+            pipelineDesc.pixelShader = &ps1;
+
+            pipelineState2D = device->CreateGraphicsPipelineState(pipelineDesc);
         }
         
 
-        AlcShader vs1("_BUILD/shaderVS.shaderbin", "VSMain");
-        AlcShader ps1("_BUILD/shaderPS.shaderbin", "PSMain");
-        pipelineState = device->CreateGraphicsPipelineState(inputLayout, bindingLayout, &vs1, &ps1);
-        
-        vertexBuffer = device->CreateBuffer({sizeof(vertices), Shared});
-        indexBuffer = device->CreateBuffer({sizeof(indices), Shared});
+
+        {
+            AlcShader vs1("_BUILD/shaderVS.shaderbin", "VSMain");
+            AlcShader ps1("_BUILD/shaderPS.shaderbin", "PSMain");
+
+            AlcInputLayout inputLayout =
+            {
+                { "POSITION", Float3 },
+                { "TEXCOORD", Float2 },
+            };
+
+            AlcBindingLayout bindingLayout =
+            {
+                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
+                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+            };
+
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout = inputLayout;
+            pipelineDesc.bindingLayout = bindingLayout;
+            pipelineDesc.renderTargetFormats =
+            {
+                AlcPixelFormat::R8G8B8A8_UNORM,
+            };
+            pipelineDesc.depthStencil = true;
+            pipelineDesc.vertexShader = &vs1;
+            pipelineDesc.pixelShader = &ps1;
+
+            pipelineState = device->CreateGraphicsPipelineState(pipelineDesc);
+        }
+
+        {
+            AlcBindingLayout computeBindingLayout =
+            {
+                { AlcResourceType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
+                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
+            };
+
+            AlcShader cs1("_BUILD/shadercompute.shaderbin", "generateImage");
+            computePipelineState = device->CreateComputePipelineState(computeBindingLayout, &cs1);
+        }
+
+        fullscreenQuad = device->CreateBuffer({ sizeof(quad), Shared });
+        memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
+
+        vertexBuffer = device->CreateBuffer({ sizeof(vertices), Shared });
+        indexBuffer = device->CreateBuffer({ sizeof(indices), Shared });
         memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
         memcpy(indexBuffer->Data(), indices, sizeof(indices));
-
-        AlcShader cs1("_BUILD/shadercompute.shaderbin", "generateImage");
-        computePipelineState = device->CreateComputePipelineState(computeBindingLayout, &cs1);
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
 
@@ -231,30 +260,16 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
             desc.width = Platform::GetScreenWidth();
             desc.height = Platform::GetScreenHeight();
             desc.depth = 1;
             desc.arraySize = 1;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::RenderTarget;
+            desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
             desc.access = Private;
             renderTarget1 = device->CreateTexture(desc);
-        }
-        {
-            AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
-            desc.width = Platform::GetScreenWidth();
-            desc.height = Platform::GetScreenHeight();
-            desc.depth = 1;
-            desc.arraySize = 1;
-            desc.sampleCount = 1;
-            desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::RenderTarget;
-            desc.access = Private;
-            renderTarget2 = device->CreateTexture(desc);
         }
 
         {
@@ -283,10 +298,9 @@ public:
             std::vector<AlcTextureData> subresources(img.mipCount);
             for (int i = 0; i < img.mipCount; i++)
             {
-                
                 subresources[i].pData = img.data.data() + img.mipOffsets[i];
                 subresources[i].rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, width);
-
+                subresources[i].slicePitch = subresources[i].rowPitch * (width / 4);
                 width = width / 2;
             }
 
@@ -331,19 +345,19 @@ public:
 
         AlcCommandBuffer* cmdBuffer2 = device->BeginCommandList();
         {
-            cmdBuffer2->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
+            cmdBuffer2->TransitionResource(renderTarget1, AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
-            // AlcCommandBuffer::RenderPassOptions options = {
-            //     {renderTarget1, renderTarget2},
-            //     depthBuffer, 
-            //     true
-            // };
+             AlcCommandBuffer::RenderPassOptions options = {
+                 {renderTarget1},
+                 depthBuffer, 
+                 true
+             };
 
-            AlcCommandBuffer::RenderPassOptions options = {
-                {device->GetCurrentBackbuffer()},
-                depthBuffer, 
-                true
-            };
+            //AlcCommandBuffer::RenderPassOptions options = {
+            //    {device->GetCurrentBackbuffer()},
+            //    depthBuffer, 
+            //    true
+            //};
             cmdBuffer2->BeginRenderPass(options);
 
             alc::mat4 translationMatrix = alc::translate({0, 0,-1.0});
@@ -376,26 +390,30 @@ public:
             cmdBuffer2->BindTexture(1, texture1);
             cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
-            cmdBuffer2->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
+            cmdBuffer2->TransitionResource(renderTarget1, AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         }
 
-        // AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
-        // {
-        //     AlcCommandBuffer::RenderPassOptions options = {
-        //         {device->GetCurrentBackbuffer()},
-        //         nullptr, 
-        //         true
-        //     };
-        //     cmdBuffer3->BeginRenderPass(options);
-        //     cmdBuffer3->SetRenderPipeline(pipelineState2D);
+         AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
+         {
+             cmdBuffer3->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
 
-        //     cmdBuffer3->BindTexture(0, renderTarget1);
-        //     cmdBuffer3->BindVertexBuffer(fullscreenQuad);
-        //     cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
-        // }
+             AlcCommandBuffer::RenderPassOptions options = {
+                 {device->GetCurrentBackbuffer()},
+                 nullptr, 
+                 true
+             };
+             cmdBuffer3->BeginRenderPass(options);
+             cmdBuffer3->SetGraphicsPipeline(pipelineState2D);
 
-        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2};
-        device->SubmitFrame(cmdToSubmit, 2);
+             cmdBuffer3->BindTexture(0, renderTarget1);
+             cmdBuffer3->BindVertexBuffer(fullscreenQuad);
+             cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
+
+             cmdBuffer3->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
+         }
+
+        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2,cmdBuffer3};
+        device->SubmitFrame(cmdToSubmit, 3);
 
         g_Time += delta;
     }

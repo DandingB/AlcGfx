@@ -17,7 +17,7 @@ public:
     virtual void OnResize(uint32_t width, uint32_t height) {};
     virtual void OnClosing() {};
 
-    void Stop() { OnClosing();  m_Running = false; }
+    void Stop() { m_Running = false; }
     void GameLoop();
     void Resize(uint32_t width, uint32_t height);
 

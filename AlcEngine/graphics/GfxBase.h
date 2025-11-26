@@ -6,6 +6,8 @@
 #include <iterator>
 #include <cassert>
 
+class AlcShader;
+
 enum AlcPixelFormat
 {
     R8G8B8A8_UNORM,
@@ -145,6 +147,19 @@ struct AlcTextureData
     uint32_t slicePitch;
 };
 
+typedef std::vector<AlcPixelFormat> AlcRenderTargets;
+
+struct AlcGraphicsPipelineDesc
+{
+    AlcInputLayout inputLayout;
+    AlcBindingLayout bindingLayout;
+    AlcRenderTargets renderTargetFormats;
+    bool depthStencil;
+
+    AlcShader* vertexShader;
+    AlcShader* pixelShader;
+};
+
 class AlcShader
 {
 public:
@@ -230,7 +245,7 @@ public:
 
     virtual AlcCommandBuffer* BeginCommandList() = 0;
 
-    virtual AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) = 0;
+    virtual AlcPipelineState* CreateGraphicsPipelineState(const AlcGraphicsPipelineDesc& desc) = 0;
     virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
     virtual AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) = 0;
     virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;

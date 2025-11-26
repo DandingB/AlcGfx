@@ -30,6 +30,7 @@ SamplerState textureSampler : register(s0);
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
+    //return float4(1.0, 0.0, 0.0, 1.0);
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
     return colorSample;
 }

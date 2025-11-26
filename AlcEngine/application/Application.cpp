@@ -45,17 +45,13 @@ void Application::Resize(uint32_t width, uint32_t height)
 void Application::Run(Application& app)
 {
     g_App = &app;
-
     Platform::Initalize();
-
     app.Initialize();
-
     std::thread t(&Application::GameLoop, std::ref(app));
-
     Platform::Run();
-
     app.Stop();
     t.join();
+    app.OnClosing();
 }
 
 Application& Application::Get()

@@ -126,7 +126,7 @@ private:
 class D3d12PipelineState : public AlcPipelineState
 {
 public:
-    D3d12PipelineState(AlcInputLayout inputLayout2, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, ID3D12Device* device);
+    D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D12Device* device);
     D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, ID3D12Device* device);
     ~D3d12PipelineState();
 
@@ -255,13 +255,13 @@ public:
     void WaitIdle() override;
 
     AlcCommandBuffer* BeginCommandList() override;
-    AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) override;
+    AlcPipelineState* CreateGraphicsPipelineState(const AlcGraphicsPipelineDesc& desc) override;
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcTexture* CreateTexture(const AlcTextureDesc& desc) override;
     AlcTexture* CreateTextureFromSwapchain(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState);
     AlcBuffer* CreateBuffer(const AlcBufferDesc& desc) override;
 
-    void CopyToTexture(AlcTexture* dest, uint8_t* data, uint32_t numSubresources) override;
+    void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresources) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
 

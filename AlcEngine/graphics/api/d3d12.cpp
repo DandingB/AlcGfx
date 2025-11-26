@@ -713,19 +713,19 @@ D3d12Texture::~D3d12Texture()
 }
 
 
-D3d12PipelineState::D3d12PipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, ID3D12Device* device)
+D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D12Device* device)
 {
-    m_BindingLayout = bindingLayout;
+    m_BindingLayout = desc.bindingLayout;
     m_VertexStride = 0;
 
     D3D12_STATIC_SAMPLER_DESC sampler = {};
     //sampler.Filter = D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT;
-    sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    sampler.Filter = D3D12_FILTER_ANISOTROPIC;
     sampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
     sampler.MipLODBias = 0;
-    sampler.MaxAnisotropy = 0;
+    sampler.MaxAnisotropy = 4;
     sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
     sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
     sampler.MinLOD = 0.0f;
@@ -737,7 +737,7 @@ D3d12PipelineState::D3d12PipelineState(AlcInputLayout inputLayout, AlcBindingLay
 
     std::vector<D3D12_DESCRIPTOR_RANGE> allRanges;
     std::vector<D3D12_ROOT_PARAMETER> rootParameters;
-    ToD3d12RootSignature(bindingLayout, rootParameters, allRanges, m_RootParameterMap);
+    ToD3d12RootSignature(desc.bindingLayout, rootParameters, allRanges, m_RootParameterMap);
 
     D3D12_ROOT_SIGNATURE_DESC rootSigDesc = {};
     rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
@@ -763,9 +763,9 @@ D3d12PipelineState::D3d12PipelineState(AlcInputLayout inputLayout, AlcBindingLay
     dx12_check(device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&m_RootSignature)));
 
     std::vector<D3D12_INPUT_ELEMENT_DESC> inputElements;
-    for (int i = 0; i < inputLayout.size(); i++)
+    for (int i = 0; i < desc.inputLayout.size(); i++)
     {
-        AlcElement& element = inputLayout[i];
+        const AlcElement& element = desc.inputLayout[i];
         D3D12_INPUT_ELEMENT_DESC d3d12Element;
         d3d12Element.SemanticName = element.semanticName.c_str();
         d3d12Element.SemanticIndex = 0;
@@ -787,19 +787,27 @@ D3d12PipelineState::D3d12PipelineState(AlcInputLayout inputLayout, AlcBindingLay
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
     psoDesc.InputLayout = inputLayoutDesc;
     psoDesc.pRootSignature = m_RootSignature.Get();
-    psoDesc.VS.pShaderBytecode = vertexShader->GetData();
-    psoDesc.VS.BytecodeLength = vertexShader->GetSizeBytes();
-    psoDesc.PS.pShaderBytecode = pixelShader->GetData();
-    psoDesc.PS.BytecodeLength = pixelShader->GetSizeBytes();
+    psoDesc.VS.pShaderBytecode = desc.vertexShader->GetData();
+    psoDesc.VS.BytecodeLength = desc.vertexShader->GetSizeBytes();
+    psoDesc.PS.pShaderBytecode = desc.pixelShader->GetData();
+    psoDesc.PS.BytecodeLength = desc.pixelShader->GetSizeBytes();
     psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-    psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
     psoDesc.SampleDesc = { 1, 0 };
     psoDesc.SampleMask = 0xffffffff;
     psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
     psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-    psoDesc.NumRenderTargets = 1;
-    psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-    psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+
+    if (desc.depthStencil)
+    {
+        psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+        psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+    }
+
+    psoDesc.NumRenderTargets = desc.renderTargetFormats.size();
+    for (int i = 0; i < desc.renderTargetFormats.size(); i++)
+    {
+        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[desc.renderTargetFormats[i]];
+    }
 
     dx12_check(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_PipelineState)));
 }
@@ -1432,9 +1440,9 @@ AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
     return chosen;
 }
 
-AlcPipelineState* D3d12GraphicsDevice::CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader)
+AlcPipelineState* D3d12GraphicsDevice::CreateGraphicsPipelineState(const AlcGraphicsPipelineDesc& desc)
 {
-    D3d12PipelineState* pipelineState = new D3d12PipelineState(inputLayout, bindingLayout, vertexShader, pixelShader, m_D3d12Device.Get());
+    D3d12PipelineState* pipelineState = new D3d12PipelineState(desc, m_D3d12Device.Get());
     return pipelineState;
 }
 
@@ -1529,11 +1537,10 @@ void D3d12GraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, 
     std::vector<D3D12_SUBRESOURCE_DATA> textureData(numSubresources);
     for (int i = 0; i < layouts.size(); i++)
     {
-        textureData[i].pData = data;
-        textureData[i].RowPitch = rowSizesInBytes[i];
-        textureData[i].SlicePitch = rowSizesInBytes[i] * rowCounts[i];
-
-        data += rowSizesInBytes[i] * rowCounts[i];
+        AlcTextureData& subresource = data[i];
+        textureData[i].pData = subresource.pData;
+        textureData[i].RowPitch = subresource.rowPitch;
+        textureData[i].SlicePitch = subresource.slicePitch;
     }
 
 
