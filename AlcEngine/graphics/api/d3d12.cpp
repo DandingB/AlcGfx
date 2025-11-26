@@ -10,6 +10,8 @@
 #include <functional>
 #include <D3Dcompiler.h>
 
+#include <pix3.h>
+
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
@@ -57,7 +59,7 @@ static const D3D12_RESOURCE_STATES s_D3d12ResourceStateMap[] =
 //#define dx12_assert(cond, fname) { wilog_assert(cond, "DX12 error: %s failed with %s (%s:%d)", fname, wi::helper::GetPlatformErrorString(hr).c_str(), relative_path(__FILE__), __LINE__); }
 //#define dx12_check(call) [&]() { dx12_assert(SUCCEEDED(call), extract_function_name(#call).c_str()); return hr; }()
 
-#define dx12_check(call) { assert(SUCCEEDED(call)); }
+#define dx12_check(call) { if(!SUCCEEDED(call)) { __debugbreak(); } }
 
 
 D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
@@ -806,7 +808,8 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     psoDesc.NumRenderTargets = desc.renderTargetFormats.size();
     for (int i = 0; i < desc.renderTargetFormats.size(); i++)
     {
-        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[desc.renderTargetFormats[i]];
+        AlcPixelFormat format = desc.renderTargetFormats[i];
+        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[format];
     }
 
     dx12_check(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_PipelineState)));
@@ -1076,6 +1079,8 @@ void D3d12CommandList::BindTexture(int slot, AlcTexture* texture)
     assert(slot < 32);
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
 
+    m_descriptorTableChanged = true;
+
     D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(texture);
 
     if (m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::ReadWrite)
@@ -1167,6 +1172,9 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
         }
         else
         {
+            if (!m_descriptorTableChanged)
+                continue;
+
             for (uint32_t iTable = 0; iTable < mapping.descriptorTable.size(); iTable++)
             {
                 uint32_t slot = mapping.descriptorTable[iTable];
@@ -1183,14 +1191,81 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
             isCompute ?
                 m_D3d12CmdList->SetComputeRootDescriptorTable(iRoot, tableGpu) :
                 m_D3d12CmdList->SetGraphicsRootDescriptorTable(iRoot, tableGpu);
+
+            m_descriptorTableChanged = false;
         }
     }
 }
 
+//void D3d12CommandList::ApplyDescriptors(bool isCompute)
+//{
+//    PIXBeginEvent(PIX_COLOR_DEFAULT, "ApplyDescriptors()");
+//    //assert(m_DeviceRef);
+//    //assert(m_CurrentPipelineState);
+//
+//    D3d12RootParameterMappings& rootParameterMap = m_CurrentPipelineState->GetRootParameterMap();
+//
+//    for (uint32_t iRoot = 0; iRoot < rootParameterMap.size(); iRoot++)
+//    {
+//        D3d12RootParameterMapping& mapping = rootParameterMap[iRoot];
+//
+//        // Save the top of the descriptor table gpu pointer
+//        D3D12_GPU_DESCRIPTOR_HANDLE tableGpu = m_DestGpu;
+//
+//        if (!mapping.isDescriptorTable)
+//        {
+//            uint32_t slot = mapping.slotIndex;
+//            D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = m_CBVCache[slot];
+//
+//            isCompute ?
+//                m_D3d12CmdList->SetComputeRootConstantBufferView(iRoot, gpuAddress) :
+//                m_D3d12CmdList->SetGraphicsRootConstantBufferView(iRoot, gpuAddress);
+//        }
+//        else
+//        {
+//            D3D12_CPU_DESCRIPTOR_HANDLE descriptorTable[32] = {};
+//
+//            for (uint32_t iTable = 0; iTable < mapping.descriptorTable.size(); iTable++)
+//            {
+//                uint32_t slot = mapping.descriptorTable[iTable];
+//                descriptorTable[iTable] = m_DescriptorCache[slot];
+//            }
+//
+//            auto key = HashTable(descriptorTable);
+//
+//            auto it = m_TableCache.find(key);
+//            if (it != m_TableCache.end())
+//            {
+//                isCompute ?
+//                    m_D3d12CmdList->SetComputeRootDescriptorTable(iRoot, it->second) :
+//                    m_D3d12CmdList->SetGraphicsRootDescriptorTable(iRoot, it->second);
+//            }
+//            else
+//            {
+//                for (uint32_t iTable = 0; iTable < mapping.descriptorTable.size(); iTable++)
+//                {
+//                    m_DeviceRef->GetDevice()->CopyDescriptorsSimple(1, m_DestCpu, descriptorTable[iTable], D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+//
+//                    m_DestCpu.ptr += m_DeviceRef->GetCbvSrvUavDescriptorSize();
+//                    m_DestGpu.ptr += m_DeviceRef->GetCbvSrvUavDescriptorSize();
+//                }
+//
+//                isCompute ?
+//                    m_D3d12CmdList->SetComputeRootDescriptorTable(iRoot, tableGpu) :
+//                    m_D3d12CmdList->SetGraphicsRootDescriptorTable(iRoot, tableGpu);
+//
+//                m_TableCache.emplace(key, tableGpu);
+//            }
+//        }
+//    }
+//
+//    PIXEndEvent();
+//}
+
 void D3d12CommandList::CreateDescriptorHeap(ID3D12Device* device)
 {
     D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-    heapDesc.NumDescriptors = 1024;
+    heapDesc.NumDescriptors = 16384;
     heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
     heapDesc.NodeMask = 0;
@@ -1224,9 +1299,9 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     IDXGIFactory4* dxgiFactory;
     CreateDXGIFactory2(DXGI_CREATE_FACTORY_DEBUG, IID_PPV_ARGS(&dxgiFactory));
 
-    ID3D12Debug* pdx12Debug = NULL;
-    if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&pdx12Debug))))
-        pdx12Debug->EnableDebugLayer();
+    //ID3D12Debug* pdx12Debug = NULL;
+    //if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&pdx12Debug))))
+    //    pdx12Debug->EnableDebugLayer();
 
     // Create device
     {
@@ -1430,8 +1505,11 @@ AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
     chosen->state = CmdListState::Recording;
 
     chosen->m_DeviceRef = this;
-    chosen->m_DestCpu = chosen->m_DescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-    chosen->m_DestGpu = chosen->m_DescriptorHeap->GetGPUDescriptorHandleForHeapStart();
+    //if (chosen->m_DestCpu.ptr == 0 || chosen->m_DestGpu.ptr == 0)
+    {
+        chosen->m_DestCpu = chosen->m_DescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+        chosen->m_DestGpu = chosen->m_DescriptorHeap->GetGPUDescriptorHandleForHeapStart();
+    }
     chosen->m_UploadBuffer->Reset();
 
     ID3D12DescriptorHeap* heaps[] = { chosen->m_DescriptorHeap.Get() };

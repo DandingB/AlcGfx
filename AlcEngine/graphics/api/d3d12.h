@@ -9,6 +9,7 @@
 #include <mutex>
 #include <vector>
 #include <deque>
+#include <unordered_map>
 #include <cassert>
 
 using Microsoft::WRL::ComPtr;
@@ -227,12 +228,18 @@ public:
     UINT64 lastFenceValue = 0;
     CmdListState state = CmdListState::Available;
 
+    bool m_descriptorTableChanged = false;
+
     D3D12_GPU_VIRTUAL_ADDRESS    m_CBVCache[32];
 
     ComPtr<ID3D12DescriptorHeap> m_DescriptorHeap;
     D3D12_CPU_DESCRIPTOR_HANDLE  m_DescriptorCache[32];
     D3D12_CPU_DESCRIPTOR_HANDLE  m_DestCpu;
     D3D12_GPU_DESCRIPTOR_HANDLE  m_DestGpu;
+
+    using TableKey = uint64_t;
+    std::unordered_map<TableKey, D3D12_GPU_DESCRIPTOR_HANDLE> m_TableCache;
+
 
     std::unique_ptr<DXUploadBuffer> m_UploadBuffer;
 
@@ -305,3 +312,14 @@ private:
     uint32_t g_DsvDescriptorSize;
 };
 
+
+inline D3d12CommandList::TableKey HashTable(D3D12_CPU_DESCRIPTOR_HANDLE* slots)
+{
+    uint64_t h = 1469598103934665603ull; // FNV-1a
+    for (int i = 0; i < 32; i++) 
+    {
+        uint64_t v = (uint64_t)slots[i].ptr;
+        h ^= v; h *= 1099511628211ull;
+    }
+    return h;
+}

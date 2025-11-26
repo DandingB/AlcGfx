@@ -1,10 +1,11 @@
 #pragma once
 #include <mutex>
+#include <atomic>
 
 class Application 
 {
-    bool m_Running;
-    bool m_ShouldResize;
+    std::atomic<bool> m_Running;
+    std::atomic<bool> m_ShouldResize;
 
     uint32_t m_Width;
     uint32_t m_Height;

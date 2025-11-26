@@ -13,6 +13,12 @@
 
 #include "Camera.h"
 
+#ifdef _WIN32
+#include <Windows.h>
+#include <pix3.h>
+#endif
+
+
 
 struct Vertex {
     struct {
@@ -164,20 +170,16 @@ public:
             AlcShader vs1("_BUILD/shader2DVS.shaderbin", "VSMain");
             AlcShader ps1("_BUILD/shader2DPS.shaderbin", "PSMain");
 
-            AlcInputLayout inputLayout2D =
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout =
             {
                 { "POSITION", Float2 },
                 { "TEXCOORD", Float2 },
             };
-
-            AlcBindingLayout bindingLayout2D =
+            pipelineDesc.bindingLayout =
             {
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
-
-            AlcGraphicsPipelineDesc pipelineDesc = {};
-            pipelineDesc.inputLayout = inputLayout2D;
-            pipelineDesc.bindingLayout = bindingLayout2D;
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
@@ -195,21 +197,17 @@ public:
             AlcShader vs1("_BUILD/shaderVS.shaderbin", "VSMain");
             AlcShader ps1("_BUILD/shaderPS.shaderbin", "PSMain");
 
-            AlcInputLayout inputLayout =
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout =
             {
                 { "POSITION", Float3 },
                 { "TEXCOORD", Float2 },
             };
-
-            AlcBindingLayout bindingLayout =
+            pipelineDesc.bindingLayout =
             {
                 { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
-
-            AlcGraphicsPipelineDesc pipelineDesc = {};
-            pipelineDesc.inputLayout = inputLayout;
-            pipelineDesc.bindingLayout = bindingLayout;
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
@@ -325,6 +323,10 @@ public:
 
     void OnUpdate(float delta) override
     {   
+        #ifdef _WIN32
+        PIXBeginEvent(PIX_COLOR_DEFAULT, L"MainLoop");
+        #endif
+
         InputManager::Get().Update(delta);
 
         int frame = device->BeginFrame();
@@ -388,7 +390,8 @@ public:
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture1);
-            cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
+            for (int i = 0; i < 10000; i++)
+                cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
             cmdBuffer2->TransitionResource(renderTarget1, AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         }
@@ -414,6 +417,10 @@ public:
 
         AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2,cmdBuffer3};
         device->SubmitFrame(cmdToSubmit, 3);
+
+#ifdef _WIN32
+        PIXEndEvent();
+#endif
 
         g_Time += delta;
     }
