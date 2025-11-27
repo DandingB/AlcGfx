@@ -147,30 +147,42 @@ void* MtlBuffer::Data()
 }
 
 
-MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, id<MTLDevice> device) 
+id<MTLFunction> GetMTLFunction(AlcShader* bytecode, id<MTLDevice> device)
+{
+    NSError* error;
+    dispatch_data_t data = dispatch_data_create(bytecode->GetData(), bytecode->GetSizeBytes(), NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT); 
+    id<MTLLibrary> library = [device newLibraryWithData:(data) error:(&error)];
+    if(!library) 
+    {
+        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
+    }
+
+    NSArray<NSString *> *fnNames = library.functionNames;
+    if (fnNames.count == 0) 
+    {
+        NSLog(@"Library contains no functions.");
+        return nil;
+    }
+    if (fnNames.count > 1) 
+    {
+        NSLog(@"Warning: library contains more than one function; using the first one.");
+    }
+
+    NSString* singleFnName = fnNames[0];
+    NSLog(@"Using function: %@", singleFnName);
+
+    id<MTLFunction> func = [library newFunctionWithName:singleFnName];
+
+    return func;
+}
+
+
+MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDevice> device) 
     : m_MtlComputePipelineState(nil)
 {
-
-    dispatch_data_t vdata = dispatch_data_create(vertexShader->GetData(), vertexShader->GetSizeBytes(), NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
-    dispatch_data_t pdata = dispatch_data_create(pixelShader->GetData(), pixelShader->GetSizeBytes(), NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
-
     NSError* error;
-    id<MTLLibrary> library = [device newLibraryWithData:(vdata) error:(&error)];
-    if(!library) {
-        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
-    }
-    NSString* entryns = [NSString stringWithCString:(vertexShader->GetEntry().c_str()) encoding:[NSString defaultCStringEncoding]];
-    id<MTLFunction> vertexFunction = [library newFunctionWithName:entryns];
 
-    id<MTLLibrary> library2 = [device newLibraryWithData:(pdata) error:(&error)];
-    if(!library2) {
-        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
-    }
-    NSString* entryns2 = [NSString stringWithCString:(pixelShader->GetEntry().c_str()) encoding:[NSString defaultCStringEncoding]];
-    id<MTLFunction> pixelFunction = [library2 newFunctionWithName:entryns2];
-
-
-    m_BindingLayout = bindingLayout;
+    m_BindingLayout = desc.bindingLayout;
 
     // Search for available slot for vertex buffer, max 512
     m_MtlVertexBufferIndex = -1;
@@ -193,19 +205,30 @@ MtlPipelineState::MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout 
         }
     }
 
-    MTLRenderPipelineDescriptor* pipelineDescriptor = [[MTLRenderPipelineDescriptor alloc] init];
-    pipelineDescriptor.vertexFunction = vertexFunction;
-    pipelineDescriptor.fragmentFunction = pixelFunction;
-    pipelineDescriptor.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
-    pipelineDescriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
 
+    id<MTLFunction> vertexFunc = GetMTLFunction(desc.vertexShader, device);
+    id<MTLFunction> pixelFunc = GetMTLFunction(desc.pixelShader, device);
+    
+    MTLRenderPipelineDescriptor* pipelineDescriptor = [[MTLRenderPipelineDescriptor alloc] init];
+    pipelineDescriptor.vertexFunction = vertexFunc;
+    pipelineDescriptor.fragmentFunction = pixelFunc;
+    if (desc.depthStencil)
+    {
+        pipelineDescriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    }
+    for (int i = 0; i < desc.renderTargetFormats.size(); i++)
+    {
+        AlcPixelFormat format = desc.renderTargetFormats[i];
+        pipelineDescriptor.colorAttachments[i].pixelFormat = s_MTLPixelFormatMap[format];
+    }
+    
     // Attach the vertex descriptor to the pipeline descriptor
     MTLVertexDescriptor* vertexDescriptor = [[MTLVertexDescriptor alloc] init];
     size_t offset = 0;
 
-    for (int i = 0; i < inputLayout.size(); i++)
+    for (int i = 0; i < desc.inputLayout.size(); i++)
     {
-        AlcElement& element = inputLayout[i];
+        const AlcElement& element = desc.inputLayout[i];
         vertexDescriptor.attributes[i].format = s_MTLVertexFormatMap[element.format];
         vertexDescriptor.attributes[i].bufferIndex = m_MtlVertexBufferIndex;
         vertexDescriptor.attributes[i].offset = offset;
@@ -229,18 +252,9 @@ MtlPipelineState::MtlPipelineState(AlcBindingLayout bindingLayout, AlcShader* co
     : m_MtlRenderPipelineState(nil)
 {
     NSError* error;
-    dispatch_data_t cdata = dispatch_data_create(computeShader->GetData(), computeShader->GetSizeBytes(), NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
-
-    id<MTLLibrary> library = [device newLibraryWithData:(cdata) error:(&error)];
-    if(!library) {
-        [NSException raise:@"Failed to compile shaders" format:@"%@", [error localizedDescription]];
-    }
-    NSString* entryns = [NSString stringWithCString:(computeShader->GetEntry().c_str()) encoding:[NSString defaultCStringEncoding]];
-    id<MTLFunction> computeFunction = [library newFunctionWithName:entryns];
-
+    id<MTLFunction> computeFunc = GetMTLFunction(computeShader, device);
     m_BindingLayout = bindingLayout;
-
-    m_MtlComputePipelineState = [device newComputePipelineStateWithFunction:computeFunction error:&error];
+    m_MtlComputePipelineState = [device newComputePipelineStateWithFunction:computeFunc error:&error];
 }
 
 MtlCommandBuffer::MtlCommandBuffer()
@@ -553,9 +567,9 @@ AlcCommandBuffer* MtlGraphicsDevice::BeginCommandList()
     return static_cast<AlcCommandBuffer*>(m_CommandLists[m_UsedCommandLists++].get());
 }
 
-AlcPipelineState* MtlGraphicsDevice::CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader)
+AlcPipelineState* MtlGraphicsDevice::CreateGraphicsPipelineState(const AlcGraphicsPipelineDesc& desc)
 {
-    MtlPipelineState* out = new MtlPipelineState(inputLayout, bindingLayout, vertexShader, pixelShader, device);
+    MtlPipelineState* out = new MtlPipelineState(desc, device);
     return out;
 }
 

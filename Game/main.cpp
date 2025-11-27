@@ -167,8 +167,8 @@ public:
 
 
         {
-            AlcShader vs1("_BUILD/shader2DVS.shaderbin", "VSMain");
-            AlcShader ps1("_BUILD/shader2DPS.shaderbin", "PSMain");
+            AlcShader vs1("_BUILD/shader2DVS.shaderbin");
+            AlcShader ps1("_BUILD/shader2DPS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -194,8 +194,8 @@ public:
 
 
         {
-            AlcShader vs1("_BUILD/shaderVS.shaderbin", "VSMain");
-            AlcShader ps1("_BUILD/shaderPS.shaderbin", "PSMain");
+            AlcShader vs1("_BUILD/shaderVS.shaderbin");
+            AlcShader ps1("_BUILD/shaderPS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -226,7 +226,7 @@ public:
                 { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
             };
 
-            AlcShader cs1("_BUILD/shadercompute.shaderbin", "generateImage");
+            AlcShader cs1("_BUILD/shadercompute.shaderbin");
             computePipelineState = device->CreateComputePipelineState(computeBindingLayout, &cs1);
         }
 
@@ -390,7 +390,7 @@ public:
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture1);
-            for (int i = 0; i < 10000; i++)
+            //for (int i = 0; i < 1000; i++)
                 cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
             cmdBuffer2->TransitionResource(renderTarget1, AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);

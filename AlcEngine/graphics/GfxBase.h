@@ -163,7 +163,7 @@ struct AlcGraphicsPipelineDesc
 class AlcShader
 {
 public:
-    AlcShader(std::string path, std::string entry) : entry(entry)
+    AlcShader(std::string path)
     {
         std::ifstream input(path, std::ios::binary);
 
@@ -175,11 +175,9 @@ public:
 
     void* GetData() { return m_Bytes.data(); }
     size_t GetSizeBytes() { return m_Bytes.size(); }
-    std::string GetEntry() { return entry; }
 
 private:
     std::vector<char> m_Bytes;
-    std::string entry;
 };
 
 class AlcTexture

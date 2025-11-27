@@ -57,7 +57,7 @@ public:
     uint32_t m_MtlVertexBufferIndex;
 
 public:
-    MtlPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader, id<MTLDevice> device);
+    MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDevice> device);
     MtlPipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, id<MTLDevice> device);
 };
 
@@ -110,7 +110,7 @@ public:
     
     AlcCommandBuffer* BeginCommandList() override;
 
-    AlcPipelineState* CreateGraphicsPipelineState(AlcInputLayout inputLayout, AlcBindingLayout bindingLayout, AlcShader* vertexShader, AlcShader* pixelShader) override;
+    AlcPipelineState* CreateGraphicsPipelineState(const AlcGraphicsPipelineDesc& desc) override;
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) override;
     AlcTexture*       CreateTexture(const AlcTextureDesc& desc) override;
