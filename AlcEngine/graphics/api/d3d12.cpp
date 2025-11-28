@@ -1053,8 +1053,8 @@ void D3d12CommandList::SetComputePipeline(AlcPipelineState* pipelineState)
 
 void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData)
 {
-    assert(slot < 32);
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::Read) //Dynamic buffers can are read-only
 
     auto heapAllococation = m_UploadBuffer->Allocate(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT, m_DeviceRef->GetDevice());
     memcpy(heapAllococation.CPU, bufferData, sizeInBytes);
@@ -1066,7 +1066,6 @@ void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const voi
 
 void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
 {
-    assert(slot < 32);
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
 
     D3d12Buffer* d3d12Buffer = static_cast<D3d12Buffer*>(buffer);
@@ -1076,7 +1075,6 @@ void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
 
 void D3d12CommandList::BindTexture(int slot, AlcTexture* texture)
 {
-    assert(slot < 32);
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
 
     m_descriptorTableChanged = true;

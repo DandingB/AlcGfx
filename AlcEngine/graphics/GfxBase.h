@@ -137,7 +137,7 @@ enum class AlcResourceState
     ShaderRead,
     ShaderWrite,
     RenderTarget,
-    Present
+    Present,
 };
 
 struct AlcTextureData
@@ -166,13 +166,9 @@ public:
     AlcShader(std::string path)
     {
         std::ifstream input(path, std::ios::binary);
-
-        std::vector<char> bytes((std::istreambuf_iterator<char>(input)), (std::istreambuf_iterator<char>()));
-        m_Bytes = bytes;
-
+        m_Bytes = std::vector<char>((std::istreambuf_iterator<char>(input)), (std::istreambuf_iterator<char>()));
         input.close();
     }
-
     void* GetData() { return m_Bytes.data(); }
     size_t GetSizeBytes() { return m_Bytes.size(); }
 

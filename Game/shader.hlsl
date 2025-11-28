@@ -39,10 +39,12 @@ VertexOutput VSMain(VertexInput input)
 // Pixel shader --------------------------------------------------------
 
 Texture2D<float4> colorTexture : register(t0);
+Texture2D<float4> computeTexture : register(t1);
 SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-    return colorSample;
+    float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
+    return lerp(colorSample, computeSample, 0.5);
 }

@@ -207,6 +207,7 @@ public:
             {
                 { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -355,11 +356,6 @@ public:
                  true
              };
 
-            //AlcCommandBuffer::RenderPassOptions options = {
-            //    {device->GetCurrentBackbuffer()},
-            //    depthBuffer, 
-            //    true
-            //};
             cmdBuffer2->BeginRenderPass(options);
 
             alc::mat4 translationMatrix = alc::translate({0, 0,-1.0});
@@ -390,6 +386,7 @@ public:
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture1);
+            cmdBuffer2->BindTexture(2, texture2);
             //for (int i = 0; i < 1000; i++)
                 cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
