@@ -45,6 +45,7 @@ struct D3d12RootParameterMapping
 };
 
 typedef std::vector<D3d12RootParameterMapping> D3d12RootParameterMappings;
+typedef std::vector<uint32_t>                  D3d12BindingLayoutMappings;
 
 class D3d12Buffer : public AlcBuffer
 {
@@ -131,16 +132,19 @@ public:
     D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, ID3D12Device* device);
     ~D3d12PipelineState();
 
-    ID3D12RootSignature* GetRootSignature() const { return m_RootSignature.Get(); }
-    ID3D12PipelineState* GetPipelineState() const { return m_PipelineState.Get(); }
-    D3d12RootParameterMappings GetRootParameterMap() { return m_RootParameterMap; }
-    uint32_t GetVertexStride() { return m_VertexStride; }
+    inline ID3D12RootSignature* GetRootSignature() const { return m_RootSignature.Get(); }
+    inline ID3D12PipelineState* GetPipelineState() const { return m_PipelineState.Get(); }
+    inline D3d12RootParameterMappings GetRootParameterMap() { return m_RootParameterMap; }  
+    inline uint32_t GetVertexStride() { return m_VertexStride; }
+
+    inline uint32_t GetRootParameterFromBinding(uint32_t slot) { return m_BindingLayoutMap[slot]; }
 
 private:
     ComPtr<ID3D12RootSignature> m_RootSignature;
     ComPtr<ID3D12PipelineState> m_PipelineState;
 
     D3d12RootParameterMappings m_RootParameterMap;
+    D3d12BindingLayoutMappings m_BindingLayoutMap;
 
     uint32_t m_VertexStride;
 };
@@ -228,8 +232,6 @@ public:
     UINT64 lastFenceValue = 0;
     CmdListState state = CmdListState::Available;
 
-    bool m_descriptorTableChanged = false;
-
     D3D12_GPU_VIRTUAL_ADDRESS    m_CBVCache[32];
 
     ComPtr<ID3D12DescriptorHeap> m_DescriptorHeap;
@@ -237,8 +239,10 @@ public:
     D3D12_CPU_DESCRIPTOR_HANDLE  m_DestCpu;
     D3D12_GPU_DESCRIPTOR_HANDLE  m_DestGpu;
 
-    using TableKey = uint64_t;
-    std::unordered_map<TableKey, D3D12_GPU_DESCRIPTOR_HANDLE> m_TableCache;
+    uint64_t m_DirtyRootParameters;
+
+    //using TableKey = uint64_t;
+    //std::unordered_map<TableKey, D3D12_GPU_DESCRIPTOR_HANDLE> m_TableCache;
 
 
     std::unique_ptr<DXUploadBuffer> m_UploadBuffer;
@@ -312,14 +316,14 @@ private:
     uint32_t g_DsvDescriptorSize;
 };
 
-
-inline D3d12CommandList::TableKey HashTable(D3D12_CPU_DESCRIPTOR_HANDLE* slots)
-{
-    uint64_t h = 1469598103934665603ull; // FNV-1a
-    for (int i = 0; i < 32; i++) 
-    {
-        uint64_t v = (uint64_t)slots[i].ptr;
-        h ^= v; h *= 1099511628211ull;
-    }
-    return h;
-}
+//
+//inline D3d12CommandList::TableKey HashTable(D3D12_CPU_DESCRIPTOR_HANDLE* slots)
+//{
+//    uint64_t h = 1469598103934665603ull; // FNV-1a
+//    for (int i = 0; i < 32; i++) 
+//    {
+//        uint64_t v = (uint64_t)slots[i].ptr;
+//        h ^= v; h *= 1099511628211ull;
+//    }
+//    return h;
+//}
