@@ -80,6 +80,13 @@ void ConvertPixelFormat(
         outDsvFormat = DXGI_FORMAT_UNKNOWN;
         outUavFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
         break;
+    case R16G16B16A16_Float:
+        outResourceFormat = DXGI_FORMAT_R16G16B16A16_TYPELESS;
+        outSrvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        outRtvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        break;
 
     case D32_Float:
         outResourceFormat = DXGI_FORMAT_R32_TYPELESS;

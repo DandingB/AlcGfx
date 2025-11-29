@@ -16,6 +16,7 @@ static const MTLPixelFormat s_MTLPixelFormatMap[] =
     MTLPixelFormatRGBA8Unorm,
     MTLPixelFormatRGBA8Unorm_sRGB,
     MTLPixelFormatRGBA32Float,
+    MTLPixelFormatRGBA16Float,
     MTLPixelFormatDepth32Float,
     MTLPixelFormatBC1_RGBA,
     MTLPixelFormatBC2_RGBA,

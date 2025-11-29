@@ -12,7 +12,10 @@ enum AlcPixelFormat
 {
     R8G8B8A8_UNORM,
     R8G8B8A8_UNORM_SRGB,
+
     R32G32B32A32_Float,
+    R16G16B16A16_Float,
+
     D32_Float,
     BC1_UNORM,
     BC2_UNORM,

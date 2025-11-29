@@ -216,7 +216,7 @@ public:
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
-                AlcPixelFormat::R32G32B32A32_Float,
+                AlcPixelFormat::R16G16B16A16_Float,
             };
             pipelineDesc.depthStencil = true;
             pipelineDesc.vertexShader = &vs1;
@@ -281,7 +281,7 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
             desc.width = Platform::GetScreenWidth();
             desc.height = Platform::GetScreenHeight();
             desc.depth = 1;
@@ -513,7 +513,7 @@ public:
             {
                 AlcTextureDesc desc;
                 desc.type = AlcTextureDesc::TextureType2D;
-                desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+                desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
                 desc.width = width;
                 desc.height = height;
                 desc.depth = 1;
