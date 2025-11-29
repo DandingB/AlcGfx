@@ -739,7 +739,7 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
 
     std::vector<D3D12_DESCRIPTOR_RANGE> allRanges;
     std::vector<D3D12_ROOT_PARAMETER> rootParameters;
-    ToD3d12RootSignature(desc.bindingLayout, rootParameters, allRanges, m_RootParameterMap);
+    ToD3d12RootSignature(desc.bindingLayout, rootParameters, allRanges, m_RootParameterMap, m_BindingLayoutMap);
 
     D3D12_ROOT_SIGNATURE_DESC rootSigDesc = {};
     rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
@@ -825,7 +825,7 @@ D3d12PipelineState::D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader
 
     std::vector<D3D12_DESCRIPTOR_RANGE> allRanges;
     std::vector<D3D12_ROOT_PARAMETER> rootParameters;
-    ToD3d12RootSignature(bindingLayout, rootParameters, allRanges, m_RootParameterMap);
+    ToD3d12RootSignature(bindingLayout, rootParameters, allRanges, m_RootParameterMap, m_BindingLayoutMap);
 
     D3D12_ROOT_SIGNATURE_DESC computeRootSignatureDesc = {};
     computeRootSignatureDesc.NumParameters = static_cast<UINT>(rootParameters.size());
@@ -1061,6 +1061,8 @@ void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const voi
 
     m_CBVCache[slot] = heapAllococation.GPU;
 
+    m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
+
     //m_D3d12CmdList->SetGraphicsRootConstantBufferView(slot, heapAllococation.GPU);
 }
 
@@ -1072,6 +1074,8 @@ void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
     D3d12Buffer* d3d12Buffer = static_cast<D3d12Buffer*>(buffer);
 
     m_CBVCache[slot] = d3d12Buffer->GPUPtr();
+
+    m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
 }
 
 void D3d12CommandList::BindTexture(int slot, AlcTexture* texture)
@@ -1079,14 +1083,15 @@ void D3d12CommandList::BindTexture(int slot, AlcTexture* texture)
     assert(slot < 32);
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
 
-    m_descriptorTableChanged = true;
-
     D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(texture);
 
     if (m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::ReadWrite)
         m_DescriptorCache[slot] = d3d12Texture->GetUavCpuHandle();
     else
         m_DescriptorCache[slot] = d3d12Texture->GetSrvCpuHandle();
+
+    m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
+
 }
 
 void D3d12CommandList::BindVertexBuffer(AlcBuffer* buffer)
@@ -1149,6 +1154,9 @@ void D3d12CommandList::TransitionResource(AlcTexture* texture, AlcResourceState 
 
 void D3d12CommandList::ApplyDescriptors(bool isCompute)
 {
+    if (m_DirtyRootParameters == 0)
+        return;
+
     assert(m_DeviceRef);
     assert(m_CurrentPipelineState);
 
@@ -1156,6 +1164,9 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
 
     for (uint32_t iRoot = 0; iRoot < rootParameterMap.size(); iRoot++)
     {
+        if ((m_DirtyRootParameters & (1ull << iRoot)) == 0)
+            continue;
+
         D3d12RootParameterMapping& mapping = rootParameterMap[iRoot];
 
         // Save the top of the descriptor table gpu pointer
@@ -1172,9 +1183,6 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
         }
         else
         {
-            if (!m_descriptorTableChanged)
-                continue;
-
             for (uint32_t iTable = 0; iTable < mapping.descriptorTable.size(); iTable++)
             {
                 uint32_t slot = mapping.descriptorTable[iTable];
@@ -1191,10 +1199,9 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
             isCompute ?
                 m_D3d12CmdList->SetComputeRootDescriptorTable(iRoot, tableGpu) :
                 m_D3d12CmdList->SetGraphicsRootDescriptorTable(iRoot, tableGpu);
-
-            m_descriptorTableChanged = false;
         }
     }
+    m_DirtyRootParameters = 0;
 }
 
 //void D3d12CommandList::ApplyDescriptors(bool isCompute)
@@ -1299,9 +1306,9 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     IDXGIFactory4* dxgiFactory;
     CreateDXGIFactory2(DXGI_CREATE_FACTORY_DEBUG, IID_PPV_ARGS(&dxgiFactory));
 
-    //ID3D12Debug* pdx12Debug = NULL;
-    //if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&pdx12Debug))))
-    //    pdx12Debug->EnableDebugLayer();
+    ID3D12Debug* pdx12Debug = NULL;
+    if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&pdx12Debug))))
+        pdx12Debug->EnableDebugLayer();
 
     // Create device
     {
@@ -1504,16 +1511,18 @@ AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
     chosen->m_D3d12CmdList->Reset(chosen->m_D3d12CmdAllocator.Get(), nullptr);
     chosen->state = CmdListState::Recording;
 
-    chosen->m_DeviceRef = this;
-    //if (chosen->m_DestCpu.ptr == 0 || chosen->m_DestGpu.ptr == 0)
+   
     {
+        chosen->m_DeviceRef = this;
         chosen->m_DestCpu = chosen->m_DescriptorHeap->GetCPUDescriptorHandleForHeapStart();
         chosen->m_DestGpu = chosen->m_DescriptorHeap->GetGPUDescriptorHandleForHeapStart();
-    }
-    chosen->m_UploadBuffer->Reset();
+        chosen->m_DirtyRootParameters = 0ull;
+    
+        chosen->m_UploadBuffer->Reset();
 
-    ID3D12DescriptorHeap* heaps[] = { chosen->m_DescriptorHeap.Get() };
-    chosen->m_D3d12CmdList->SetDescriptorHeaps(1, heaps);
+        ID3D12DescriptorHeap* heaps[] = { chosen->m_DescriptorHeap.Get() };
+        chosen->m_D3d12CmdList->SetDescriptorHeaps(1, heaps);
+    }
 
     return chosen;
 }

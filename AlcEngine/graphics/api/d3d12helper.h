@@ -255,7 +255,8 @@ static D3D12_SHADER_VISIBILITY MapVisibility(AlcShaderStage stages)
     return D3D12_SHADER_VISIBILITY_ALL;
 }
 
-static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D12_ROOT_PARAMETER>& outRootParameters, std::vector<D3D12_DESCRIPTOR_RANGE>& outRanges, D3d12RootParameterMappings& outParameterMappings)
+static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D12_ROOT_PARAMETER>& outRootParameters, std::vector<D3D12_DESCRIPTOR_RANGE>& outRanges, 
+    D3d12RootParameterMappings& outParameterMappings, D3d12BindingLayoutMappings& outBindingLayoutMappings)
 {
 
     // Root parameters (ordered exactly as they will be put into the root signature)
@@ -345,6 +346,34 @@ static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vec
         mapping.descriptorTable = groupIndices; // copy indices
         mapping.slotIndex = UINT32_MAX;
         outParameterMappings.push_back(std::move(mapping));
+    }
+
+    outBindingLayoutMappings.resize(bindingLayout.size());
+
+    for (int i = 0; i < outBindingLayoutMappings.size(); i++)
+    {
+        for (int m = 0; m < outParameterMappings.size(); m++)
+        {
+            if (!outParameterMappings[m].isDescriptorTable)
+            {
+                if (outParameterMappings[m].slotIndex == i)
+                {
+                    outBindingLayoutMappings[i] = m;
+                    break;
+                }
+            }
+            else
+            {
+                for (int t = 0; t < outParameterMappings[m].descriptorTable.size(); t++)
+                {
+                    if (outParameterMappings[m].descriptorTable[t] == i)
+                    {
+                        outBindingLayoutMappings[i] = m;
+                        break;
+                    }
+                }
+            }
+        }
     }
 }
 
