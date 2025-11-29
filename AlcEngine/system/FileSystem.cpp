@@ -18,7 +18,6 @@ bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* devic
 
     for (uint32_t i = 0; i < meshHeader.m_SubsetCount; i++)
     {
-
         std::vector<AlcVertex> vertecies;
         std::vector<uint32_t> indecies;
 

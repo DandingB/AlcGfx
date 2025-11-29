@@ -10,6 +10,8 @@ struct VertexOutput
 {
     float4 position : SV_POSITION;
     float2 texcoord : TEXCOORD0;
+    float3 normal : NORMAL;
+    float3 tangent : TANGENT;
 };
 
 // Constant buffer with transformation matrices ------------------------
@@ -28,12 +30,15 @@ VertexOutput VSMain(VertexInput input)
 {
     VertexOutput output;
 
-    float4 worldPos = mul(modelMatrix, float4(input.position, 1.0f));
+    float4 worldPos = mul(modelMatrix, float4(input.position, 1.0));
     float4 viewPos  = mul(viewMatrix, worldPos);
     float4 clipPos  = mul(perspectiveMatrix, viewPos);
 
     output.position = clipPos;
     output.texcoord = input.texcoord;
+    output.normal = normalize(mul(input.normal, modelMatrix));
+
+    output.tangent = normalize(mul(input.tangent, modelMatrix));
 
     return output;
 }
@@ -44,9 +49,19 @@ Texture2D<float4> colorTexture : register(t0);
 Texture2D<float4> computeTexture : register(t1);
 SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
 
-float4 PSMain(VertexOutput input) : SV_TARGET
+struct PS_OUTPUT
+{
+    float4 color : SV_Target0;
+    float4 normal : SV_Target1;
+};
+
+PS_OUTPUT PSMain(VertexOutput input) : SV_TARGET
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
     float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
-    return colorSample;
+
+    PS_OUTPUT output;
+    output.color = colorSample;
+    output.normal = float4(input.normal.xyz, 1.0);
+    return output;
 }
