@@ -3,6 +3,7 @@
 #include "graphics/GfxApiBase.h"
 #include "input/InputManager.h"
 #include "math/math.h"
+#include "system/FileSystem.h"
 
 #define M_PI 3.14159
 
@@ -35,73 +36,73 @@ struct Vertex2D {
         float x, y;
     } texcoords;
 };
-
-
-
-
-Vertex vertices[] = {
-    // Front face (0–3)
-    {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f}}, // 0
-    {{ 0.5f, -0.5f,  0.5f}, {1.0f, 0.0f}}, // 1
-    {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f}}, // 2
-    {{-0.5f,  0.5f,  0.5f}, {0.0f, 1.0f}}, // 3
-
-    // Back face (4–7)
-    {{ 0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 4
-    {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 5
-    {{-0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 6
-    {{ 0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 7
-
-    // Top face (8–11)
-    {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.0f}}, // 8
-    {{ 0.5f,  0.5f,  0.5f}, {1.0f, 0.0f}}, // 9
-    {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 10
-    {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 11
-
-    // Bottom face (12–15)
-    {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 12
-    {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 13
-    {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f}}, // 14
-    {{-0.5f, -0.5f,  0.5f}, {0.0f, 1.0f}}, // 15
-
-    // Left face (16–19)
-    {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 16
-    {{-0.5f, -0.5f,  0.5f}, {1.0f, 0.0f}}, // 17
-    {{-0.5f,  0.5f,  0.5f}, {1.0f, 1.0f}}, // 18
-    {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 19
-
-    // Right face (20–23)
-    {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.0f}}, // 20
-    {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 21
-    {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 22
-    {{ 0.5f,  0.5f,  0.5f}, {0.0f, 1.0f}}, // 23
-};
-
-uint32_t indices[] = {
-    // Front
-    0, 1, 2,
-    2, 3, 0,
-
-    // Back
-    4, 5, 6,
-    6, 7, 4,
-
-    // Top
-    8,  9, 10,
-    10, 11, 8,
-
-    // Bottom
-    12, 13, 14,
-    14, 15, 12,
-
-    // Left
-    16, 17, 18,
-    18, 19, 16,
-
-    // Right
-    20, 21, 22,
-    22, 23, 20
-};
+//
+//
+//
+//
+//Vertex vertices[] = {
+//    // Front face (0–3)
+//    {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f}}, // 0
+//    {{ 0.5f, -0.5f,  0.5f}, {1.0f, 0.0f}}, // 1
+//    {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f}}, // 2
+//    {{-0.5f,  0.5f,  0.5f}, {0.0f, 1.0f}}, // 3
+//
+//    // Back face (4–7)
+//    {{ 0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 4
+//    {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 5
+//    {{-0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 6
+//    {{ 0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 7
+//
+//    // Top face (8–11)
+//    {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.0f}}, // 8
+//    {{ 0.5f,  0.5f,  0.5f}, {1.0f, 0.0f}}, // 9
+//    {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 10
+//    {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 11
+//
+//    // Bottom face (12–15)
+//    {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 12
+//    {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 13
+//    {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f}}, // 14
+//    {{-0.5f, -0.5f,  0.5f}, {0.0f, 1.0f}}, // 15
+//
+//    // Left face (16–19)
+//    {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f}}, // 16
+//    {{-0.5f, -0.5f,  0.5f}, {1.0f, 0.0f}}, // 17
+//    {{-0.5f,  0.5f,  0.5f}, {1.0f, 1.0f}}, // 18
+//    {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f}}, // 19
+//
+//    // Right face (20–23)
+//    {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.0f}}, // 20
+//    {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.0f}}, // 21
+//    {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f}}, // 22
+//    {{ 0.5f,  0.5f,  0.5f}, {0.0f, 1.0f}}, // 23
+//};
+//
+//uint32_t indices[] = {
+//    // Front
+//    0, 1, 2,
+//    2, 3, 0,
+//
+//    // Back
+//    4, 5, 6,
+//    6, 7, 4,
+//
+//    // Top
+//    8,  9, 10,
+//    10, 11, 8,
+//
+//    // Bottom
+//    12, 13, 14,
+//    14, 15, 12,
+//
+//    // Left
+//    16, 17, 18,
+//    18, 19, 16,
+//
+//    // Right
+//    20, 21, 22,
+//    22, 23, 20
+//};
 
 
 Vertex2D quad[] = {
@@ -125,13 +126,15 @@ class GameApp : public Application
     AlcBuffer* fullscreenQuad;
 
     AlcPipelineState* pipelineState;
-    AlcBuffer* vertexBuffer;
-    AlcBuffer* indexBuffer;
+    //AlcBuffer* vertexBuffer;
+    //AlcBuffer* indexBuffer;
     AlcTexture* texture1;
 
     AlcPipelineState* computePipelineState;
     AlcBuffer*  computeBuffer;
     AlcTexture* texture2;
+
+    AlcMesh* planeMesh;
 
     CCamera camera;
 
@@ -200,6 +203,8 @@ public:
             {
                 { "POSITION", Float3 },
                 { "TEXCOORD", Float2 },
+                { "NORMAL", Float3 },
+                { "TANGENT", Float3 },
             };
             pipelineDesc.bindingLayout =
             {
@@ -232,12 +237,14 @@ public:
         fullscreenQuad = device->CreateBuffer({ sizeof(quad), Shared });
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
-        vertexBuffer = device->CreateBuffer({ sizeof(vertices), Shared });
-        indexBuffer = device->CreateBuffer({ sizeof(indices), Shared });
-        memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
-        memcpy(indexBuffer->Data(), indices, sizeof(indices));
+        //vertexBuffer = device->CreateBuffer({ sizeof(vertices), Shared });
+        //indexBuffer = device->CreateBuffer({ sizeof(indices), Shared });
+        //memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
+        //memcpy(indexBuffer->Data(), indices, sizeof(indices));
 
         computeBuffer = device->CreateBuffer({sizeof(float)*1, Shared});
+
+        LoadMesh("./Game/plane.AlcAsset", planeMesh, device);
 
         {
             AlcTextureDesc desc;
@@ -361,8 +368,9 @@ public:
             float angleInDegrees = g_Time/2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateX(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.02, 0.02, 0.02));
 
-            alc::mat4 modelMatrix = translationMatrix * rotationMatrix;
+            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
             float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
             float fov = 90.f * (M_PI / 180.0f);
@@ -379,14 +387,16 @@ public:
             } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
                 
             cmdBuffer2->SetGraphicsPipeline(pipelineState);
-            cmdBuffer2->BindVertexBuffer(vertexBuffer);
-            cmdBuffer2->BindIndexBuffer(indexBuffer);
+ /*           cmdBuffer2->BindVertexBuffer(vertexBuffer);
+            cmdBuffer2->BindIndexBuffer(indexBuffer);*/
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindTexture(1, texture1);
             cmdBuffer2->BindTexture(2, texture2);
             //for (int i = 0; i < 1000; i++)
-                cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
+            //cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
+
+            planeMesh->DrawMesh(cmdBuffer2);
 
             cmdBuffer2->TransitionResource(renderTarget1, AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         }
