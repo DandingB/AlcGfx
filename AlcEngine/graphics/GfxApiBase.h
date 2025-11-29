@@ -17,6 +17,7 @@ enum AlcPixelFormat
     R16G16B16A16_Float,
 
     D32_Float,
+
     BC1_UNORM,
     BC2_UNORM,
     BC3_UNORM,

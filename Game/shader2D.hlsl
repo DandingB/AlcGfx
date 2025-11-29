@@ -36,10 +36,10 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 lightColor = float3(1.0, 1.0, 1.0);
 
     float3 tex = albedo.Sample(textureSampler, input.texcoord);
-    float4 norm = normal.Sample(textureSampler, input.texcoord);
+    float3 norm = normal.Sample(textureSampler, input.texcoord);
 
 
-    float3 N = normalize(norm);
+    float3 N = normalize(norm * 2.0f - 1.0f); // decode back to -1..1 
     float3 L = normalize(-lightDir); 
 
     float NdotL = saturate(dot(N, L));
