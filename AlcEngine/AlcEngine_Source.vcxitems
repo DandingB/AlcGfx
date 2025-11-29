@@ -25,7 +25,8 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12helper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxBase.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxApiBase.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputComponent.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputManager.h" />
@@ -34,5 +35,8 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\KeyCode.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\KeyCode_win.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\Platform.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Mesh.cpp" />
   </ItemGroup>
 </Project>

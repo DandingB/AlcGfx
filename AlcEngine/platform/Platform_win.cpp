@@ -83,12 +83,12 @@ namespace Platform
 		}
 	}
 
-	float GetScreenWidth()
+	uint32_t GetScreenWidth()
 	{
 		return g_Width;
 	}
 
-	float GetScreenHeight()
+	uint32_t GetScreenHeight()
 	{
 		return g_Height;
 	}
@@ -145,8 +145,8 @@ namespace Platform
 
 			if (raw->header.dwType == RIM_TYPEMOUSE)
 			{
-				g_MouseDeltaX = raw->data.mouse.lLastX;
-				g_MouseDeltaY = raw->data.mouse.lLastY;
+				g_MouseDeltaX = (float)raw->data.mouse.lLastX;
+				g_MouseDeltaY = (float)raw->data.mouse.lLastY;
 			}
 
 

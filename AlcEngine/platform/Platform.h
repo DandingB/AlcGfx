@@ -9,8 +9,8 @@ namespace Platform
     void Initalize();
     void Run();
 
-    float GetScreenWidth();
-    float GetScreenHeight();
+    uint32_t GetScreenWidth();
+    uint32_t GetScreenHeight();
 
     bool IsKeyPressed(InputCode keyCode);
     void GetMouseDelta(float& x, float& y);

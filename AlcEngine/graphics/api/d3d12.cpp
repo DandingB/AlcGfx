@@ -782,7 +782,7 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     }
 
     D3D12_INPUT_LAYOUT_DESC inputLayoutDesc = {};
-    inputLayoutDesc.NumElements = inputElements.size();
+    inputLayoutDesc.NumElements = (UINT)inputElements.size();
     inputLayoutDesc.pInputElementDescs = inputElements.data();
 
 
@@ -805,7 +805,7 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
         psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
     }
 
-    psoDesc.NumRenderTargets = desc.renderTargetFormats.size();
+    psoDesc.NumRenderTargets = (UINT)desc.renderTargetFormats.size();
     for (int i = 0; i < desc.renderTargetFormats.size(); i++)
     {
         AlcPixelFormat format = desc.renderTargetFormats[i];
@@ -1011,8 +1011,8 @@ void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
     D3D12_RECT scissorRect;
     viewport.TopLeftX = 0;
     viewport.TopLeftY = 0;
-    viewport.Width = desc.width;
-    viewport.Height = desc.height;
+    viewport.Width = (FLOAT)desc.width;
+    viewport.Height = (FLOAT)desc.height;
     viewport.MinDepth = 0.0f;
     viewport.MaxDepth = 1.0f;
 
@@ -1099,7 +1099,7 @@ void D3d12CommandList::BindVertexBuffer(AlcBuffer* buffer)
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
     vertexBufferView.BufferLocation = d3d12Buffer->GPUPtr();
     vertexBufferView.StrideInBytes = m_CurrentPipelineState->GetVertexStride();
-    vertexBufferView.SizeInBytes = d3d12Buffer->GetBufferSize();
+    vertexBufferView.SizeInBytes = (UINT)d3d12Buffer->GetBufferSize();
 
     m_D3d12CmdList->IASetVertexBuffers(0, 1, &vertexBufferView);
 }
@@ -1111,7 +1111,7 @@ void D3d12CommandList::BindIndexBuffer(AlcBuffer* buffer)
     D3D12_INDEX_BUFFER_VIEW indexBufferView;
     indexBufferView.BufferLocation = d3d12Buffer->GPUPtr();
     indexBufferView.Format = DXGI_FORMAT_R32_UINT;
-    indexBufferView.SizeInBytes = d3d12Buffer->GetBufferSize();
+    indexBufferView.SizeInBytes = (UINT)d3d12Buffer->GetBufferSize();
 
     m_D3d12CmdList->IASetIndexBuffer(&indexBufferView);
 }
@@ -1119,13 +1119,13 @@ void D3d12CommandList::BindIndexBuffer(AlcBuffer* buffer)
 void D3d12CommandList::Draw(size_t vertexCount)
 {
     ApplyDescriptors();
-    m_D3d12CmdList->DrawInstanced(vertexCount, 1, 0, 0);
+    m_D3d12CmdList->DrawInstanced((UINT)vertexCount, 1, 0, 0);
 }
 
 void D3d12CommandList::DrawIndexed(size_t indexCount)
 {
     ApplyDescriptors();
-    m_D3d12CmdList->DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+    m_D3d12CmdList->DrawIndexedInstanced((UINT)indexCount, 1, 0, 0, 0);
 }
 
 void D3d12CommandList::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
@@ -1443,7 +1443,7 @@ void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commandLists, size_t co
         }
     }
 
-    m_D3d12CommandQueue->ExecuteCommandLists(count, nativeLists.data());
+    m_D3d12CommandQueue->ExecuteCommandLists((UINT)count, nativeLists.data());
 
     m_D3d12CommandQueue->Signal(fence.Get(), m_CurrentFenceValue);
 

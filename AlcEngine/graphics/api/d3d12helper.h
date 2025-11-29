@@ -1,5 +1,5 @@
 #pragma once
-#include "../GfxBase.h"
+#include "../GfxApiBase.h"
 #include "d3dx12.h"
 #include <cassert>
 #include <map>

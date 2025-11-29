@@ -1,11 +1,9 @@
 #include "application/Application.h"
 #include "platform/Platform.h"
-#include "graphics/GfxBase.h"
+#include "graphics/GfxApiBase.h"
 #include "input/InputManager.h"
-
 #include "math/math.h"
 
-#include <cstdio>
 #define M_PI 3.14159
 
 #include "bmp.h"
@@ -295,7 +293,7 @@ public:
 
             uint32_t width = img.width;
             std::vector<AlcTextureData> subresources(img.mipCount);
-            for (int i = 0; i < img.mipCount; i++)
+            for (uint32_t i = 0; i < img.mipCount; i++)
             {
                 subresources[i].pData = img.data.data() + img.mipOffsets[i];
                 subresources[i].rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, width);
@@ -367,7 +365,7 @@ public:
             alc::mat4 modelMatrix = translationMatrix * rotationMatrix;
 
             float aspectRatio = (Platform::GetScreenWidth() / Platform::GetScreenHeight());
-            float fov = 90 * (M_PI / 180.0f);
+            float fov = 90.f * (M_PI / 180.0f);
             float nearZ = 0.1f;
             float farZ = 100.0f;
 
