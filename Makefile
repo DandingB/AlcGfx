@@ -31,12 +31,15 @@ compile:
 
 
 compilelib:
-	$(CXX) -c AlcEngine/application/Application.cpp -o ./_TEMP/Application.o
-	$(CXX) -c AlcEngine/input/InputManager.cpp -o ./_TEMP/InputManager.o
-	$(CXX) -c AlcEngine/input/InputComponent.cpp -o ./_TEMP/InputComponent.o
-	$(CXX) -c AlcEngine/platform/Platform_osx.mm -o ./_TEMP/Platform_osx.o
-	$(CXX) -c AlcEngine/graphics/api/Mtl.mm -o ./_TEMP/Mtl.o
-	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o
+	$(CXX) -c AlcEngine/application/Application.cpp -o ./_TEMP/Application.o -IAlcEngine
+	$(CXX) -c AlcEngine/input/InputManager.cpp -o ./_TEMP/InputManager.o -IAlcEngine
+	$(CXX) -c AlcEngine/input/InputComponent.cpp -o ./_TEMP/InputComponent.o -IAlcEngine
+	$(CXX) -c AlcEngine/platform/Platform_osx.mm -o ./_TEMP/Platform_osx.o -IAlcEngine
+	$(CXX) -c AlcEngine/graphics/api/Mtl.mm -o ./_TEMP/Mtl.o -IAlcEngine
+	$(CXX) -c AlcEngine/graphics/Mesh.cpp -o ./_TEMP/Mesh.o -IAlcEngine
+	$(CXX) -c AlcEngine/resources/UUID.cpp -o ./_TEMP/UUID.o -IAlcEngine
+	$(CXX) -c AlcEngine/system/FileSystem.cpp -o ./_TEMP/FileSystem.o -IAlcEngine
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o ./_TEMP/Mesh.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o
 	
 
 compileshaders:

@@ -488,8 +488,8 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
     samplerDesc.minFilter    = MTLSamplerMinMagFilterLinear;
     samplerDesc.magFilter    = MTLSamplerMinMagFilterLinear;
     samplerDesc.mipFilter    = MTLSamplerMipFilterLinear; // or MTLSamplerMipFilterNotMipmapped  
-    samplerDesc.sAddressMode = MTLSamplerAddressModeClampToEdge;
-    samplerDesc.tAddressMode = MTLSamplerAddressModeClampToEdge;
+    samplerDesc.sAddressMode = MTLSamplerAddressModeRepeat;
+    samplerDesc.tAddressMode = MTLSamplerAddressModeRepeat;
     samplerDesc.lodMinClamp = 0.0f;
     samplerDesc.lodMaxClamp = FLT_MAX;
     samplerDesc.maxAnisotropy = 4;
