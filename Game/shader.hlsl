@@ -48,5 +48,5 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
     float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
-    return lerp(colorSample, computeSample, 0.5);
+    return colorSample;
 }
