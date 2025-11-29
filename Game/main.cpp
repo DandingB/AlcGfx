@@ -364,7 +364,7 @@ public:
 
             alc::mat4 modelMatrix = translationMatrix * rotationMatrix;
 
-            float aspectRatio = (Platform::GetScreenWidth() / Platform::GetScreenHeight());
+            float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
             float fov = 90.f * (M_PI / 180.0f);
             float nearZ = 0.1f;
             float farZ = 100.0f;

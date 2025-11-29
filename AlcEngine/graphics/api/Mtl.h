@@ -6,7 +6,7 @@
 #include <cassert>
 #include <memory>
 #include <vector>
-#include "../GfxBase.h"
+#include "../GfxApiBase.h"
 
 
 // class MtlShader : public AlcShader

@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#include <CoreFoundation/CoreFoundation.h>
 #include <Carbon/Carbon.h>
 #include <thread>
 #include "../application/Application.h"
@@ -141,18 +142,20 @@ namespace Platform
         }
     }
 
-    float GetScreenWidth()
+    uint32_t GetScreenWidth()
     {
         NSRect frame = [g_Window.contentView frame];
-        float scale = [g_Window backingScaleFactor];
-        return frame.size.width * scale;
+        CGFloat scale = [g_Window backingScaleFactor];
+        CGFloat width = frame.size.width * scale;
+        return (uint32_t)width;
     }
 
-    float GetScreenHeight()
+    uint32_t GetScreenHeight()
     {
         NSRect frame = [g_Window.contentView frame];
-        float scale = [g_Window backingScaleFactor];
-        return frame.size.height * scale;
+        CGFloat scale = [g_Window backingScaleFactor];
+        CGFloat height = frame.size.height * scale;
+        return (uint32_t)height;
     }
 
     bool IsKeyPressed(InputCode keyCode)
