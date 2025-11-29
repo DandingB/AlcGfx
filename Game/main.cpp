@@ -434,19 +434,41 @@ public:
                 delete depthBuffer;
                 depthBuffer = nullptr;
             }
+            {
+                AlcTextureDesc desc;
+                desc.type = AlcTextureDesc::TextureType2D;
+                desc.pixelFormat = AlcPixelFormat::D32_Float;
+                desc.width = width;
+                desc.height = height;
+                desc.depth = 1;
+                desc.arraySize = 1;
+                desc.sampleCount = 1;
+                desc.mipmapLevelCount = 1;
+                desc.usage = AlcTextureUsage::DepthStencil;
+                desc.access = Private;
+                depthBuffer = device->CreateTexture(desc);
+            }
 
-            AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::D32_Float;
-            desc.width = width;
-            desc.height = height;
-            desc.depth = 1;
-            desc.arraySize = 1;
-            desc.sampleCount = 1;
-            desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::DepthStencil;
-            desc.access = Private;
-            depthBuffer = device->CreateTexture(desc);
+
+            if (renderTarget1)
+            {
+                delete renderTarget1;
+                renderTarget1 = nullptr;
+            }
+            {
+                AlcTextureDesc desc;
+                desc.type = AlcTextureDesc::TextureType2D;
+                desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+                desc.width = width;
+                desc.height = height;
+                desc.depth = 1;
+                desc.arraySize = 1;
+                desc.sampleCount = 1;
+                desc.mipmapLevelCount = 1;
+                desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
+                desc.access = Private;
+                renderTarget1 = device->CreateTexture(desc);
+            }
             
         }
     }
