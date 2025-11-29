@@ -37,7 +37,6 @@ VertexOutput VSMain(VertexInput input)
     output.position = clipPos;
     output.texcoord = input.texcoord;
     output.normal = normalize(mul(input.normal, modelMatrix));
-
     output.tangent = normalize(mul(input.tangent, modelMatrix));
 
     return output;

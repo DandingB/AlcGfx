@@ -25,12 +25,26 @@ VertexOutput VSMain(VertexInput input)
 
 // Pixel shader --------------------------------------------------------
 
-Texture2D<float4> colorTexture : register(t0);
+Texture2D<float4> albedo : register(t0);
+Texture2D<float4> normal : register(t1);
+
 SamplerState textureSampler : register(s0);
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
-    //return float4(1.0, 0.0, 0.0, 1.0);
-    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-    return colorSample;
+    float3 lightDir = normalize(float3(1.0, 1.0, 0.0));
+    float3 lightColor = float3(1.0, 1.0, 1.0);
+
+    float3 tex = albedo.Sample(textureSampler, input.texcoord);
+    float4 norm = normal.Sample(textureSampler, input.texcoord);
+
+
+    float3 N = normalize(norm);
+    float3 L = normalize(-lightDir); 
+
+    float NdotL = saturate(dot(N, L));
+    float3 diffuse = lightColor * tex * NdotL;
+
+
+    return float4(diffuse, 1.0f);
 }

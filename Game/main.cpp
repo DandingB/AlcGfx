@@ -180,6 +180,7 @@ public:
             pipelineDesc.bindingLayout =
             {
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -215,7 +216,7 @@ public:
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
-                AlcPixelFormat::R8G8B8A8_UNORM,
+                AlcPixelFormat::R32G32B32A32_Float,
             };
             pipelineDesc.depthStencil = true;
             pipelineDesc.vertexShader = &vs1;
@@ -280,7 +281,7 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
             desc.width = Platform::GetScreenWidth();
             desc.height = Platform::GetScreenHeight();
             desc.depth = 1;
@@ -388,7 +389,7 @@ public:
 
             float angleInDegrees = g_Time/2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateX(0);
+            alc::mat4 rotationMatrix = alc::rotateX(90);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.02, 0.02, 0.02));
 
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
@@ -435,7 +436,8 @@ public:
              cmdBuffer3->BeginRenderPass(options);
              cmdBuffer3->SetGraphicsPipeline(pipelineState2D);
 
-             cmdBuffer3->BindTexture(0, gBuffer_Normal);
+             cmdBuffer3->BindTexture(0, gBuffer_Albedo);
+             cmdBuffer3->BindTexture(1, gBuffer_Normal);
              cmdBuffer3->BindVertexBuffer(fullscreenQuad);
              cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
 
@@ -511,7 +513,7 @@ public:
             {
                 AlcTextureDesc desc;
                 desc.type = AlcTextureDesc::TextureType2D;
-                desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+                desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
                 desc.width = width;
                 desc.height = height;
                 desc.depth = 1;
