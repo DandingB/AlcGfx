@@ -1,7 +1,9 @@
 struct VertexInput
 {
     float3 position : POSITION;
-    float2 texcoord : TEXCOORD0;
+    float2 texcoord : TEXCOORD;
+    float3 normal : NORMAL;
+    float3 tangent : TANGENT;
 };
 
 struct VertexOutput
