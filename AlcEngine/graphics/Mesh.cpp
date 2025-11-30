@@ -7,10 +7,12 @@ AlcMeshSubset::AlcMeshSubset(AlcBuffer* vertexBuffer, AlcBuffer* indexBuffer, ui
 
 AlcMeshSubset::~AlcMeshSubset()
 {
+	delete m_VertexBuffer;
+	delete m_IndexBuffer;
 }
 
 AlcMesh::AlcMesh(std::vector<AlcMeshSubset> subsets)
-	: m_MeshSubsets(subsets)
+	: m_MeshSubsets(std::move(subsets))
 {
 }
 

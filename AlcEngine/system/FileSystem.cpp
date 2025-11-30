@@ -43,7 +43,7 @@ bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* devic
         memcpy(vertexBuffer->Data(), vertecies.data(), sizeof(AlcVertex) * fileheader.m_VertexCount);
         memcpy(indexBuffer->Data(), indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount);
 
-        meshSubsets.emplace_back( AlcMeshSubset(vertexBuffer, indexBuffer, fileheader.m_IndexCount) );
+        meshSubsets.emplace_back( vertexBuffer, indexBuffer, fileheader.m_IndexCount );
     }
 
     out_mesh = new AlcMesh(std::move(meshSubsets));
