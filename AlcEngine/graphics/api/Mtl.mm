@@ -9,6 +9,11 @@ static const MTLVertexFormat s_MTLVertexFormatMap[] =
     MTLVertexFormatFloat2, 
     MTLVertexFormatFloat3,
     MTLVertexFormatFloat4,
+
+    MTLVertexFormatInt,
+    MTLVertexFormatInt2,
+    MTLVertexFormatInt3,
+    MTLVertexFormatInt4,
 };
 
 static const MTLPixelFormat s_MTLPixelFormatMap[] = 
@@ -30,6 +35,11 @@ static const uint8_t s_MTLVertexFormatSize[] =
     2 * sizeof(float),
     3 * sizeof(float),
     4 * sizeof(float),
+
+    1 * sizeof(int32_t),
+    2 * sizeof(int32_t),
+    3 * sizeof(int32_t),
+    4 * sizeof(int32_t),
 };
 
 static const MTLTextureType s_MTLTextureTypeMap[] = 
