@@ -35,8 +35,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 lightDir = normalize(float3(1.0, 0.0, 0.0));
     float3 lightColor = float3(1.0, 1.0, 1.0);
 
-    float3 tex = albedo.Sample(textureSampler, input.texcoord);
-    float3 norm = normal.Sample(textureSampler, input.texcoord);
+    float3 tex = albedo.Sample(textureSampler, input.texcoord).xyz;
+    float3 norm = normal.Sample(textureSampler, input.texcoord).xyz;
 
 
     float3 N = normalize(norm * 2.0f - 1.0f); // decode back to -1..1 

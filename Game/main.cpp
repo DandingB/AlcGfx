@@ -309,7 +309,6 @@ public:
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateX(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
-
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
             float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
@@ -326,16 +325,10 @@ public:
             } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
                 
             cmdBuffer2->SetGraphicsPipeline(pipelineState.get());
-            //cmdBuffer2->BindVertexBuffer(vertexBuffer);
-            //cmdBuffer2->BindIndexBuffer(indexBuffer);
-
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
             cmdBuffer2->BindDynamicBuffer(3, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
             cmdBuffer2->BindTexture(1, texture1.get());
             cmdBuffer2->BindTexture(2, texture2.get());
-            //for (int i = 0; i < 1000; i++)
-            //cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
-
             astronautMesh->DrawMesh(cmdBuffer2);
 
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);

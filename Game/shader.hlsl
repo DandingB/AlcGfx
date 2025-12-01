@@ -1,17 +1,17 @@
 struct VertexInput
 {
-    float3 position : POSITION;
+    float4 position : POSITION;
     float2 texcoord : TEXCOORD;
-    float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 normal : NORMAL;
+    float4 tangent : TANGENT;
 };
 
 struct VertexOutput
 {
     float4 position : SV_POSITION;
     float2 texcoord : TEXCOORD0;
-    float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 normal : NORMAL;
+    float4 tangent : TANGENT;
 };
 
 // Constant buffer with transformation matrices ------------------------
@@ -34,7 +34,7 @@ VertexOutput VSMain(VertexInput input)
     //float4 viewPos  = mul(viewMatrix, worldPos);
     //float4 clipPos  = mul(perspectiveMatrix, viewPos);
 
-    output.position = float4(input.position, 1.0);
+    output.position = input.position;
     output.position = mul(modelMatrix, output.position);
     output.position = mul(viewMatrix, output.position);
     output.position = mul(perspectiveMatrix, output.position);
@@ -61,7 +61,7 @@ struct PS_OUTPUT
     float4 normal : SV_Target1;
 };
 
-PS_OUTPUT PSMain(VertexOutput input) : SV_TARGET
+PS_OUTPUT PSMain(VertexOutput input)
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
     float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);

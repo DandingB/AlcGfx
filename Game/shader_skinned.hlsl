@@ -2,8 +2,8 @@ struct VertexInput
 {
     float4 position : POSITION;
     float2 texcoord : TEXCOORD;
-    float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 normal : NORMAL;
+    float4 tangent : TANGENT;
     int4   bones : BONEINDEX;
     float4 weights : BONEWEIGHTS;
 };
@@ -12,8 +12,8 @@ struct VertexOutput
 {
     float4 position : SV_POSITION;
     float2 texcoord : TEXCOORD0;
-    float3 normal : NORMAL;
-    float3 tangent : TANGENT;
+    float4 normal : NORMAL;
+    float4 tangent : TANGENT;
 };
 
 // Constant buffer with transformation matrices ------------------------
@@ -48,7 +48,7 @@ VertexOutput VSMain(VertexInput input)
     // output.tangent = mul(input.tangent, bone);
 
     output.position = mul(bone, input.position);
-    output.normal = mul(bone, input.normal);
+    output.normal = mul(bone,input.normal);
     output.tangent = mul(bone, input.tangent);
 
 
@@ -78,7 +78,7 @@ struct PS_OUTPUT
     float4 normal : SV_Target1;
 };
 
-PS_OUTPUT PSMain(VertexOutput input) : SV_TARGET
+PS_OUTPUT PSMain(VertexOutput input)
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
     float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
