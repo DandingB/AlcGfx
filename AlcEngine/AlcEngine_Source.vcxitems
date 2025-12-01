@@ -14,6 +14,8 @@
     <ProjectCapability Include="SourceItemsFromImports" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)animation\Animation.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)animation\Skeleton.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)application\Application.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
@@ -23,6 +25,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)system\FileSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="$(MSBuildThisFileDirectory)animation\Animation.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)animation\Skeleton.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)application\Application.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12helper.h" />

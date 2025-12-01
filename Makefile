@@ -15,6 +15,8 @@ compile:
 compileshaders:
 	./dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaderVS.shaderbin ./Game/shader.hlsl
 	./dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaderPS.shaderbin ./Game/shader.hlsl
+	./dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shader_skinnedVS.shaderbin ./Game/shader_skinned.hlsl
+	./dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shader_skinnedPS.shaderbin ./Game/shader_skinned.hlsl
 	./dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shader2DVS.shaderbin ./Game/shader2D.hlsl
 	./dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shader2DPS.shaderbin ./Game/shader2D.hlsl
 	./dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shadercompute.shaderbin ./Game/shadercompute.hlsl

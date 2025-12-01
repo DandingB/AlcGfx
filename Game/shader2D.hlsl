@@ -32,7 +32,7 @@ SamplerState textureSampler : register(s0);
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
-    float3 lightDir = normalize(float3(1.0, 1.0, 0.0));
+    float3 lightDir = normalize(float3(1.0, 0.0, 0.0));
     float3 lightColor = float3(1.0, 1.0, 1.0);
 
     float3 tex = albedo.Sample(textureSampler, input.texcoord);

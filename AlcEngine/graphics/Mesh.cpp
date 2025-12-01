@@ -29,3 +29,12 @@ void AlcMesh::DrawMesh(AlcCommandBuffer* commandBuffer)
 		commandBuffer->DrawIndexed(subset.GetNumIndicies());
 	}
 }
+
+AlcMeshSkinned::AlcMeshSkinned(std::vector<AlcMeshSubset> subsets, AlcSkeleton skeleton)
+	: AlcMesh(std::move(subsets)), m_Skeleton(std::move(skeleton))
+{
+}
+
+AlcMeshSkinned::~AlcMeshSkinned()
+{
+}

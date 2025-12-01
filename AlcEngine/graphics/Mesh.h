@@ -1,7 +1,9 @@
+#pragma once
 #include "GfxApiBase.h"
-#include <vector>
 #include "math/math.h"
+#include "animation/Skeleton.h"
 
+#include <vector>
 
 struct AlcVertex
 {
@@ -17,7 +19,7 @@ struct AlcVertexSkinned
 	alc::vec2 texcoords;
 	alc::vec3 normal;
 	alc::vec3 tangent;
-	int		  bones[4];
+	int32_t	  bones[4];
 	float	  weights[4];	
 };
 
@@ -54,5 +56,12 @@ private:
 
 class AlcMeshSkinned : public AlcMesh
 {
+public:
+	AlcMeshSkinned(std::vector<AlcMeshSubset> subsets, AlcSkeleton skeleton);
+	~AlcMeshSkinned();
 
+	inline AlcSkeleton& GetSkeleton() { return m_Skeleton; }
+
+private:
+	AlcSkeleton m_Skeleton;
 };

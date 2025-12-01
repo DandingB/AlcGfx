@@ -30,11 +30,15 @@ VertexOutput VSMain(VertexInput input)
 {
     VertexOutput output;
 
-    float4 worldPos = mul(modelMatrix, float4(input.position, 1.0));
-    float4 viewPos  = mul(viewMatrix, worldPos);
-    float4 clipPos  = mul(perspectiveMatrix, viewPos);
+    //float4 worldPos = mul(modelMatrix, float4(input.position, 1.0));
+    //float4 viewPos  = mul(viewMatrix, worldPos);
+    //float4 clipPos  = mul(perspectiveMatrix, viewPos);
 
-    output.position = clipPos;
+    output.position = float4(input.position, 1.0);
+    output.position = mul(modelMatrix, output.position);
+    output.position = mul(viewMatrix, output.position);
+    output.position = mul(perspectiveMatrix, output.position);
+    
     output.texcoord = input.texcoord;
     output.normal = normalize(mul(input.normal, modelMatrix));
     output.tangent = normalize(mul(input.tangent, modelMatrix));

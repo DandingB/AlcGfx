@@ -133,14 +133,26 @@ class GameApp : public Application
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
 
-    std::unique_ptr<AlcMesh> planeMesh;
+    std::unique_ptr<AlcMeshSkinned> astronautMesh;
+
+    AlcSkeletonPose pose;
+
+    AlcAnimation ericWalk;
 
     CCamera camera;
+    InputComponent inputComponent;
+
+    float rot = 0.f;
 
 public:
     GameApp()
     {
         
+    }
+
+    void Rotate(float value)
+    {
+        rot += value;
     }
 
     void Initialize() override
@@ -156,15 +168,22 @@ public:
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveLeftRight", InputCode::D, 1.0);
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveLeftRight", InputCode::A, -1.0);
 
+        InputManager::Get().m_AxisMappings.AddAxisMapping("Rotate");
+        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::R, 1.0);
+        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::F, -1.0);
+
         InputManager::Get().m_AxisMappings.AddAxisMapping("LookX");
         InputManager::Get().m_AxisMappings.AddAxisMapping("LookY");
         InputManager::Get().m_AxisMappings.AddAxisSource("LookX", InputCode::MouseDeltaX, 0.2f);
         InputManager::Get().m_AxisMappings.AddAxisSource("LookY", InputCode::MouseDeltaY, 0.2f);
 
         InputManager::Get().RegisterInputComponent(&camera.inputComponent);
+        InputManager::Get().RegisterInputComponent(&inputComponent);
 
         camera.SetupInput();
 
+
+        inputComponent.BindAxis("Rotate", std::bind(&GameApp::Rotate, this, std::placeholders::_1));
 
         {
             AlcShader vs1("_BUILD/shader2DVS.shaderbin");
@@ -195,8 +214,8 @@ public:
 
 
         {
-            AlcShader vs1("_BUILD/shaderVS.shaderbin");
-            AlcShader ps1("_BUILD/shaderPS.shaderbin");
+            AlcShader vs1("_BUILD/shader_skinnedVS.shaderbin");
+            AlcShader ps1("_BUILD/shader_skinnedPS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -205,12 +224,15 @@ public:
                 { "TEXCOORD", Float2 },
                 { "NORMAL", Float3 },
                 { "TANGENT", Float3 },
+                { "BONEINDEX", Int4 },
+                { "BONEWEIGHTS", Float4 },
             };
             pipelineDesc.bindingLayout =
             {
                 { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
                 { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
+                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -238,23 +260,22 @@ public:
         fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
-        //vertexBuffer = device->CreateBuffer({ sizeof(vertices), Shared });
-        //indexBuffer = device->CreateBuffer({ sizeof(indices), Shared });
-        //memcpy(vertexBuffer->Data(), vertices, sizeof(vertices));
-        //memcpy(indexBuffer->Data(), indices, sizeof(indices));
-
         computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, Shared}));
 
-        AlcMesh* tempMesh;
-        LoadMesh("./Game/plane.AlcAsset", tempMesh , device.get());
-        planeMesh = std::unique_ptr<AlcMesh>(tempMesh);
+        AlcMeshSkinned* tempMesh;
+        LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", tempMesh , device.get());
+        astronautMesh = std::unique_ptr<AlcMeshSkinned>(tempMesh);
+
+        pose.resize(astronautMesh->GetSkeleton().size());
+
+        //LoadAnimation("./Game/assets/EricAnim.AlcAsset", ericWalk);
 
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
         {
             DDSImage img;
             std::string err;
-            if (!LoadDDS("./Game/texture1BC3.dds", img, &err))
+            if (!LoadDDS("./Game/assets/Astronaut_BaseColor.dds", img, &err))
             {
                 std::cerr << "Load failed: " << err << "\n";
                 return;
@@ -310,6 +331,11 @@ public:
 
         InputManager::Get().Update(delta);
 
+        pose[2].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), rot);
+
+        std::vector<alc::mat4> m_GlobalBoneTransforms;
+        CalculateGlobalBoneTransforms(astronautMesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
+
         int frame = device->BeginFrame();
 
         memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
@@ -347,8 +373,8 @@ public:
 
             float angleInDegrees = g_Time/2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateX(90);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.02, 0.02, 0.02));
+            alc::mat4 rotationMatrix = alc::rotateX(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
 
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
@@ -371,12 +397,13 @@ public:
             //cmdBuffer2->BindIndexBuffer(indexBuffer);
 
             cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
+            cmdBuffer2->BindDynamicBuffer(3, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
             cmdBuffer2->BindTexture(1, texture1.get());
             cmdBuffer2->BindTexture(2, texture2.get());
             //for (int i = 0; i < 1000; i++)
             //cmdBuffer2->DrawIndexed(sizeof(indices) / sizeof(uint32_t));
 
-            planeMesh->DrawMesh(cmdBuffer2);
+            astronautMesh->DrawMesh(cmdBuffer2);
 
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
             cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);

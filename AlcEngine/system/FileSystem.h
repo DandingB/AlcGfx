@@ -1,4 +1,7 @@
 #include "FileTypes.h"
 #include "graphics/Mesh.h"
+#include "animation/Animation.h"
 
 bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* device);
+bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphicsDevice* device);
+bool LoadAnimation(std::string filename, AlcAnimation& out_anim);

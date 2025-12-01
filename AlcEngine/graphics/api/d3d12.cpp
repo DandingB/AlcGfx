@@ -35,6 +35,12 @@ static const DXGI_FORMAT s_D3d12VertexFormatMap[] =
     DXGI_FORMAT_R32G32_FLOAT,
     DXGI_FORMAT_R32G32B32_FLOAT,
     DXGI_FORMAT_R32G32B32A32_FLOAT,
+
+    DXGI_FORMAT_R32_SINT,
+    DXGI_FORMAT_R32G32_SINT,
+    DXGI_FORMAT_R32G32B32_SINT,
+    DXGI_FORMAT_R32G32B32A32_SINT,
+
 };
 
 static const uint8_t s_D3d12VertexFormatSize[] =
@@ -44,6 +50,11 @@ static const uint8_t s_D3d12VertexFormatSize[] =
     2 * sizeof(float),
     3 * sizeof(float),
     4 * sizeof(float),
+
+    1 * sizeof(int32_t),
+    2 * sizeof(int32_t),
+    3 * sizeof(int32_t),
+    4 * sizeof(int32_t),
 };
 
 

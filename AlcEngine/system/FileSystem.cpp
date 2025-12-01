@@ -51,3 +51,136 @@ bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* devic
     fclose(file);
     return true;
 }
+
+bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphicsDevice* device)
+{
+    FILE* file = fopen(filename.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::SKINNED_MESH)
+        return false;
+
+    // Init header
+    AlcFileMeshHeader meshHeader;
+    fread(&meshHeader, sizeof(AlcFileMeshHeader), 1, file);
+
+    std::vector<AlcMeshSubset> meshSubsets;
+    meshSubsets.reserve(meshHeader.m_SubsetCount);
+
+    for (uint32_t i = 0; i < meshHeader.m_SubsetCount; i++)
+    {
+        std::vector<AlcVertexSkinned> vertecies;
+        std::vector<uint32_t> indecies;
+
+        AlcFileMeshSubsetHeader fileheader;
+        fread(&fileheader, sizeof(AlcFileMeshSubsetHeader), 1, file);
+
+        vertecies.resize(fileheader.m_VertexCount);
+        indecies.resize(fileheader.m_IndexCount);
+
+        fread(vertecies.data(), sizeof(AlcVertexSkinned) * fileheader.m_VertexCount, 1, file);
+        fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
+
+        AlcBufferDesc vdesc = {};
+        vdesc.access = Shared;
+        vdesc.size = sizeof(AlcVertexSkinned) * fileheader.m_VertexCount;
+        AlcBuffer* vertexBuffer = device->CreateBuffer(vdesc);
+
+        AlcBufferDesc idesc = {};
+        idesc.access = Shared;
+        idesc.size = sizeof(uint32_t) * fileheader.m_IndexCount;
+        AlcBuffer* indexBuffer = device->CreateBuffer(idesc);
+
+        memcpy(vertexBuffer->Data(), vertecies.data(), sizeof(AlcVertexSkinned) * fileheader.m_VertexCount);
+        memcpy(indexBuffer->Data(), indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount);
+
+        meshSubsets.emplace_back(vertexBuffer, indexBuffer, fileheader.m_IndexCount);
+    }
+
+    uint32_t boneCount = 0;
+    fread(&boneCount, sizeof(uint32_t), 1, file);
+
+    AlcSkeleton skeleton;
+
+    for (uint32_t i = 0; i < boneCount; i++)
+    {
+        AlcBone bone;
+        uint32_t strSize = 0;
+        fread(&strSize, sizeof(uint32_t), 1, file);
+        bone.m_Name.resize(strSize);
+        fread(&bone.m_Name[0], strSize, 1, file);
+        fread(&bone.m_OffsetMatrix, sizeof(alc::mat4), 1, file);
+        fread(&bone.m_OffsetMatrixLocal, sizeof(alc::mat4), 1, file);
+        fread(&bone.m_Parent, sizeof(int), 1, file);
+
+        //bone.mTransformation = XMMatrixIdentity();
+
+        skeleton.push_back(bone);
+    }
+
+
+    out_mesh = new AlcMeshSkinned(std::move(meshSubsets), std::move(skeleton));
+
+    fclose(file);
+    return true;
+
+}
+
+bool LoadAnimation(std::string filename, AlcAnimation& out_anim)
+{
+    FILE* file = fopen(filename.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::ANIMATION)
+        return false;
+
+    AlcFileAnimation_Header animationHeader;
+    fread(&animationHeader, sizeof(AlcFileAnimation_Header), 1, file);
+
+    out_anim.m_Duration = animationHeader.duration;
+    out_anim.m_Rate = animationHeader.rate;
+
+    for (uint32_t i = 0; i < animationHeader.numChannels; i++)
+    {
+        AlcAnimChannel channel;
+        AlcFileAnimationChannel_Header channelHeader;
+
+        uint32_t strSize;
+        fread(&strSize, sizeof(uint32_t), 1, file);
+        channelHeader.name.resize(strSize);
+        fread((void*)channelHeader.name.data(), strSize, 1, file);
+        fread(&channelHeader.numPositionKeys, sizeof(uint32_t), 1, file);
+        fread(&channelHeader.numRotationKeys, sizeof(uint32_t), 1, file);
+        fread(&channelHeader.numScalingKeys, sizeof(uint32_t), 1, file);
+
+        channel.m_Name = channelHeader.name;
+
+        std::vector<AlcFileAnimKey> posKeys(channelHeader.numPositionKeys);
+        fread(posKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numPositionKeys, file);
+
+        std::vector<AlcFileAnimKey> rotKeys(channelHeader.numRotationKeys);
+        fread(rotKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numRotationKeys, file);
+
+        std::vector<AlcFileAnimKey> scaleKeys(channelHeader.numScalingKeys);
+        fread(scaleKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numScalingKeys, file);
+
+        for (AlcFileAnimKey& key : posKeys)
+            channel.m_PositionKeys.push_back({ key.time, {key.x, key.y, key.z} });
+
+        for (AlcFileAnimKey& key : rotKeys)
+            channel.m_RotationKeys.push_back({ key.time, {key.x, key.y, key.z, key.w} });
+
+        for (AlcFileAnimKey& key : scaleKeys)
+            channel.m_ScalingKeys.push_back({ key.time, {key.x, key.y, key.z} });
+
+        out_anim.m_Channels.push_back(channel);
+    }
+
+    fclose(file);
+    return true;
+}
+
