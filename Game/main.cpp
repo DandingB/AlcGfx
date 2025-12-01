@@ -317,7 +317,6 @@ public:
             float nearZ = 0.1f;
             float farZ = 100.0f;
 
-
             alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
             struct TransformationData {
