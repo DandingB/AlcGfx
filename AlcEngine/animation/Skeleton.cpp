@@ -32,6 +32,6 @@ void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose,
     for (uint32_t i = 0; i < skeleton.size(); i++)
     {
         //global_transforms[i] = XMMatrixTranspose(global_transforms[i]);
-        //global_transforms[i] = alc::transpose(global_transforms[i]);
+        global_transforms[i] = alc::transpose(global_transforms[i]);
     }
 }
