@@ -100,12 +100,9 @@ public:
     MtlGraphicsDevice();
     
     void Initialize(void* platformWindow) override;
-
     int  BeginFrame() override;
     void SubmitFrame(AlcCommandBuffer** commands, size_t count) override;
-
     void Resize(unsigned int width, unsigned int height) override;
-
     void WaitIdle() override;
     
     AlcCommandBuffer* BeginCommandList() override;

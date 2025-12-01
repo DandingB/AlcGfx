@@ -240,6 +240,8 @@ public:
 class AlcGraphicsDevice 
 {
 public:
+    virtual ~AlcGraphicsDevice() = default;
+    
     virtual void Initialize(void* platformWindow) = 0;
     virtual int  BeginFrame() = 0;
     virtual void SubmitFrame(AlcCommandBuffer** commands, size_t count) = 0;

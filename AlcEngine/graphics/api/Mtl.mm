@@ -513,12 +513,12 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
 
 void MtlGraphicsDevice::Resize(unsigned int width, unsigned int height)
 {
+    WaitIdle();
     metalLayer.drawableSize = CGSizeMake((float)width, (float)height);
 }
 
 void MtlGraphicsDevice::WaitIdle()
 {
-    
 }
 
 int MtlGraphicsDevice::BeginFrame()
