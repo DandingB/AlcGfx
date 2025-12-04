@@ -555,29 +555,10 @@ inline quat from_mat3(const mat3& m) {
     }
 }
 
-
 inline quat from_mat4(const mat4& M) {
     mat3 R = mat3::identity();
     for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) R(r, c) = M(r, c);
     return from_mat3(R);
-}
-
-inline quat rotate_quat_by_mat4_left(const quat& q, const mat4& M) {
-    return normalize(from_mat4(M) * q);
-}
-inline quat rotate_quat_by_mat4_right(const quat& q, const mat4& M) {
-    return normalize(q * from_mat4(M));
-}
-
-
-// Convenience helper that mirrors DirectX's:
-// rotKey.quat = XMQuaternionMultiply(rotKey.quat, XMQuaternionRotationMatrix(inverse));
-// In DirectXMath, XMQuaternionMultiply(Q1, Q2) returns Q1 * Q2 (i.e. first * second).
-// So the equivalent in this library is:
-// rotKey = multiply_quat_by_mat4(rotKey, inverse);
-inline quat multiply_quat_by_mat4(const quat& q, const mat4& M) {
-    // Equivalent to q * from_mat4(M)
-    return rotate_quat_by_mat4_right(q, M);
 }
 
 

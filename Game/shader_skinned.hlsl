@@ -46,9 +46,13 @@ VertexOutput VSMain(VertexInput input)
     bone += Bone[input.bones[2]] * input.weights[2];
     bone += Bone[input.bones[3]] * input.weights[3];
 
-    output.position = mul(input.position, bone);
-    output.normal = mul(input.normal, bone);
-    output.tangent = mul(input.tangent, bone);
+    //output.position = mul(input.position, bone);
+    //output.normal = mul(input.normal, bone);
+    //output.tangent = mul(input.tangent, bone);
+    
+    output.position = mul(bone, input.position);
+    output.normal = mul(bone, input.normal);
+    output.tangent = mul(bone, input.tangent);
 
     output.position = mul(modelMatrix, output.position);
     output.position = mul(viewMatrix, output.position);

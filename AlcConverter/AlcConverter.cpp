@@ -28,12 +28,12 @@ using namespace DirectX;
 //}
 
 alc::mat4 ConvertMatrixAlc(aiMatrix4x4 inMat) {
-    return alc::mat4::from_rows(
+    return alc::transpose(alc::mat4::from_rows(
         alc::vec4(inMat.a1, inMat.b1, inMat.c1, inMat.d1),
         alc::vec4(inMat.a2, inMat.b2, inMat.c2, inMat.d2),
         alc::vec4(inMat.a3, inMat.b3, inMat.c3, inMat.d3),
         alc::vec4(inMat.a4, inMat.b4, inMat.c4, inMat.d4)
-    );
+    ));
 }
 
 
@@ -164,24 +164,7 @@ void SetVertexBoneData(AlcVertexSkinned& vertex, int boneID, float weight)
     }
 }
 
-void ProcessBone(aiNode* node, uint32_t parentIndex, std::vector<AlcBone>& bonelist)
-{
-    uint32_t currentIndex = (uint32_t)(bonelist.size());
 
-    AlcBone bone;
-    bone.m_Name = node->mName.C_Str();
-    bone.m_Parent = parentIndex;
-    bone.m_OffsetMatrix = ConvertMatrixAlc(node->mTransformation) * bonelist[parentIndex].m_OffsetMatrix;
-    bone.m_OffsetMatrixLocal = ConvertMatrixAlc(node->mTransformation);
-    //bone.m_Transformation = XMMatrixIdentity();
-
-    bonelist.push_back(bone);
-
-    for (uint32_t i = 0; i < node->mNumChildren; i++)
-    {
-        ProcessBone(node->mChildren[i], currentIndex, bonelist);
-    }
-}
 
 aiNode* GetRootBone(const aiScene* pScene)
 {
@@ -219,6 +202,24 @@ aiNode* GetNode(const aiScene* pScene, aiString name)
     return rootbone;
 }
 
+void ProcessBone(aiNode* node, uint32_t parentIndex, std::vector<AlcBone>& bonelist)
+{
+    uint32_t currentIndex = (uint32_t)(bonelist.size());
+
+    AlcBone bone;
+    bone.m_Name = node->mName.C_Str();
+    bone.m_Parent = parentIndex;
+    bone.m_OffsetMatrix = bonelist[parentIndex].m_OffsetMatrix * ConvertMatrixAlc(node->mTransformation);
+    bone.m_OffsetMatrixLocal = ConvertMatrixAlc(node->mTransformation);
+
+    bonelist.push_back(bone);
+
+    for (uint32_t i = 0; i < node->mNumChildren; i++)
+    {
+        ProcessBone(node->mChildren[i], currentIndex, bonelist);
+    }
+}
+
 void ProcessBoneHierarchy(const aiNode* RootBone, std::vector<AlcBone>& bonelist, alc::mat4 transform)
 {
     uint32_t currentIndex = (uint32_t)(bonelist.size());
@@ -226,7 +227,7 @@ void ProcessBoneHierarchy(const aiNode* RootBone, std::vector<AlcBone>& bonelist
     AlcBone bone;
     bone.m_Name = RootBone->mName.C_Str();
     bone.m_Parent = -1;
-    bone.m_OffsetMatrix = ConvertMatrixAlc(RootBone->mTransformation) * transform;
+    bone.m_OffsetMatrix = transform * ConvertMatrixAlc(RootBone->mTransformation);
     bone.m_OffsetMatrixLocal = ConvertMatrixAlc(RootBone->mTransformation);
     bonelist.push_back(bone);
 
@@ -478,7 +479,7 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
     aiNode* currentNode = RootBone->mParent;
     while (currentNode != pScene->mRootNode)
     {
-        preserver = preserver * ConvertMatrixAlc(currentNode->mTransformation);
+        preserver =  ConvertMatrixAlc(currentNode->mTransformation) * preserver;
         currentNode = currentNode->mParent;
 
         s++;
@@ -517,14 +518,14 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
         aiNode* currentNode2 = node;
         while (currentNode2 != pScene->mRootNode)
         {
-            preserver2 = preserver2 * ConvertMatrixAlc(currentNode2->mTransformation);
+            preserver2 = ConvertMatrixAlc(currentNode2->mTransformation) * preserver2;
             currentNode2 = currentNode2->mParent;
 
             s++;
         }
 
-        LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, alc::rotateX(-alc::kPi * 0.5f));
-        //LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, alc::mat4::identity());
+        //LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, alc::rotateX(-alc::kPi * 0.5f));
+        LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, preserver2);
         WriteSkinnedSubset(file, vertecies, indecies);
     }
 
@@ -569,10 +570,7 @@ void ParseChannel(aiNodeAnim* channel, AlcAnimChannel& output, alc::mat4 offsetL
         rotKey.quat = { key.mValue.w, key.mValue.x, key.mValue.y, key.mValue.z };
 
         // Calculate the local rotation
-        alc::mat4 test = alc::to_mat4(rotKey.quat);
-        rotKey.quat = alc::from_mat4(alc::inverse(test));
-        rotKey.quat = alc::multiply_quat_by_mat4(rotKey.quat, inverse);
-
+        rotKey.quat = alc::normalize(alc::from_mat4(inverse) * rotKey.quat);
         output.m_RotationKeys.push_back(rotKey);
     }
 
