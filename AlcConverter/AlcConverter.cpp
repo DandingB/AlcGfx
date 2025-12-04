@@ -570,9 +570,7 @@ void ParseChannel(aiNodeAnim* channel, AlcAnimChannel& output, alc::mat4 offsetL
 
         // Calculate the local rotation
         alc::mat4 test = alc::to_mat4(rotKey.quat);
-
         rotKey.quat = alc::from_mat4(alc::inverse(test));
-
         rotKey.quat = alc::multiply_quat_by_mat4(rotKey.quat, inverse);
 
         output.m_RotationKeys.push_back(rotKey);
