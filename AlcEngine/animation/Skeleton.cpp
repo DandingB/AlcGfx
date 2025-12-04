@@ -24,8 +24,8 @@ void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose,
         global_transforms[i] = alc::inverse(bone.m_OffsetMatrix) * localTransform * bone.m_OffsetMatrix * parentTransform;
     }
 
-    for (uint32_t i = 0; i < skeleton.size(); i++)
-    {
-        global_transforms[i] = alc::transpose(global_transforms[i]);
-    }
+    //for (uint32_t i = 0; i < skeleton.size(); i++)
+    //{
+    //    global_transforms[i] = alc::transpose(global_transforms[i]);
+    //}
 }

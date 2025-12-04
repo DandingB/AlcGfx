@@ -267,7 +267,7 @@ public:
 
         InputManager::Get().Update(delta);
 
-        //pose[9].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
+        //pose[8].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
 
 
         SetAnimation(g_Time, astronautIdle, pose);
