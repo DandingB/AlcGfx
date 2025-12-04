@@ -51,60 +51,60 @@ inline float GetScaleFactor(float lastTimeStamp, float nextTimeStamp, float anim
 // Interpolates the animation
 void SetAnimation(float time, AlcAnimation& animation, AlcSkeletonPose& pose)
 {
-    //float timeInTicks = time * animation.m_Rate;
+    float timeInTicks = time * animation.m_Rate;
 
-    //for (uint32_t i = 0; i < animation.m_Channels.size(); i++)
-    //{
-    //    AlcAnimChannel& channel = animation.m_Channels[i];
+    for (uint32_t i = 0; i < animation.m_Channels.size(); i++)
+    {
+        AlcAnimChannel& channel = animation.m_Channels[i];
 
-    //    XMVECTOR& translation = pose[i].m_Translation;
-    //    XMVECTOR& rotation = pose[i].m_Rotation;
-    //    XMVECTOR& scale = pose[i].m_Scale;
+        alc::vec3& translation = pose[i].m_Translation;
+        alc::quat& rotation = pose[i].m_Rotation;
+        alc::vec3& scale = pose[i].m_Scale;
 
-    //    scale = XMVectorSet(1, 1, 1, 1);
+        scale = alc::vec3(1,1,1);
 
-    //    if (channel.m_ScalingKeys.size() != 0)
-    //    {
-    //        int p0Index = channel.GetScaleIndex(timeInTicks);
-    //        int p1Index = p0Index + 1;
+        if (channel.m_ScalingKeys.size() != 0)
+        {
+            int p0Index = channel.GetScaleIndex(timeInTicks);
+            int p1Index = p0Index + 1;
 
-    //        // If p1Index is larger than the largest index, we must be beyond the last keyframe.
-    //        if (p1Index > (int)(channel.m_ScalingKeys.size() - 1))
-    //            scale = channel.m_ScalingKeys[p0Index].vector; // If time is beyond last keyframe, show the last keyframe
-    //        else
-    //        {
-    //            // Otherwise, lerp between the keyframes as normal
-    //            float scaleFactor = GetScaleFactor(channel.m_ScalingKeys[p0Index].time, channel.m_ScalingKeys[p1Index].time, timeInTicks);
-    //            scale = XMVectorLerp(channel.m_ScalingKeys[p0Index].vector, channel.m_ScalingKeys[p1Index].vector, scaleFactor);
-    //        }
-    //    }
+            // If p1Index is larger than the largest index, we must be beyond the last keyframe.
+            if (p1Index > (int)(channel.m_ScalingKeys.size() - 1))
+                scale = channel.m_ScalingKeys[p0Index].vector; // If time is beyond last keyframe, show the last keyframe
+            else
+            {
+                // Otherwise, lerp between the keyframes as normal
+                float scaleFactor = GetScaleFactor(channel.m_ScalingKeys[p0Index].time, channel.m_ScalingKeys[p1Index].time, timeInTicks);
+                //scale = alc::lerp(channel.m_ScalingKeys[p0Index].vector, channel.m_ScalingKeys[p1Index].vector, scaleFactor);
+            }
+        }
 
-    //    if (channel.m_RotationKeys.size() != 0)
-    //    {
-    //        int p0Index = channel.GetRotationIndex(timeInTicks);
-    //        int p1Index = p0Index + 1;
+        if (channel.m_RotationKeys.size() != 0)
+        {
+            int p0Index = channel.GetRotationIndex(timeInTicks);
+            int p1Index = p0Index + 1;
 
-    //        if (p1Index > (int)(channel.m_RotationKeys.size() - 1))
-    //            rotation = channel.m_RotationKeys[p0Index].quat;
-    //        else
-    //        {
-    //            float scaleFactor = GetScaleFactor(channel.m_RotationKeys[p0Index].time, channel.m_RotationKeys[p1Index].time, timeInTicks);
-    //            rotation = XMQuaternionSlerp(channel.m_RotationKeys[p0Index].quat, channel.m_RotationKeys[p1Index].quat, scaleFactor);
-    //        }
-    //    }
+            if (p1Index > (int)(channel.m_RotationKeys.size() - 1))
+                rotation = channel.m_RotationKeys[p0Index].quat;
+            else
+            {
+                float scaleFactor = GetScaleFactor(channel.m_RotationKeys[p0Index].time, channel.m_RotationKeys[p1Index].time, timeInTicks);
+                rotation = alc::slerp(channel.m_RotationKeys[p0Index].quat, channel.m_RotationKeys[p1Index].quat, scaleFactor);
+            }
+        }
 
-    //    if (channel.m_PositionKeys.size() != 0)
-    //    {
-    //        int p0Index = channel.GetPositionIndex(timeInTicks);
-    //        int p1Index = p0Index + 1;
+        if (channel.m_PositionKeys.size() != 0)
+        {
+            int p0Index = channel.GetPositionIndex(timeInTicks);
+            int p1Index = p0Index + 1;
 
-    //        if (p1Index > (int)(channel.m_PositionKeys.size() - 1))
-    //            translation = channel.m_PositionKeys[p0Index].vector;
-    //        else
-    //        {
-    //            float scaleFactor = GetScaleFactor(channel.m_PositionKeys[p0Index].time, channel.m_PositionKeys[p1Index].time, timeInTicks);
-    //            translation = XMVectorLerp(channel.m_PositionKeys[p0Index].vector, channel.m_PositionKeys[p1Index].vector, scaleFactor);
-    //        }
-    //    }
-    //}
+            if (p1Index > (int)(channel.m_PositionKeys.size() - 1))
+                translation = channel.m_PositionKeys[p0Index].vector;
+            else
+            {
+                float scaleFactor = GetScaleFactor(channel.m_PositionKeys[p0Index].time, channel.m_PositionKeys[p1Index].time, timeInTicks);
+                translation = alc::lerp(channel.m_PositionKeys[p0Index].vector, channel.m_PositionKeys[p1Index].vector, scaleFactor);
+            }
+        }
+    }
 }

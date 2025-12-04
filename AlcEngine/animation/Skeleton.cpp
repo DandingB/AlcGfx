@@ -14,7 +14,7 @@ void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose,
         {
             localTransform = localTransform * alc::scale(pose[i].m_Scale);
             localTransform = localTransform * alc::to_mat4(pose[i].m_Rotation);
-            localTransform = localTransform * alc::translate(pose[i].m_Translation);
+            localTransform = localTransform * alc::transpose(alc::translate(pose[i].m_Translation));
         }
 
         // If the bone has parents, get the parents final transformation.

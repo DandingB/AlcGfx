@@ -70,7 +70,7 @@ class GameApp : public Application
 
     AlcSkeletonPose pose;
 
-    AlcAnimation ericWalk;
+    AlcAnimation astronautIdle;
 
     CCamera camera;
     InputComponent inputComponent;
@@ -170,7 +170,7 @@ public:
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
-                AlcPixelFormat::R8G8B8A8_UNORM,
+                AlcPixelFormat::R16G16B16A16_Float,
             };
             pipelineDesc.depthStencil = true;
             pipelineDesc.vertexShader = &vs1;
@@ -198,6 +198,8 @@ public:
         AlcMeshSkinned* tempMesh;
         LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", tempMesh , device.get());
         astronautMesh = std::unique_ptr<AlcMeshSkinned>(tempMesh);
+
+        LoadAnimation("./Game/assets/Astronaut_AnimIdle.AlcAsset", astronautIdle);
 
         pose.resize(astronautMesh->GetSkeleton().size());
 
@@ -258,13 +260,17 @@ public:
 
     void OnUpdate(float delta) override
     {   
+
         #ifdef _WIN32
         PIXBeginEvent(PIX_COLOR_DEFAULT, L"MainLoop");
         #endif
 
         InputManager::Get().Update(delta);
 
-        pose[2].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), rot);
+        //pose[9].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
+
+
+        SetAnimation(g_Time, astronautIdle, pose);
 
         std::vector<alc::mat4> m_GlobalBoneTransforms;
         CalculateGlobalBoneTransforms(astronautMesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
@@ -303,11 +309,11 @@ public:
 
             cmdBuffer2->BeginRenderPass(options);
 
-            alc::mat4 translationMatrix = alc::translate({0, 0,-1.0});
+            alc::mat4 translationMatrix = alc::translate({0, 0,-2.0});
 
             float angleInDegrees = g_Time/2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateX(0);
+            alc::mat4 rotationMatrix = alc::rotateY(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
@@ -363,6 +369,8 @@ public:
 #endif
 
         g_Time += delta;
+        if (g_Time > astronautIdle.m_Duration / astronautIdle.m_Rate)
+            g_Time = 0;
     }
 
     void OnResize(uint32_t width, uint32_t height) override
@@ -420,7 +428,7 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
             desc.width = width;
             desc.height = height;
             desc.depth = 1;

@@ -19,6 +19,13 @@ void Application::GameLoop()
     {
         std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
 
+        //if (delta < 20.0)
+        //{
+        //    std::chrono::duration<double, std::milli> delta_ms(20.0 - delta);
+        //    auto delta_ms_duration = std::chrono::duration_cast<std::chrono::milliseconds>(delta_ms);
+        //    std::this_thread::sleep_for(std::chrono::milliseconds(delta_ms_duration.count()));
+        //}
+
         if (m_ShouldResize)
         {
             OnResize(m_Width, m_Height);

@@ -5,3 +5,4 @@
 bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* device);
 bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphicsDevice* device);
 bool LoadAnimation(std::string filename, AlcAnimation& out_anim);
+bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton);

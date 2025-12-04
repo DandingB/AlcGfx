@@ -36,32 +36,30 @@ VertexOutput VSMain(VertexInput input)
 {
     VertexOutput output;
     
+    input.normal.w = 0;
+    input.tangent.w = 0;
+    
     float4x4 bone = 0;
     bone += Bone[input.bones[0]] * input.weights[0];
     bone += Bone[input.bones[1]] * input.weights[1];
     bone += Bone[input.bones[2]] * input.weights[2];
     bone += Bone[input.bones[3]] * input.weights[3];
     
-    //output.position = input.position;
-    // output.position = mul(input.position, bone);
-    // output.normal = mul(input.normal, bone);
-    // output.tangent = mul(input.tangent, bone);
+    input.position.w = 1;
 
     output.position = mul(bone, input.position);
-    output.normal = mul(bone,input.normal);
+    output.normal = mul(bone, input.normal);
     output.tangent = mul(bone, input.tangent);
-
 
     output.position = mul(modelMatrix, output.position);
     output.position = mul(viewMatrix, output.position);
     output.position = mul(perspectiveMatrix, output.position);
     
     output.texcoord = input.texcoord;
-    output.normal = normalize(mul(input.normal, modelMatrix));
-    output.tangent = normalize(mul(input.tangent, modelMatrix));
+    output.normal = normalize(mul(modelMatrix, output.normal));
+    output.tangent = normalize(mul(modelMatrix, output.tangent));
     
-    output.normal = output.normal * 0.5f + 0.5f; // map -1..1 -> 0..1 (Because UNORM is only 0..1)
-
+    //output.normal = output.normal * 0.5f + 0.5f; // map -1..1 -> 0..1 (Because UNORM is only 0..1)
 
     return output;
 }

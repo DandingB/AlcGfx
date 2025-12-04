@@ -3,7 +3,7 @@
 Open Asset Import Library (assimp)
 ---------------------------------------------------------------------------
 
-Copyright (c) 2006-2022, assimp team
+Copyright (c) 2006-2025, assimp team
 
 All rights reserved.
 
@@ -60,7 +60,7 @@ extern "C" {
 #define AI_DEFAULT_MATERIAL_NAME "DefaultMaterial"
 
 // ---------------------------------------------------------------------------
-/** @brief Defines how the Nth m_Texture of a specific type is combined with
+/** @brief Defines how the Nth texture of a specific type is combined with
  *  the result of all previous layers.
  *
  *  Example (left: key, right: value): <br>
@@ -108,7 +108,7 @@ enum aiTextureOp {
  *  Commonly referred to as 'wrapping mode'.
  */
 enum aiTextureMapMode {
-    /** A m_Texture coordinate u|v is translated to u%1|v%1
+    /** A texture coordinate u|v is translated to u%1|v%1
      */
     aiTextureMapMode_Wrap = 0x0,
 
@@ -117,12 +117,12 @@ enum aiTextureMapMode {
      */
     aiTextureMapMode_Clamp = 0x1,
 
-    /** If the m_Texture coordinates for a pixel are outside [0...1]
-     *  the m_Texture is not applied to that pixel
+    /** If the texture coordinates for a pixel are outside [0...1]
+     *  the texture is not applied to that pixel
      */
     aiTextureMapMode_Decal = 0x3,
 
-    /** A m_Texture coordinate u|v becomes u%1|v%1 if (u-(u%1))%2 is zero and
+    /** A texture coordinate u|v becomes u%1|v%1 if (u-(u%1))%2 is zero and
      *  1-(u%1)|1-(v%1) otherwise
      */
     aiTextureMapMode_Mirror = 0x2,
@@ -133,7 +133,7 @@ enum aiTextureMapMode {
 };
 
 // ---------------------------------------------------------------------------
-/** @brief Defines how the mapping coords for a m_Texture are generated.
+/** @brief Defines how the mapping coords for a texture are generated.
  *
  *  Real-time applications typically require full UV coordinates, so the use of
  *  the aiProcess_GenUVCoords step is highly recommended. It generates proper
@@ -145,7 +145,7 @@ enum aiTextureMapping {
     /** The mapping coordinates are taken from an UV channel.
      *
      *  #AI_MATKEY_UVWSRC property specifies from which UV channel
-     *  the m_Texture coordinates are to be taken from (remember,
+     *  the texture coordinates are to be taken from (remember,
      *  meshes can have more than one UV channel).
     */
     aiTextureMapping_UV = 0x0,
@@ -171,14 +171,14 @@ enum aiTextureMapping {
 };
 
 // ---------------------------------------------------------------------------
-/** @brief Defines the purpose of a m_Texture
+/** @brief Defines the purpose of a texture
  *
  *  This is a very difficult topic. Different 3D packages support different
- *  kinds of textures. For very common m_Texture types, such as bumpmaps, the
+ *  kinds of textures. For very common texture types, such as bumpmaps, the
  *  rendering results depend on implementation details in the rendering
- *  pipelines of these applications. Assimp loads all m_Texture references from
- *  the model file and tries to determine which of the predefined m_Texture
- *  types below is the best choice to match the original use of the m_Texture
+ *  pipelines of these applications. Assimp loads all texture references from
+ *  the model file and tries to determine which of the predefined texture
+ *  types below is the best choice to match the original use of the texture
  *  as closely as possible.<br>
  *
  *  In content pipelines you'll usually define how textures have to be handled,
@@ -188,7 +188,7 @@ enum aiTextureMapping {
 enum aiTextureType {
     /** Dummy value.
      *
-     *  No m_Texture, but the value to be used as 'm_Texture semantic'
+     *  No texture, but the value to be used as 'texture semantic'
      *  (#aiMaterialProperty::mSemantic) for all material properties
      *  *not* related to textures.
      */
@@ -200,38 +200,38 @@ enum aiTextureType {
      * These must never be removed, as most engines support them.
      */
 
-    /** The m_Texture is combined with the result of the diffuse
+    /** The texture is combined with the result of the diffuse
      *  lighting equation.
      *  OR
      *  PBR Specular/Glossiness
      */
     aiTextureType_DIFFUSE = 1,
 
-    /** The m_Texture is combined with the result of the specular
+    /** The texture is combined with the result of the specular
      *  lighting equation.
      *  OR
      *  PBR Specular/Glossiness
      */
     aiTextureType_SPECULAR = 2,
 
-    /** The m_Texture is combined with the result of the ambient
+    /** The texture is combined with the result of the ambient
      *  lighting equation.
      */
     aiTextureType_AMBIENT = 3,
 
-    /** The m_Texture is added to the result of the lighting
+    /** The texture is added to the result of the lighting
      *  calculation. It isn't influenced by incoming light.
      */
     aiTextureType_EMISSIVE = 4,
 
-    /** The m_Texture is a height map.
+    /** The texture is a height map.
      *
      *  By convention, higher gray-scale values stand for
      *  higher elevations from the base height.
      */
     aiTextureType_HEIGHT = 5,
 
-    /** The m_Texture is a (tangent space) normal-map.
+    /** The texture is a (tangent space) normal-map.
      *
      *  Again, there are several conventions for tangent-space
      *  normal maps. Assimp does (intentionally) not
@@ -239,39 +239,39 @@ enum aiTextureType {
      */
     aiTextureType_NORMALS = 6,
 
-    /** The m_Texture defines the glossiness of the material.
+    /** The texture defines the glossiness of the material.
      *
      *  The glossiness is in fact the exponent of the specular
      *  (phong) lighting equation. Usually there is a conversion
      *  function defined to map the linear color values in the
-     *  m_Texture to a suitable exponent. Have fun.
+     *  texture to a suitable exponent. Have fun.
     */
     aiTextureType_SHININESS = 7,
 
-    /** The m_Texture defines per-pixel opacity.
+    /** The texture defines per-pixel opacity.
      *
      *  Usually 'white' means opaque and 'black' means
      *  'transparency'. Or quite the opposite. Have fun.
     */
     aiTextureType_OPACITY = 8,
 
-    /** Displacement m_Texture
+    /** Displacement texture
      *
      *  The exact purpose and format is application-dependent.
      *  Higher color values stand for higher vertex displacements.
     */
     aiTextureType_DISPLACEMENT = 9,
 
-    /** Lightmap m_Texture (aka Ambient Occlusion)
+    /** Lightmap texture (aka Ambient Occlusion)
      *
      *  Both 'Lightmaps' and dedicated 'ambient occlusion maps' are
-     *  covered by this material property. The m_Texture contains a
+     *  covered by this material property. The texture contains a
      *  scaling value for the final color value of a pixel. Its
      *  intensity is not affected by incoming light.
     */
     aiTextureType_LIGHTMAP = 10,
 
-    /** Reflection m_Texture
+    /** Reflection texture
      *
      * Contains the color of a perfect mirror reflection.
      * Rarely used, almost never for real-time applications.
@@ -292,10 +292,18 @@ enum aiTextureType {
     aiTextureType_DIFFUSE_ROUGHNESS = 16,
     aiTextureType_AMBIENT_OCCLUSION = 17,
 
+    /** Unknown texture
+     *
+     *  A texture reference that does not match any of the definitions
+     *  above is considered to be 'unknown'. It is still imported,
+     *  but is excluded from any further post-processing.
+    */
+    aiTextureType_UNKNOWN = 18,
+
     /** PBR Material Modifiers
     * Some modern renderers have further PBR modifiers that may be overlaid
     * on top of the 'base' PBR materials for additional realism.
-    * These use multiple m_Texture maps, so only the base type is directly defined
+    * These use multiple texture maps, so only the base type is directly defined
     */
 
     /** Sheen
@@ -318,23 +326,45 @@ enum aiTextureType {
     */
     aiTextureType_TRANSMISSION = 21,
 
-    /** Unknown m_Texture
-     *
-     *  A m_Texture reference that does not match any of the definitions
-     *  above is considered to be 'unknown'. It is still imported,
-     *  but is excluded from any further post-processing.
-    */
-    aiTextureType_UNKNOWN = 18,
+    /**
+     * Maya material declarations
+     */
+    aiTextureType_MAYA_BASE = 22,
+    aiTextureType_MAYA_SPECULAR = 23,
+    aiTextureType_MAYA_SPECULAR_COLOR = 24,
+    aiTextureType_MAYA_SPECULAR_ROUGHNESS = 25,
+
+    /** Anisotropy
+    * Simulates a surface with directional properties
+     */
+    aiTextureType_ANISOTROPY = 26,
+
+    /**
+     * gltf material declarations
+     * Refs: https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material
+     *           "textures for metalness and roughness properties are packed together in a single
+     *           texture called metallicRoughnessTexture. Its green channel contains roughness
+     *           values and its blue channel contains metalness values..."
+     *       https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#_material_pbrmetallicroughness_metallicroughnesstexture
+     *           "The metalness values are sampled from the B channel. The roughness values are
+     *           sampled from the G channel..."
+     */
+    aiTextureType_GLTF_METALLIC_ROUGHNESS = 27,
 
 #ifndef SWIG
     _aiTextureType_Force32Bit = INT_MAX
 #endif
 };
 
-#define AI_TEXTURE_TYPE_MAX aiTextureType_TRANSMISSION
+#define AI_TEXTURE_TYPE_MAX aiTextureType_GLTF_METALLIC_ROUGHNESS
 
 // -------------------------------------------------------------------------------
-// Get a string for a given aiTextureType
+/**
+ * @brief  Get a string for a given aiTextureType
+ *
+ * @param  in  The texture type
+ * @return The description string for the texture type.
+ */
 ASSIMP_API const char *aiTextureTypeToString(enum aiTextureType in);
 
 // ---------------------------------------------------------------------------
@@ -425,7 +455,8 @@ enum aiShadingMode {
 };
 
 // ---------------------------------------------------------------------------
-/** @brief Defines some mixed flags for a particular m_Texture.
+/**
+ *  @brief Defines some mixed flags for a particular texture.
  *
  *  Usually you'll instruct your cg artists how textures have to look like ...
  *  and how they will be processed in your application. However, if you use
@@ -436,23 +467,23 @@ enum aiShadingMode {
  *  This corresponds to the #AI_MATKEY_TEXFLAGS property.
 */
 enum aiTextureFlags {
-    /** The m_Texture's color values have to be inverted (component-wise 1-n)
+    /** The texture's color values have to be inverted (component-wise 1-n)
      */
     aiTextureFlags_Invert = 0x1,
 
     /** Explicit request to the application to process the alpha channel
-     *  of the m_Texture.
+     *  of the texture.
      *
      *  Mutually exclusive with #aiTextureFlags_IgnoreAlpha. These
      *  flags are set if the library can say for sure that the alpha
      *  channel is used/is not used. If the model format does not
      *  define this, it is left to the application to decide whether
-     *  the m_Texture alpha channel - if any - is evaluated or not.
+     *  the texture alpha channel - if any - is evaluated or not.
      */
     aiTextureFlags_UseAlpha = 0x2,
 
     /** Explicit request to the application to ignore the alpha channel
-     *  of the m_Texture.
+     *  of the texture.
      *
      *  Mutually exclusive with #aiTextureFlags_UseAlpha.
      */
@@ -464,7 +495,8 @@ enum aiTextureFlags {
 };
 
 // ---------------------------------------------------------------------------
-/** @brief Defines alpha-blend flags.
+/**
+ *  @brief Defines alpha-blend flags.
  *
  *  If you're familiar with OpenGL or D3D, these flags aren't new to you.
  *  They define *how* the final color value of a pixel is computed, basing
@@ -508,7 +540,8 @@ enum aiBlendMode {
 #include "./Compiler/pushpack1.h"
 
 // ---------------------------------------------------------------------------
-/** @brief Defines how an UV channel is transformed.
+/**
+ *  @brief Defines how an UV channel is transformed.
  *
  *  This is just a helper structure for the #AI_MATKEY_UVTRANSFORM key.
  *  See its documentation for more details.
@@ -552,8 +585,8 @@ struct aiUVTransform {
 
 //! @cond AI_DOX_INCLUDE_INTERNAL
 // ---------------------------------------------------------------------------
-/** @brief A very primitive RTTI system for the contents of material
- *  properties.
+/**
+ *  @brief A very primitive RTTI system for the contents of material properties.
  */
 enum aiPropertyTypeInfo {
     /** Array of single-precision (32 Bit) floats
@@ -626,13 +659,13 @@ struct aiMaterialProperty {
     C_STRUCT aiString mKey;
 
     /** Textures: Specifies their exact usage semantic.
-     * For non-m_Texture properties, this member is always 0
+     * For non-texture properties, this member is always 0
      * (or, better-said, #aiTextureType_NONE).
      */
     unsigned int mSemantic;
 
-    /** Textures: Specifies the index of the m_Texture.
-     *  For non-m_Texture properties, this member is always 0.
+    /** Textures: Specifies the index of the texture.
+     *  For non-texture properties, this member is always 0.
      */
     unsigned int mIndex;
 
@@ -685,7 +718,7 @@ struct aiMaterialProperty {
 *  Material data is stored using a key-value structure. A single key-value
 *  pair is called a 'material property'. C++ users should use the provided
 *  member functions of aiMaterial to process material properties, C users
-*  have to stick with the aiMaterialGetXXX family of unbound functions.
+*  have to stick with the aiGetMaterialXXX family of unbound functions.
 *  The library defines a set of standard keys (AI_MATKEY_XXX).
 */
 #ifdef __cplusplus
@@ -698,7 +731,14 @@ struct aiMaterial
 #ifdef __cplusplus
 
 public:
+    /**
+     * @brief  The class constructor.
+     */
     aiMaterial();
+
+    /**
+     * @brief The class destructor.
+     */
     ~aiMaterial();
 
     // -------------------------------------------------------------------
@@ -736,9 +776,9 @@ public:
      *  from the material
      *
      * @param pKey Key to search for. One of the AI_MATKEY_XXX constants.
-    * @param type Specifies the type of the m_Texture to be retrieved (
+    * @param type Specifies the type of the texture to be retrieved (
     *    e.g. diffuse, specular, height map ...)
-    * @param idx Index of the m_Texture to be retrieved.
+    * @param idx Index of the texture to be retrieved.
      * @param pOut Reference to receive the output value
      */
     template <typename Type>
@@ -764,38 +804,38 @@ public:
             unsigned int idx, aiUVTransform &pOut) const;
 
     // -------------------------------------------------------------------
-    /** Get the number of textures for a particular m_Texture type.
+    /** Get the number of textures for a particular texture type.
      *  @param type Texture type to check for
      *  @return Number of textures for this type.
-     *  @note A m_Texture can be easily queried using #GetTexture() */
+     *  @note A texture can be easily queried using #GetTexture() */
     unsigned int GetTextureCount(aiTextureType type) const;
 
     // -------------------------------------------------------------------
     /** Helper function to get all parameters pertaining to a
-     *  particular m_Texture slot from a material.
+     *  particular texture slot from a material.
      *
      *  This function is provided just for convenience, you could also
      *  read the single material properties manually.
-     *  @param type Specifies the type of the m_Texture to be retrieved (
+     *  @param type Specifies the type of the texture to be retrieved (
      *    e.g. diffuse, specular, height map ...)
-     *  @param index Index of the m_Texture to be retrieved. The function fails
-     *    if there is no m_Texture of that type with this index.
+     *  @param index Index of the texture to be retrieved. The function fails
+     *    if there is no texture of that type with this index.
      *    #GetTextureCount() can be used to determine the number of textures
-     *    per m_Texture type.
-     *  @param path Receives the path to the m_Texture.
+     *    per texture type.
+     *  @param path Receives the path to the texture.
      *    Use aiScene::GetEmbeddedTexture() method to determine if returned path
-     *    is an image file to be opened or a string key of embedded m_Texture stored in the corresponding scene
-     *    (could be a '*' followed by the id of the m_Texture in case of no name)
+     *    is an image file to be opened or a string key of embedded texture stored in the corresponding scene
+     *    (could be a '*' followed by the id of the texture in case of no name)
      *    NULL is a valid value.
-     *  @param mapping The m_Texture mapping.
+     *  @param mapping The texture mapping.
      *    NULL is allowed as value.
-     *  @param uvindex Receives the UV index of the m_Texture.
+     *  @param uvindex Receives the UV index of the texture.
      *    NULL is a valid value.
-     *  @param blend Receives the blend factor for the m_Texture
+     *  @param blend Receives the blend factor for the texture
      *    NULL is a valid value.
-     *  @param op Receives the m_Texture operation to be performed between
-     *    this m_Texture and the previous m_Texture. NULL is allowed as value.
-     *  @param mapmode Receives the mapping modes to be used for the m_Texture.
+     *  @param op Receives the texture operation to be performed between
+     *    this texture and the previous texture. NULL is allowed as value.
+     *  @param mapmode Receives the mapping modes to be used for the texture.
      *    The parameter may be NULL but if it is a valid pointer it MUST
      *    point to an array of 3 aiTextureMapMode's (one for each
      *    axis: UVW order (=XYZ)).
@@ -976,7 +1016,7 @@ extern "C" {
 
 // Metallic/Roughness Workflow
 // ---------------------------
-// Base RGBA color factor. Will be multiplied by final base color m_Texture values if extant
+// Base RGBA color factor. Will be multiplied by final base color texture values if extant
 // Note: Importers may choose to copy this into AI_MATKEY_COLOR_DIFFUSE for compatibility
 // with renderers and formats that do not support Metallic/Roughness PBR
 #define AI_MATKEY_BASE_COLOR "$clr.base", 0, 0
@@ -1016,7 +1056,7 @@ extern "C" {
 // Clearcoat
 // ---------
 // Clearcoat layer intensity. 0.0 = none (disabled)
-#define AI_MATKEY_CLEARCOAT_FACTOR "$mat.clearcoat.factor", 0, 0
+#define AI_MATKEY_CLEARCOAT_FACTOR           "$mat.clearcoat.factor", 0, 0
 #define AI_MATKEY_CLEARCOAT_ROUGHNESS_FACTOR "$mat.clearcoat.roughnessFactor", 0, 0
 #define AI_MATKEY_CLEARCOAT_TEXTURE aiTextureType_CLEARCOAT, 0
 #define AI_MATKEY_CLEARCOAT_ROUGHNESS_TEXTURE aiTextureType_CLEARCOAT, 1
@@ -1046,23 +1086,28 @@ extern "C" {
 
 // Emissive
 // --------
-#define AI_MATKEY_USE_EMISSIVE_MAP "$mat.useEmissiveMap", 0, 0
+#define AI_MATKEY_USE_EMISSIVE_MAP   "$mat.useEmissiveMap", 0, 0
 #define AI_MATKEY_EMISSIVE_INTENSITY "$mat.emissiveIntensity", 0, 0
-#define AI_MATKEY_USE_AO_MAP "$mat.useAOMap", 0, 0
+#define AI_MATKEY_USE_AO_MAP         "$mat.useAOMap", 0, 0
+
+// Anisotropy
+// ----------
+#define AI_MATKEY_ANISOTROPY_ROTATION "$mat.anisotropyRotation", 0, 0
+#define AI_MATKEY_ANISOTROPY_TEXTURE aiTextureType_ANISOTROPY, 0
 
 // ---------------------------------------------------------------------------
-// Pure key names for all m_Texture-related properties
+// Pure key names for all texture-related properties
 //! @cond MATS_DOC_FULL
-#define _AI_MATKEY_TEXTURE_BASE "$tex.file"
-#define _AI_MATKEY_UVWSRC_BASE "$tex.uvwsrc"
-#define _AI_MATKEY_TEXOP_BASE "$tex.op"
-#define _AI_MATKEY_MAPPING_BASE "$tex.mapping"
-#define _AI_MATKEY_TEXBLEND_BASE "$tex.blend"
+#define _AI_MATKEY_TEXTURE_BASE       "$tex.file"
+#define _AI_MATKEY_UVWSRC_BASE        "$tex.uvwsrc"
+#define _AI_MATKEY_TEXOP_BASE         "$tex.op"
+#define _AI_MATKEY_MAPPING_BASE       "$tex.mapping"
+#define _AI_MATKEY_TEXBLEND_BASE      "$tex.blend"
 #define _AI_MATKEY_MAPPINGMODE_U_BASE "$tex.mapmodeu"
 #define _AI_MATKEY_MAPPINGMODE_V_BASE "$tex.mapmodev"
-#define _AI_MATKEY_TEXMAP_AXIS_BASE "$tex.mapaxis"
-#define _AI_MATKEY_UVTRANSFORM_BASE "$tex.uvtrafo"
-#define _AI_MATKEY_TEXFLAGS_BASE "$tex.flags"
+#define _AI_MATKEY_TEXMAP_AXIS_BASE   "$tex.mapaxis"
+#define _AI_MATKEY_UVTRANSFORM_BASE   "$tex.uvtrafo"
+#define _AI_MATKEY_TEXFLAGS_BASE      "$tex.flags"
 //! @endcond
 
 // ---------------------------------------------------------------------------
@@ -1468,9 +1513,9 @@ extern "C" {
  *
  * @param pMat Pointer to the input material. May not be NULL
  * @param pKey Key to search for. One of the AI_MATKEY_XXX constants.
- * @param type Specifies the type of the m_Texture to be retrieved (
+ * @param type Specifies the type of the texture to be retrieved (
  *    e.g. diffuse, specular, height map ...)
- * @param index Index of the m_Texture to be retrieved.
+ * @param index Index of the texture to be retrieved.
  * @param pPropOut Pointer to receive a pointer to a valid aiMaterialProperty
  *        structure or NULL if the key has not been found. */
 // ---------------------------------------------------------------------------
@@ -1486,7 +1531,7 @@ ASSIMP_API C_ENUM aiReturn aiGetMaterialProperty(
  *  from the material
  *
  * Pass one of the AI_MATKEY_XXX constants for the last three parameters (the
- * example reads the #AI_MATKEY_UVTRANSFORM property of the first diffuse m_Texture)
+ * example reads the #AI_MATKEY_UVTRANSFORM property of the first diffuse texture)
  * @code
  * aiUVTransform trafo;
  * unsigned int max = sizeof(aiUVTransform);
@@ -1519,7 +1564,7 @@ ASSIMP_API C_ENUM aiReturn aiGetMaterialFloatArray(
 /** @brief Retrieve a single float property with a specific key from the material.
 *
 * Pass one of the AI_MATKEY_XXX constants for the last three parameters (the
-* example reads the #AI_MATKEY_SHININESS_STRENGTH property of the first diffuse m_Texture)
+* example reads the #AI_MATKEY_SHININESS_STRENGTH property of the first diffuse texture)
 * @code
 * float specStrength = 1.f; // default value, remains unmodified if we fail.
 * aiGetMaterialFloat(mat, AI_MATKEY_SHININESS_STRENGTH,
@@ -1534,12 +1579,12 @@ ASSIMP_API C_ENUM aiReturn aiGetMaterialFloatArray(
 * @return Specifies whether the key has been found. If not, the output
 *   float remains unmodified.*/
 // ---------------------------------------------------------------------------
-inline aiReturn aiGetMaterialFloat(const C_STRUCT aiMaterial *pMat,
+static inline aiReturn aiGetMaterialFloat(const C_STRUCT aiMaterial *pMat,
         const char *pKey,
         unsigned int type,
         unsigned int index,
         ai_real *pOut) {
-    return aiGetMaterialFloatArray(pMat, pKey, type, index, pOut, (unsigned int *)0x0);
+    return aiGetMaterialFloatArray(pMat, pKey, type, index, pOut, NULL);
 }
 
 // ---------------------------------------------------------------------------
@@ -1559,12 +1604,12 @@ ASSIMP_API C_ENUM aiReturn aiGetMaterialIntegerArray(const C_STRUCT aiMaterial *
  *
  * See the sample for aiGetMaterialFloat for more information.*/
 // ---------------------------------------------------------------------------
-inline aiReturn aiGetMaterialInteger(const C_STRUCT aiMaterial *pMat,
+static inline aiReturn aiGetMaterialInteger(const C_STRUCT aiMaterial *pMat,
         const char *pKey,
         unsigned int type,
         unsigned int index,
         int *pOut) {
-    return aiGetMaterialIntegerArray(pMat, pKey, type, index, pOut, (unsigned int *)0x0);
+    return aiGetMaterialIntegerArray(pMat, pKey, type, index, pOut, NULL);
 }
 
 // ---------------------------------------------------------------------------
@@ -1601,50 +1646,50 @@ ASSIMP_API C_ENUM aiReturn aiGetMaterialString(const C_STRUCT aiMaterial *pMat,
         C_STRUCT aiString *pOut);
 
 // ---------------------------------------------------------------------------
-/** Get the number of textures for a particular m_Texture type.
+/** Get the number of textures for a particular texture type.
  *  @param[in] pMat Pointer to the input material. May not be NULL
  *  @param type Texture type to check for
  *  @return Number of textures for this type.
- *  @note A m_Texture can be easily queried using #aiGetMaterialTexture() */
+ *  @note A texture can be easily queried using #aiGetMaterialTexture() */
 // ---------------------------------------------------------------------------
 ASSIMP_API unsigned int aiGetMaterialTextureCount(const C_STRUCT aiMaterial *pMat,
         C_ENUM aiTextureType type);
 
 // ---------------------------------------------------------------------------
 /** @brief Helper function to get all values pertaining to a particular
- *  m_Texture slot from a material structure.
+ *  texture slot from a material structure.
  *
  *  This function is provided just for convenience. You could also read the
- *  m_Texture by parsing all of its properties manually. This function bundles
+ *  texture by parsing all of its properties manually. This function bundles
  *  all of them in a huge function monster.
  *
  *  @param[in] mat Pointer to the input material. May not be NULL
- *  @param[in] type Specifies the m_Texture stack to read from (e.g. diffuse,
+ *  @param[in] type Specifies the texture stack to read from (e.g. diffuse,
  *     specular, height map ...).
- *  @param[in] index Index of the m_Texture. The function fails if the
- *     requested index is not available for this m_Texture type.
+ *  @param[in] index Index of the texture. The function fails if the
+ *     requested index is not available for this texture type.
  *     #aiGetMaterialTextureCount() can be used to determine the number of
- *     textures in a particular m_Texture stack.
+ *     textures in a particular texture stack.
  *  @param[out] path Receives the output path
- *     If the m_Texture is embedded, receives a '*' followed by the id of
- *     the m_Texture (for the textures stored in the corresponding scene) which
+ *     If the texture is embedded, receives a '*' followed by the id of
+ *     the texture (for the textures stored in the corresponding scene) which
  *     can be converted to an int using a function like atoi.
  *     This parameter must be non-null.
- *  @param mapping The m_Texture mapping mode to be used.
+ *  @param mapping The texture mapping mode to be used.
  *      Pass NULL if you're not interested in this information.
  *  @param[out] uvindex For UV-mapped textures: receives the index of the UV
  *      source channel. Unmodified otherwise.
  *      Pass NULL if you're not interested in this information.
- *  @param[out] blend Receives the blend factor for the m_Texture
+ *  @param[out] blend Receives the blend factor for the texture
  *      Pass NULL if you're not interested in this information.
- *  @param[out] op Receives the m_Texture blend operation to be perform between
- *      this m_Texture and the previous m_Texture.
+ *  @param[out] op Receives the texture blend operation to be perform between
+ *      this texture and the previous texture.
  *      Pass NULL if you're not interested in this information.
- *  @param[out] mapmode Receives the mapping modes to be used for the m_Texture.
+ *  @param[out] mapmode Receives the mapping modes to be used for the texture.
  *      Pass NULL if you're not interested in this information. Otherwise,
  *      pass a pointer to an array of two aiTextureMapMode's (one for each
  *      axis, UV order).
- *  @param[out] flags Receives the the m_Texture flags.
+ *  @param[out] flags Receives the the texture flags.
  *  @return AI_SUCCESS on success, otherwise something else. Have fun.*/
 // ---------------------------------------------------------------------------
 #ifdef __cplusplus

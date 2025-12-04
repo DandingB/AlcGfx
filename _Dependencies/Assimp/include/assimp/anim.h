@@ -3,7 +3,7 @@
 Open Asset Import Library (assimp)
 ---------------------------------------------------------------------------
 
-Copyright (c) 2006-2022, assimp team
+Copyright (c) 2006-2025, assimp team
 
 All rights reserved.
 
@@ -60,6 +60,28 @@ extern "C" {
 #endif
 
 // ---------------------------------------------------------------------------
+/**
+ */
+enum aiAnimInterpolation {
+    /** */
+    aiAnimInterpolation_Step,
+
+    /** */
+    aiAnimInterpolation_Linear,
+
+    /** */
+    aiAnimInterpolation_Spherical_Linear,
+
+    /** */
+    aiAnimInterpolation_Cubic_Spline,
+
+/** */
+#ifndef SWIG
+    _aiAnimInterpolation_Force32Bit = INT_MAX
+#endif
+};
+
+// ---------------------------------------------------------------------------
 /** A time-value pair specifying a certain 3D vector for the given time. */
 struct aiVectorKey {
     /** The time of this key */
@@ -68,21 +90,18 @@ struct aiVectorKey {
     /** The value of this key */
     C_STRUCT aiVector3D mValue;
 
+     /** The interpolation setting of this key */
+    C_ENUM aiAnimInterpolation mInterpolation;
+
 #ifdef __cplusplus
 
     /// @brief  The default constructor.
     aiVectorKey() AI_NO_EXCEPT
-            : mTime(0.0),
-              mValue() {
-        // empty
-    }
+            : mTime(0.0), mValue(), mInterpolation(aiAnimInterpolation_Linear) {}
 
     /// @brief  Construction from a given time and key value.
-
     aiVectorKey(double time, const aiVector3D &value) :
-            mTime(time), mValue(value) {
-        // empty
-    }
+            mTime(time), mValue(value), mInterpolation(aiAnimInterpolation_Linear){}
 
     typedef aiVector3D elem_type;
 
@@ -90,6 +109,7 @@ struct aiVectorKey {
     bool operator==(const aiVectorKey &rhs) const {
         return rhs.mValue == this->mValue;
     }
+
     bool operator!=(const aiVectorKey &rhs) const {
         return rhs.mValue != this->mValue;
     }
@@ -115,16 +135,16 @@ struct aiQuatKey {
     /** The value of this key */
     C_STRUCT aiQuaternion mValue;
 
+    /** The interpolation setting of this key */
+    C_ENUM aiAnimInterpolation mInterpolation;
+
 #ifdef __cplusplus
     aiQuatKey() AI_NO_EXCEPT
-            : mTime(0.0),
-              mValue() {
-        // empty
-    }
+            : mTime(0.0), mValue(), mInterpolation(aiAnimInterpolation_Linear) {}
 
     /** Construction from a given time and key value */
     aiQuatKey(double time, const aiQuaternion &value) :
-            mTime(time), mValue(value) {}
+            mTime(time), mValue(value), mInterpolation(aiAnimInterpolation_Linear) {}
 
     typedef aiQuaternion elem_type;
 
@@ -280,7 +300,7 @@ struct aiNodeAnim {
      *
      * If there are position keys, there will also be at least one
      * scaling and one rotation key.*/
-    C_STRUCT aiVectorKey *m_PositionKeys;
+    C_STRUCT aiVectorKey *mPositionKeys;
 
     /** The number of rotation keys */
     unsigned int mNumRotationKeys;
@@ -291,7 +311,7 @@ struct aiNodeAnim {
      *
      * If there are rotation keys, there will also be at least one
      * scaling and one position key. */
-    C_STRUCT aiQuatKey *m_RotationKeys;
+    C_STRUCT aiQuatKey *mRotationKeys;
 
     /** The number of scaling keys */
     unsigned int mNumScalingKeys;
@@ -301,7 +321,7 @@ struct aiNodeAnim {
      *
      * If there are scaling keys, there will also be at least one
      * position and one rotation key.*/
-    C_STRUCT aiVectorKey *m_ScalingKeys;
+    C_STRUCT aiVectorKey *mScalingKeys;
 
     /** Defines how the animation behaves before the first
      *  key is encountered.
@@ -320,20 +340,20 @@ struct aiNodeAnim {
 #ifdef __cplusplus
     aiNodeAnim() AI_NO_EXCEPT
             : mNumPositionKeys(0),
-              m_PositionKeys(nullptr),
+              mPositionKeys(nullptr),
               mNumRotationKeys(0),
-              m_RotationKeys(nullptr),
+              mRotationKeys(nullptr),
               mNumScalingKeys(0),
-              m_ScalingKeys(nullptr),
+              mScalingKeys(nullptr),
               mPreState(aiAnimBehaviour_DEFAULT),
               mPostState(aiAnimBehaviour_DEFAULT) {
         // empty
     }
 
     ~aiNodeAnim() {
-        delete[] m_PositionKeys;
-        delete[] m_RotationKeys;
-        delete[] m_ScalingKeys;
+        delete[] mPositionKeys;
+        delete[] mRotationKeys;
+        delete[] mScalingKeys;
     }
 #endif // __cplusplus
 };
@@ -349,7 +369,7 @@ struct aiMeshAnim {
      *  animated meshes need to be named (not necessarily uniquely,
      *  the name can basically serve as wild-card to select a group
      *  of meshes with similar animation setup)*/
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /** Size of the #mKeys array. Must be 1, at least. */
     unsigned int mNumKeys;
@@ -377,7 +397,7 @@ struct aiMeshMorphAnim {
      *  animated meshes need to be named (not necessarily uniquely,
      *  the name can basically serve as wildcard to select a group
      *  of meshes with similar animation setup)*/
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /** Size of the #mKeys array. Must be 1, at least. */
     unsigned int mNumKeys;
@@ -405,10 +425,10 @@ struct aiAnimation {
     /** The name of the animation. If the modeling package this data was
      *  exported from does support only a single animation channel, this
      *  name is usually empty (length is zero). */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /** Duration of the animation in ticks.  */
-    double m_Duration;
+    double mDuration;
 
     /** Ticks per second. 0 if not specified in the imported file */
     double mTicksPerSecond;
@@ -419,7 +439,7 @@ struct aiAnimation {
 
     /** The node animation channels. Each channel affects a single node.
      *  The array is mNumChannels in size. */
-    C_STRUCT aiNodeAnim **m_Channels;
+    C_STRUCT aiNodeAnim **mChannels;
 
     /** The number of mesh animation channels. Each channel affects
      *  a single mesh and defines vertex-based animation. */
@@ -439,10 +459,10 @@ struct aiAnimation {
 
 #ifdef __cplusplus
     aiAnimation() AI_NO_EXCEPT
-            : m_Duration(-1.),
+            : mDuration(-1.),
               mTicksPerSecond(0.),
               mNumChannels(0),
-              m_Channels(nullptr),
+              mChannels(nullptr),
               mNumMeshChannels(0),
               mMeshChannels(nullptr),
               mNumMorphMeshChannels(0),
@@ -452,12 +472,12 @@ struct aiAnimation {
 
     ~aiAnimation() {
         // DO NOT REMOVE THIS ADDITIONAL CHECK
-        if (mNumChannels && m_Channels) {
+        if (mNumChannels && mChannels) {
             for (unsigned int a = 0; a < mNumChannels; a++) {
-                delete m_Channels[a];
+                delete mChannels[a];
             }
 
-            delete[] m_Channels;
+            delete[] mChannels;
         }
         if (mNumMeshChannels && mMeshChannels) {
             for (unsigned int a = 0; a < mNumMeshChannels; a++) {

@@ -3,7 +3,7 @@
 Open Asset Import Library (assimp)
 ---------------------------------------------------------------------------
 
-Copyright (c) 2006-2022, assimp team
+Copyright (c) 2006-2025, assimp team
 
 All rights reserved.
 
@@ -119,7 +119,7 @@ struct aiLight {
      *  This node specifies the position of the light in the scene
      *  hierarchy and can be animated.
      */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /** The type of the light source.
      *

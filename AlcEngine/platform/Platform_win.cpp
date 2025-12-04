@@ -143,8 +143,8 @@ namespace Platform
 
 			if (raw->header.dwType == RIM_TYPEMOUSE)
 			{
-				g_MouseDeltaX = (float)raw->data.mouse.lLastX;
-				g_MouseDeltaY = (float)raw->data.mouse.lLastY;
+				g_MouseDeltaX += (float)raw->data.mouse.lLastX;
+				g_MouseDeltaY += (float)raw->data.mouse.lLastY;
 			}
 
 

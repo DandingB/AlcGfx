@@ -3,7 +3,7 @@
 Open Asset Import Library (assimp)
 ---------------------------------------------------------------------------
 
-Copyright (c) 2006-2023, assimp team
+Copyright (c) 2006-2025, assimp team
 
 All rights reserved.
 
@@ -51,7 +51,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma GCC system_header
 #endif
 
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && _MSC_VER < 1900
 #pragma warning(disable : 4351)
 #endif // _MSC_VER
 
@@ -59,6 +59,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <assimp/types.h>
 
 #ifdef __cplusplus
+#include <unordered_set>
+
 extern "C" {
 #endif
 
@@ -104,7 +106,7 @@ extern "C" {
 #endif // !! AI_MAX_NUMBER_OF_COLOR_SETS
 
 /** @def AI_MAX_NUMBER_OF_TEXTURECOORDS
- *  Supported number of m_Texture coord sets (UV(W) channels) per mesh */
+ *  Supported number of texture coord sets (UV(W) channels) per mesh */
 
 #ifndef AI_MAX_NUMBER_OF_TEXTURECOORDS
 #define AI_MAX_NUMBER_OF_TEXTURECOORDS 0x8
@@ -264,7 +266,7 @@ struct aiBone {
     /**
      * The name of the bone.
      */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /**
      * The number of vertices affected by this bone.
@@ -309,7 +311,7 @@ struct aiBone {
 
     ///	@brief  Default constructor
     aiBone() AI_NO_EXCEPT
-            : m_Name(),
+            : mName(),
               mNumWeights(0),
 #ifndef ASSIMP_BUILD_NO_ARMATUREPOPULATE_PROCESS
               mArmature(nullptr),
@@ -322,7 +324,7 @@ struct aiBone {
 
     /// @brief  Copy constructor
     aiBone(const aiBone &other) :
-            m_Name(other.m_Name),
+            mName(other.mName),
             mNumWeights(other.mNumWeights),
 #ifndef ASSIMP_BUILD_NO_ARMATUREPOPULATE_PROCESS
               mArmature(nullptr),
@@ -355,7 +357,7 @@ struct aiBone {
             return *this;
         }
 
-        m_Name = other.m_Name;
+        mName = other.mName;
         mNumWeights = other.mNumWeights;
         mOffsetMatrix = other.mOffsetMatrix;
         copyVertexWeights(other);
@@ -365,7 +367,7 @@ struct aiBone {
 
     /// @brief Compare operator.
     bool operator==(const aiBone &rhs) const {
-        if (m_Name != rhs.m_Name || mNumWeights != rhs.mNumWeights ) {
+        if (mName != rhs.mName || mNumWeights != rhs.mNumWeights ) {
             return false;
         }
 
@@ -470,7 +472,7 @@ enum aiPrimitiveType {
 */
 struct aiAnimMesh {
     /**Anim Mesh name */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /** Replacement for aiMesh::mVertices. If this array is non-nullptr,
      *  it *must* contain mNumVertices entries. The corresponding
@@ -579,9 +581,9 @@ struct aiAnimMesh {
 
     /**
      *  @brief Check whether the anim mesh overrides a particular
-     *        set of m_Texture coordinates on his host mesh.
+     *        set of texture coordinates on his host mesh.
      *  @param pIndex 0<index<AI_MAX_NUMBER_OF_TEXTURECOORDS
-     *  @return true if m_Texture coordinates are stored, false if not.
+     *  @return true if texture coordinates are stored, false if not.
      */
     bool HasTextureCoords(unsigned int pIndex) const {
         return pIndex >= AI_MAX_NUMBER_OF_TEXTURECOORDS ? false : mTextureCoords[pIndex] != nullptr;
@@ -621,7 +623,7 @@ enum aiMorphingMethod {
  * referencing the vertices. In addition there might be a series of bones, each
  * of them addressing a number of vertices with a certain weight. Vertex data
  * is presented in channels with each channel containing a single per-vertex
- * information such as a set of m_Texture coordinates or a normal vector.
+ * information such as a set of texture coordinates or a normal vector.
  * If a data pointer is non-null, the corresponding data stream is present.
  * From C++-programs you can also use the comfort functions Has*() to
  * test for the presence of various data streams.
@@ -658,7 +660,7 @@ struct aiMesh {
 
     /**
      * @brief Vertex positions.
-     * 
+     *
      * This array is always present in a mesh. The array is
      * mNumVertices in size.
      */
@@ -666,7 +668,7 @@ struct aiMesh {
 
     /**
      * @brief Vertex normals.
-     * 
+     *
      * The array contains normalized vectors, nullptr if not present.
      * The array is mNumVertices in size. Normals are undefined for
      * point and line primitives. A mesh consisting of points and
@@ -690,9 +692,9 @@ struct aiMesh {
 
     /**
      * @brief Vertex tangents.
-     * 
+     *
      * The tangent of a vertex points in the direction of the positive
-     * X m_Texture axis. The array contains normalized vectors, nullptr if
+     * X texture axis. The array contains normalized vectors, nullptr if
      * not present. The array is mNumVertices in size. A mesh consisting
      * of points and lines only may not have normal vectors. Meshes with
      * mixed primitive types (i.e. lines and triangles) may have
@@ -706,9 +708,9 @@ struct aiMesh {
 
     /**
      * @brief Vertex bitangents.
-     * 
+     *
      * The bitangent of a vertex points in the direction of the positive
-     * Y m_Texture axis. The array contains normalized vectors, nullptr if not
+     * Y texture axis. The array contains normalized vectors, nullptr if not
      * present. The array is mNumVertices in size.
      * @note If the mesh contains tangents, it automatically also contains
      * bitangents.
@@ -717,7 +719,7 @@ struct aiMesh {
 
     /**
      * @brief Vertex color sets.
-     * 
+     *
      * A mesh may contain 0 to #AI_MAX_NUMBER_OF_COLOR_SETS vertex
      * colors per vertex. nullptr if not present. Each array is
      * mNumVertices in size if present.
@@ -725,16 +727,17 @@ struct aiMesh {
     C_STRUCT aiColor4D *mColors[AI_MAX_NUMBER_OF_COLOR_SETS];
 
     /**
-     * @brief Vertex m_Texture coordinates, also known as UV channels.
-     * 
-     * A mesh may contain 0 to AI_MAX_NUMBER_OF_TEXTURECOORDS per
-     * vertex. nullptr if not present. The array is mNumVertices in size.
+     * @brief Vertex texture coordinates, also known as UV channels.
+     *
+     * A mesh may contain 0 to AI_MAX_NUMBER_OF_TEXTURECOORDS channels per
+     * vertex. Used and unused (nullptr) channels may go in any order.
+     * The array is mNumVertices in size.
      */
     C_STRUCT aiVector3D *mTextureCoords[AI_MAX_NUMBER_OF_TEXTURECOORDS];
 
     /**
      * @brief Specifies the number of components for a given UV channel.
-     * 
+     *
      * Up to three channels are supported (UVW, for accessing volume
      * or cube maps). If the value is 2 for a given channel n, the
      * component p.z of mTextureCoords[n][p] is set to 0.0f.
@@ -745,7 +748,7 @@ struct aiMesh {
 
     /**
      * @brief The faces the mesh is constructed from.
-     * 
+     *
      * Each face refers to a number of vertices by their indices.
      * This array is always present in a mesh, its size is given
      *  in mNumFaces. If the #AI_SCENE_FLAGS_NON_VERBOSE_FORMAT
@@ -760,7 +763,7 @@ struct aiMesh {
 
     /**
      * @brief The bones of this mesh.
-     * 
+     *
      * A bone consists of a name by which it can be found in the
      * frame hierarchy and a set of vertex weights.
      */
@@ -768,7 +771,7 @@ struct aiMesh {
 
     /**
      * @brief The material used by this mesh.
-     * 
+     *
      * A mesh uses only a single material. If an imported model uses
      * multiple materials, the import splits up the mesh. Use this value
      * as index into the scene's material list.
@@ -787,7 +790,7 @@ struct aiMesh {
      *      partitioning.
      *   - Vertex animations refer to meshes by their names.
      */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /**
      * The number of attachment meshes.
@@ -872,10 +875,14 @@ struct aiMesh {
 
         // DO NOT REMOVE THIS ADDITIONAL CHECK
         if (mNumBones && mBones) {
+            std::unordered_set<const aiBone *> bones;
             for (unsigned int a = 0; a < mNumBones; a++) {
                 if (mBones[a]) {
-                    delete mBones[a];
+                    bones.insert(mBones[a]);
                 }
+            }
+            for (const aiBone *bone: bones) {
+                delete bone;
             }
             delete[] mBones;
         }
@@ -911,7 +918,7 @@ struct aiMesh {
     }
 
     //! @brief Check whether the mesh contains tangent and bitangent vectors.
-    //! 
+    //!
     //! It is not possible that it contains tangents and no bitangents
     //! (or the other way round). The existence of one of them
     //! implies that the second is there, too.
@@ -927,12 +934,12 @@ struct aiMesh {
         if (index >= AI_MAX_NUMBER_OF_COLOR_SETS) {
             return false;
         }
-        return mColors[index] != nullptr && mNumVertices > 0;        
+        return mColors[index] != nullptr && mNumVertices > 0;
     }
 
-    //! @brief Check whether the mesh contains a m_Texture coordinate set
-    //! @param index    Index of the m_Texture coordinates set
-    //! @return true, if m_Texture coordinates are stored, false if not.
+    //! @brief Check whether the mesh contains a texture coordinate set
+    //! @param index    Index of the texture coordinates set
+    //! @return true, if texture coordinates are stored, false if not.
     bool HasTextureCoords(unsigned int index) const {
         if (index >= AI_MAX_NUMBER_OF_TEXTURECOORDS) {
             return false;
@@ -944,8 +951,10 @@ struct aiMesh {
     //! @return the number of stored uv-channels.
     unsigned int GetNumUVChannels() const {
         unsigned int n(0);
-        while (n < AI_MAX_NUMBER_OF_TEXTURECOORDS && mTextureCoords[n]) {
-            ++n;
+        for (unsigned i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; i++) {
+            if (mTextureCoords[i]) {
+                ++n;
+            }
         }
 
         return n;
@@ -967,9 +976,9 @@ struct aiMesh {
         return mBones != nullptr && mNumBones > 0;
     }
 
-    //! @brief  Check whether the mesh contains a m_Texture coordinate set name
-    //! @param pIndex Index of the m_Texture coordinates set
-    //! @return true, if m_Texture coordinates for the index exists.
+    //! @brief  Check whether the mesh contains a texture coordinate set name
+    //! @param pIndex Index of the texture coordinates set
+    //! @return true, if texture coordinates for the index exists.
     bool HasTextureCoordsName(unsigned int pIndex) const {
         if (mTextureCoordsNames == nullptr || pIndex >= AI_MAX_NUMBER_OF_TEXTURECOORDS) {
             return false;
@@ -977,9 +986,9 @@ struct aiMesh {
         return mTextureCoordsNames[pIndex] != nullptr;
     }
 
-    //! @brief  Set a m_Texture coordinate set name
-    //! @param pIndex Index of the m_Texture coordinates set
-    //! @param texCoordsName name of the m_Texture coordinate set
+    //! @brief  Set a texture coordinate set name
+    //! @param pIndex Index of the texture coordinates set
+    //! @param texCoordsName name of the texture coordinate set
     void SetTextureCoordsName(unsigned int pIndex, const aiString &texCoordsName) {
         if (pIndex >= AI_MAX_NUMBER_OF_TEXTURECOORDS) {
             return;
@@ -987,7 +996,10 @@ struct aiMesh {
 
         if (mTextureCoordsNames == nullptr) {
             // Construct and null-init array
-            mTextureCoordsNames = new aiString *[AI_MAX_NUMBER_OF_TEXTURECOORDS] {};
+            mTextureCoordsNames = new aiString *[AI_MAX_NUMBER_OF_TEXTURECOORDS];
+            for (size_t i=0; i<AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
+                mTextureCoordsNames[i] = nullptr;
+            }
         }
 
         if (texCoordsName.length == 0) {
@@ -1004,9 +1016,9 @@ struct aiMesh {
         *mTextureCoordsNames[pIndex] = texCoordsName;
     }
 
-    //! @brief  Get a m_Texture coordinate set name
-    //! @param  pIndex Index of the m_Texture coordinates set
-    //! @return The m_Texture coordinate name.
+    //! @brief  Get a texture coordinate set name
+    //! @param  pIndex Index of the texture coordinates set
+    //! @return The texture coordinate name.
     const aiString *GetTextureCoordsName(unsigned int index) const {
         if (mTextureCoordsNames == nullptr || index >= AI_MAX_NUMBER_OF_TEXTURECOORDS) {
             return nullptr;
@@ -1129,7 +1141,7 @@ struct aiSkeleton {
     /**
      *  @brief The name of the skeleton instance.
      */
-    C_STRUCT aiString m_Name;
+    C_STRUCT aiString mName;
 
     /**
      *  @brief  The number of bones in the skeleton.
@@ -1145,7 +1157,7 @@ struct aiSkeleton {
     /**
      *  @brief The class constructor.
      */
-    aiSkeleton() AI_NO_EXCEPT : m_Name(), mNumBones(0), mBones(nullptr) {
+    aiSkeleton() AI_NO_EXCEPT : mName(), mNumBones(0), mBones(nullptr) {
         // empty
     }
 

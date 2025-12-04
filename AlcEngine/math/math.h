@@ -104,6 +104,11 @@ inline float length(const vec3& v) { return std::sqrt(dot(v, v)); }
 inline vec3 normalize(const vec3& v) {
     float len = length(v); return (len > kEpsilon) ? (v / len) : vec3{};
 }
+inline constexpr vec3 lerp(const vec3& a, const vec3& b, float t) {
+    return { a.x + (b.x - a.x) * t,
+    a.y + (b.y - a.y) * t,
+    a.z + (b.z - a.z) * t };
+}
 
 // --------------------- vec4 ---------------------
 struct vec4 {
@@ -359,13 +364,34 @@ inline mat4 TRS(const vec3& t, const vec3& r_eulerXYZ, const vec3& s) {
 }
 
 inline mat4 perspective(float fovyRadians, float aspect, float zNear, float zFar) {
+    // Right-handed, OpenGL-style depth (-1..1): camera looks down -Z
     float f = 1.0f / std::tan(fovyRadians * 0.5f);
     mat4 r{};
-    r(0,0) = f / aspect;
-    r(1,1) = f;
-    r(2,2) = (zFar + zNear) / (zNear - zFar);
-    r(2,3) = (2.0f * zFar * zNear) / (zNear - zFar);
-    r(3,2) = -1.0f;
+    r(0, 0) = f / aspect;
+    r(1, 1) = f;
+    r(2, 2) = (zFar + zNear) / (zNear - zFar);
+    r(2, 3) = (2.0f * zFar * zNear) / (zNear - zFar);
+    r(3, 2) = -1.0f;
+    return r;
+}
+
+
+inline mat4 perspectiveRH(float fovyRadians, float aspect, float zNear, float zFar) {
+    // Alias to the RH/OpenGL matrix (for explicitness)
+    return perspective(fovyRadians, aspect, zNear, zFar);
+}
+
+
+inline mat4 perspectiveLH(float fovyRadians, float aspect, float zNear, float zFar) {
+    // Left-handed, D3D-style depth (0..1): camera looks down +Z
+    // Suits engines that use LH view space and 0..1 NDC Z.
+    float f = 1.0f / std::tan(fovyRadians * 0.5f);
+    mat4 r{};
+    r(0, 0) = f / aspect;
+    r(1, 1) = f;
+    r(2, 2) = zFar / (zFar - zNear);
+    r(2, 3) = (-zNear * zFar) / (zFar - zNear);
+    r(3, 2) = 1.0f;
     return r;
 }
 
@@ -488,6 +514,72 @@ inline mat4 to_mat4(const quat& q) {
     for (int r=0;r<3;++r) for (int c=0;c<3;++c) R(r,c) = R3(r,c);
     return R;
 }
+
+inline quat from_mat3(const mat3& m) {
+    // Convert a (assumed orthonormal) 3x3 rotation matrix to a quaternion.
+    // This follows the stable algorithm that checks the trace.
+    float trace = m(0, 0) + m(1, 1) + m(2, 2);
+    if (trace > 0.0f) {
+        float s = std::sqrt(trace + 1.0f) * 2.0f; // s = 4*qw
+        float qw = 0.25f * s;
+        float qx = (m(2, 1) - m(1, 2)) / s;
+        float qy = (m(0, 2) - m(2, 0)) / s;
+        float qz = (m(1, 0) - m(0, 1)) / s;
+        return normalize(quat{ qw, qx, qy, qz });
+    }
+    else {
+        if (m(0, 0) > m(1, 1) && m(0, 0) > m(2, 2)) {
+            float s = std::sqrt(1.0f + m(0, 0) - m(1, 1) - m(2, 2)) * 2.0f; // s = 4*qx
+            float qw = (m(2, 1) - m(1, 2)) / s;
+            float qx = 0.25f * s;
+            float qy = (m(0, 1) + m(1, 0)) / s;
+            float qz = (m(0, 2) + m(2, 0)) / s;
+            return normalize(quat{ qw, qx, qy, qz });
+        }
+        else if (m(1, 1) > m(2, 2)) {
+            float s = std::sqrt(1.0f + m(1, 1) - m(0, 0) - m(2, 2)) * 2.0f; // s = 4*qy
+            float qw = (m(0, 2) - m(2, 0)) / s;
+            float qx = (m(0, 1) + m(1, 0)) / s;
+            float qy = 0.25f * s;
+            float qz = (m(1, 2) + m(2, 1)) / s;
+            return normalize(quat{ qw, qx, qy, qz });
+        }
+        else {
+            float s = std::sqrt(1.0f + m(2, 2) - m(0, 0) - m(1, 1)) * 2.0f; // s = 4*qz
+            float qw = (m(1, 0) - m(0, 1)) / s;
+            float qx = (m(0, 2) + m(2, 0)) / s;
+            float qy = (m(1, 2) + m(2, 1)) / s;
+            float qz = 0.25f * s;
+            return normalize(quat{ qw, qx, qy, qz });
+        }
+    }
+}
+
+
+inline quat from_mat4(const mat4& M) {
+    mat3 R = mat3::identity();
+    for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) R(r, c) = M(r, c);
+    return from_mat3(R);
+}
+
+inline quat rotate_quat_by_mat4_left(const quat& q, const mat4& M) {
+    return normalize(from_mat4(M) * q);
+}
+inline quat rotate_quat_by_mat4_right(const quat& q, const mat4& M) {
+    return normalize(q * from_mat4(M));
+}
+
+
+// Convenience helper that mirrors DirectX's:
+// rotKey.quat = XMQuaternionMultiply(rotKey.quat, XMQuaternionRotationMatrix(inverse));
+// In DirectXMath, XMQuaternionMultiply(Q1, Q2) returns Q1 * Q2 (i.e. first * second).
+// So the equivalent in this library is:
+// rotKey = multiply_quat_by_mat4(rotKey, inverse);
+inline quat multiply_quat_by_mat4(const quat& q, const mat4& M) {
+    // Equivalent to q * from_mat4(M)
+    return rotate_quat_by_mat4_right(q, M);
+}
+
 
 inline vec3 rotate(const quat& q, const vec3& v) {
     // v' = q * (0,v) * q^{-1}

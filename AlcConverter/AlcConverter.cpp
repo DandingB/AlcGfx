@@ -15,6 +15,10 @@
 #include "FileHeaders.h"
 #include "math.h"
 
+#include <DirectXMath.h>
+
+using namespace DirectX;
+
 //XMMATRIX ConvertMatrix(aiMatrix4x4 inMat) {
 //    return XMLoadFloat4x4(&XMFLOAT4X4(
 //        inMat.a1, inMat.b1, inMat.c1, inMat.d1,
@@ -165,7 +169,7 @@ void ProcessBone(aiNode* node, uint32_t parentIndex, std::vector<AlcBone>& bonel
     uint32_t currentIndex = (uint32_t)(bonelist.size());
 
     AlcBone bone;
-    bone.m_Name = node->m_Name.C_Str();
+    bone.m_Name = node->mName.C_Str();
     bone.m_Parent = parentIndex;
     bone.m_OffsetMatrix = ConvertMatrixAlc(node->mTransformation) * bonelist[parentIndex].m_OffsetMatrix;
     bone.m_OffsetMatrixLocal = ConvertMatrixAlc(node->mTransformation);
@@ -183,8 +187,26 @@ aiNode* GetRootBone(const aiScene* pScene)
 {
     aiNode* rootbone = nullptr;
     std::function<void(aiNode*)> findBoneNodes = [&](aiNode* node)
+    {
+        if (!strcmp(node->mName.C_Str(), "RootBone"))
         {
-            if (!strcmp(node->m_Name.C_Str(), "RootBone"))
+            rootbone = node;
+        }
+        for (unsigned int i = 0; i < node->mNumChildren; ++i)
+        {
+            findBoneNodes(node->mChildren[i]);
+        }
+    };
+    findBoneNodes(pScene->mRootNode);
+    return rootbone;
+}
+
+aiNode* GetNode(const aiScene* pScene, aiString name)
+{
+    aiNode* rootbone = nullptr;
+    std::function<void(aiNode*)> findBoneNodes = [&](aiNode* node)
+        {
+            if (name == node->mName)
             {
                 rootbone = node;
             }
@@ -197,32 +219,15 @@ aiNode* GetRootBone(const aiScene* pScene)
     return rootbone;
 }
 
-
-void ProcessBoneHierarchy(const aiScene* scene, std::vector<AlcBone>& bonelist)
+void ProcessBoneHierarchy(const aiNode* RootBone, std::vector<AlcBone>& bonelist, alc::mat4 transform)
 {
     uint32_t currentIndex = (uint32_t)(bonelist.size());
-    aiNode* RootBone = GetRootBone(scene);
-    if (!RootBone)
-    {
-        printf("No RootBone found! \n");
-        return;
-    }
-
-    alc::mat4 preserver = alc::mat4::identity();
-    aiNode* currentNode = RootBone->mParent;
-    while (currentNode != scene->mRootNode)
-    {
-        preserver = preserver * ConvertMatrixAlc(currentNode->mTransformation);
-        currentNode = currentNode->mParent;
-    }
 
     AlcBone bone;
-    bone.m_Name = RootBone->m_Name.C_Str();
+    bone.m_Name = RootBone->mName.C_Str();
     bone.m_Parent = -1;
-    bone.m_OffsetMatrix = ConvertMatrixAlc(RootBone->mTransformation) * preserver;
-    //bone.m_OffsetMatrix = ConvertMatrix(RootBone->mTransformation) * ConvertMatrix(Rotation->mTransformation) * ConvertMatrix(PreRotation->mTransformation) * ConvertMatrix(Translation->mTransformation);
+    bone.m_OffsetMatrix = ConvertMatrixAlc(RootBone->mTransformation) * transform;
     bone.m_OffsetMatrixLocal = ConvertMatrixAlc(RootBone->mTransformation);
-
     bonelist.push_back(bone);
 
     for (uint32_t i = 0; i < RootBone->mNumChildren; i++)
@@ -239,7 +244,7 @@ void SetVertexSkinData(aiMesh* mesh, std::vector<AlcVertexSkinned>& vertexlist, 
         for (uint32_t iMeshBone = 0; iMeshBone < mesh->mNumBones; iMeshBone++)
         {
             // If the name is the same, this must be it
-            if (!strcmp(mesh->mBones[iMeshBone]->m_Name.C_Str(), bonelist[boneID].m_Name.c_str()))
+            if (!strcmp(mesh->mBones[iMeshBone]->mName.C_Str(), bonelist[boneID].m_Name.c_str()))
             {
                 for (uint32_t iWeight = 0; iWeight < mesh->mBones[iMeshBone]->mNumWeights; iWeight++)
                 {
@@ -319,7 +324,7 @@ bool ConvertModel(std::string infile, std::string outfile)
 {
     // Import file
     Assimp::Importer importer;
-    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_ConvertToLeftHanded | aiProcess_PreTransformVertices);
+    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_PreTransformVertices);
     if (!pScene)
         return false;
 
@@ -371,7 +376,6 @@ void WriteSkinnedSubset(FILE* file, std::vector<AlcVertexSkinned>& vertecies, st
     {
         fwrite(&indecies[i], sizeof(uint32_t), 1, file);
     }
-
 }
 
 void WriteSkeleton(FILE* file, std::vector<AlcBone>& bones)
@@ -390,35 +394,32 @@ void WriteSkeleton(FILE* file, std::vector<AlcBone>& bones)
     }
 }
 
-void LoadSkinnedSubset(aiMesh* mesh, std::vector<AlcVertexSkinned>& vertecies, std::vector<uint32_t>& indecies, std::vector<AlcBone>& bones)
+void LoadSkinnedSubset(aiMesh* mesh, std::vector<AlcVertexSkinned>& vertecies, std::vector<uint32_t>& indecies, std::vector<AlcBone>& bones, alc::mat4 transform)
 {
     bool has = mesh->HasTangentsAndBitangents();
 
     for (uint32_t i = 0; i < mesh->mNumVertices; i++)
     {
         AlcVertexSkinned vert;
-        vert.position.x = mesh->mVertices[i].x;
-        vert.position.y = -mesh->mVertices[i].z;
-        vert.position.z = mesh->mVertices[i].y;
+        alc::vec3 position = { mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z };
+        vert.position = alc::transform_point(transform, position);
 
         if (mesh->HasTextureCoords(0))
         {
             vert.texcoords.x = mesh->mTextureCoords[0][i].x;
-            vert.texcoords.y = mesh->mTextureCoords[0][i].y;
+            vert.texcoords.y = 1.0 - mesh->mTextureCoords[0][i].y;
         }
 
         if (mesh->HasNormals())
         {
-            vert.normal.x = mesh->mNormals[i].x;
-            vert.normal.y = -mesh->mNormals[i].z;
-            vert.normal.z = mesh->mNormals[i].y;
+            alc::vec3 normal = { mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z };
+            vert.normal = alc::transform_dir(transform, normal);
         }
 
         if (mesh->HasTangentsAndBitangents())
         {
-            vert.tangent.x = mesh->mTangents[i].x;
-            vert.tangent.y = -mesh->mTangents[i].z;
-            vert.tangent.z = mesh->mTangents[i].y;
+            alc::vec3 tangent = { mesh->mTangents[i].x, mesh->mTangents[i].y, mesh->mTangents[i].z };
+            vert.tangent = alc::transform_dir(transform, tangent);
         }
 
         vertecies.push_back(vert);
@@ -435,17 +436,57 @@ void LoadSkinnedSubset(aiMesh* mesh, std::vector<AlcVertexSkinned>& vertecies, s
 }
 
 
+
+void PrintSkeleton(const aiScene* pScene)
+{
+    aiNode* rootbone = nullptr;
+    std::function<void(aiNode*, std::string)> findBoneNodes = [&](aiNode* node, std::string leading)
+        {
+            printf("%s%s \n", leading.c_str(), node->mName.C_Str());
+
+            for (unsigned int i = 0; i < node->mNumChildren; ++i)
+            {
+                findBoneNodes(node->mChildren[i], leading + "  ");
+            }
+        };
+    findBoneNodes(pScene->mRootNode, "");
+}
+
+
+
 bool ConvertSkinnedModel(std::string infile, std::string outfile)
 {
     // Import file
     Assimp::Importer importer;
-    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_ConvertToLeftHanded);
+    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace);
     if (!pScene)
         return false;
 
+
+    PrintSkeleton(pScene);
+
+    aiNode* RootBone = GetRootBone(pScene);
+    if (!RootBone)
+    {
+        printf("No RootBone found! \n");
+        return false;
+    }
+
+    int s = 0;
+
+    alc::mat4 preserver = alc::mat4::identity();
+    aiNode* currentNode = RootBone->mParent;
+    while (currentNode != pScene->mRootNode)
+    {
+        preserver = preserver * ConvertMatrixAlc(currentNode->mTransformation);
+        currentNode = currentNode->mParent;
+
+        s++;
+    }
+
     // Build skeleton
     std::vector<AlcBone> skeleton;
-    ProcessBoneHierarchy(pScene, skeleton);
+    ProcessBoneHierarchy(RootBone, skeleton, preserver);
 
     aiBone* bone1 = pScene->mMeshes[0]->mBones[0];
     aiBone* bone2 = pScene->mMeshes[0]->mBones[1];
@@ -470,8 +511,20 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
         std::vector<AlcVertexSkinned> vertecies;
         std::vector<uint32_t> indecies;
         aiMesh* mesh = pScene->mMeshes[i];
+        aiNode* node = GetNode(pScene, mesh->mName);
 
-        LoadSkinnedSubset(mesh, vertecies, indecies, skeleton);
+        alc::mat4 preserver2 = alc::mat4::identity();
+        aiNode* currentNode2 = node;
+        while (currentNode2 != pScene->mRootNode)
+        {
+            preserver2 = preserver2 * ConvertMatrixAlc(currentNode2->mTransformation);
+            currentNode2 = currentNode2->mParent;
+
+            s++;
+        }
+
+        LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, alc::rotateX(-alc::kPi * 0.5f));
+        //LoadSkinnedSubset(mesh, vertecies, indecies, skeleton, alc::mat4::identity());
         WriteSkinnedSubset(file, vertecies, indecies);
     }
 
@@ -482,150 +535,180 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
     return true;
 }
 
-//void ParseChannel(aiNodeAnim* channel, AlcAnimChannel& output, alc::mat4 offsetLocal)
-//{
-//    output.m_Name = channel->mNodeName.C_Str();
-//
-//    // The animation data is relative to its parents local space, and we want it in local space
-//    // We calculate the inverse of the local offset to shift the transformation values to local space
-//    alc::mat4 inverse = alc::inverse(offsetLocal);
-//
-//    for (uint32_t i = 0; i < channel->mNumPositionKeys; i++)
-//    {
-//        aiVectorKey key = channel->m_PositionKeys[i];
-//
-//        AlcAnimVectorKey posKey;
-//        posKey.time = key.mTime;
-//        posKey.vector = { key.mValue.x, key.mValue.y, key.mValue.z };
-//
-//        // Calculate the local translation
-//        posKey.vector = XMVector3Transform(posKey.vector, inverse);
-//        output.m_PositionKeys.push_back(posKey);
-//    }
-//
-//    for (uint32_t i = 0; i < channel->mNumRotationKeys; i++)
-//    {
-//        aiQuatKey key = channel->m_RotationKeys[i];
-//
-//        AlcAnimQuatKey rotKey;
-//        rotKey.time = key.mTime;
-//        rotKey.quat = { key.mValue.x, key.mValue.y, key.mValue.z, key.mValue.w };
-//
-//        // Calculate the local rotation
-//        rotKey.quat = XMQuaternionMultiply(rotKey.quat, XMQuaternionRotationMatrix(inverse));
-//        output.m_RotationKeys.push_back(rotKey);
-//    }
-//
-//    for (uint32_t i = 0; i < channel->mNumScalingKeys; i++)
-//    {
-//        aiVectorKey key = channel->m_ScalingKeys[i];
-//
-//        AlcAnimVectorKey scaleKey;
-//        scaleKey.time = key.mTime;
-//        scaleKey.vector = { key.mValue.x, key.mValue.y, key.mValue.z };
-//
-//        // Calculate the local scaling
-//        //scaleKey.vector = XMVector3Transform(scaleKey.vector, inverse);
-//        output.m_ScalingKeys.push_back(scaleKey);
-//    }
-//}
-//
-//bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBone>& skeleton)
-//{
-//    Assimp::Importer importer;
-//    //importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
-//    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_ConvertToLeftHanded);
-//    if (!pScene)
-//        return false;
-//
-//    aiAnimation* anim = pScene->mAnimations[0];
-//    //aiNodeAnim* node = anim->mChannels[0];
-//
-//    AlcAnimation output;
-//    output.m_Duration = anim->m_Duration;
-//    output.m_Rate = anim->mTicksPerSecond;
-//
-//    for (uint32_t i = 0; i < skeleton.size(); i++)
-//    {
-//        AlcAnimChannel channel;
-//
-//        for (uint32_t j = 0; j < anim->mNumChannels; j++)
-//        {
-//            if (!strcmp(anim->m_Channels[j]->mNodeName.C_Str(), skeleton[i].m_Name.c_str()))
-//            {
-//                aiNodeAnim* aniNode = anim->m_Channels[j];
-//                ParseChannel(aniNode, channel, skeleton[i].m_OffsetMatrixLocal);
-//
-//                output.m_Channels.push_back(channel);
-//
-//                goto done;
-//            }
-//        }
-//
-//        // If bone can't be found, add it anyway without animation data;
-//        output.m_Channels.push_back(channel);
-//
-//    done:
-//        continue;
-//    }
-//
-//    // Export file
-//    FILE* file = fopen(outfile.c_str(), "wb");
-//
-//    AlcFileHeader header;
-//    header.uuid = AlcUUID();
-//    header.type = AlcFileType::ANIMATION;
-//    fwrite(&header, sizeof(AlcFileHeader), 1, file);
-//
-//    AlcFileAnimation_Header animationHeader;
-//    animationHeader.duration = output.m_Duration;
-//    animationHeader.rate = output.m_Rate;
-//    animationHeader.numChannels = output.m_Channels.size();
-//    fwrite(&animationHeader, sizeof(AlcFileAnimation_Header), 1, file);
-//
-//    for (uint32_t i = 0; i < animationHeader.numChannels; i++)
-//    {
-//        AlcFileAnimationChannel_Header channelHeader;
-//        channelHeader.numPositionKeys = output.m_Channels[i].m_PositionKeys.size();
-//        channelHeader.numRotationKeys = output.m_Channels[i].m_RotationKeys.size();
-//        channelHeader.numScalingKeys = output.m_Channels[i].m_ScalingKeys.size();
-//
-//        uint32_t strSize = output.m_Channels[i].m_Name.size();
-//        fwrite(&strSize, sizeof(uint32_t), 1, file);
-//        fwrite(output.m_Channels[i].m_Name.data(), strSize, 1, file);
-//        fwrite(&channelHeader.numPositionKeys, sizeof(uint32_t), 1, file);
-//        fwrite(&channelHeader.numRotationKeys, sizeof(uint32_t), 1, file);
-//        fwrite(&channelHeader.numScalingKeys, sizeof(uint32_t), 1, file);
-//
-//        for (uint32_t j = 0; j < channelHeader.numPositionKeys; j++)
-//        {
-//            float time = output.m_Channels[i].m_PositionKeys[j].time;
-//            XMVECTOR vector = output.m_Channels[i].m_PositionKeys[j].vector;
-//            fwrite(&time, sizeof(float), 1, file);
-//            fwrite(&vector, sizeof(XMVECTOR), 1, file);
-//        }
-//
-//        for (uint32_t j = 0; j < channelHeader.numRotationKeys; j++)
-//        {
-//            float time = output.m_Channels[i].m_RotationKeys[j].time;
-//            XMVECTOR quat = output.m_Channels[i].m_RotationKeys[j].quat;
-//            fwrite(&time, sizeof(float), 1, file);
-//            fwrite(&quat, sizeof(XMVECTOR), 1, file);
-//        }
-//
-//        for (uint32_t j = 0; j < channelHeader.numScalingKeys; j++)
-//        {
-//            float time = output.m_Channels[i].m_ScalingKeys[j].time;
-//            XMVECTOR vector = output.m_Channels[i].m_ScalingKeys[j].vector;
-//            fwrite(&time, sizeof(float), 1, file);
-//            fwrite(&vector, sizeof(XMVECTOR), 1, file);
-//        }
-//    }
-//
-//    fclose(file);
-//    return true;
-//}
-//
+void ParseChannel(aiNodeAnim* channel, AlcAnimChannel& output, alc::mat4 offsetLocal)
+{
+    output.m_Name = channel->mNodeName.C_Str();
+
+    // The animation data is relative to its parents local space, and we want it in local space
+    // We calculate the inverse of the local offset to shift the transformation values to local space
+    alc::mat4 inverse = alc::inverse(offsetLocal);
+
+    //alc::mat4 axisFix = alc::rotateX(alc::kPi * 0.5f); // +90 degrees (matches y=-z,z=y transform)
+    //alc::mat4 correctedOffsetLocal = axisFix * offsetLocal * alc::inverse(axisFix);
+    //alc::mat4 inverse = alc::inverse(correctedOffsetLocal);
+
+    for (uint32_t i = 0; i < channel->mNumPositionKeys; i++)
+    {
+        aiVectorKey key = channel->mPositionKeys[i];
+
+        AlcAnimVectorKey posKey;
+        posKey.time = key.mTime;
+        posKey.vector = { key.mValue.x, key.mValue.y, key.mValue.z };
+
+        // Calculate the local translation
+        posKey.vector = alc::transform_point(inverse, posKey.vector);
+        output.m_PositionKeys.push_back(posKey);
+    }
+
+    for (uint32_t i = 0; i < channel->mNumRotationKeys; i++)
+    {
+        aiQuatKey key = channel->mRotationKeys[i];
+
+        AlcAnimQuatKey rotKey;
+        rotKey.time = key.mTime;
+        rotKey.quat = { key.mValue.w, key.mValue.x, key.mValue.y, key.mValue.z };
+
+        // Calculate the local rotation
+        alc::mat4 test = alc::to_mat4(rotKey.quat);
+
+        rotKey.quat = alc::from_mat4(alc::inverse(test));
+
+        rotKey.quat = alc::multiply_quat_by_mat4(rotKey.quat, inverse);
+
+        output.m_RotationKeys.push_back(rotKey);
+    }
+
+    for (uint32_t i = 0; i < channel->mNumScalingKeys; i++)
+    {
+        aiVectorKey key = channel->mScalingKeys[i];
+
+        AlcAnimVectorKey scaleKey;
+        scaleKey.time = key.mTime;
+        scaleKey.vector = { key.mValue.x, key.mValue.y, key.mValue.z };
+
+        // Calculate the local scaling
+        //scaleKey.vector = alc::transform_point(inverse, scaleKey.vector);
+        output.m_ScalingKeys.push_back(scaleKey);
+    }
+}
+
+bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBone>& skeleton)
+{
+    Assimp::Importer importer;
+    //importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
+    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights);
+    if (!pScene)
+        return false;
+
+
+    aiAnimation* anim = pScene->mAnimations[0];
+    //aiNodeAnim* node = anim->mChannels[0];
+
+    AlcAnimation output;
+    output.m_Duration = anim->mDuration;
+    output.m_Rate = anim->mTicksPerSecond;
+
+    for (uint32_t i = 0; i < skeleton.size(); i++)
+    {
+        AlcAnimChannel channel;
+
+        for (uint32_t j = 0; j < anim->mNumChannels; j++)
+        {
+            if (!strcmp(anim->mChannels[j]->mNodeName.C_Str(), skeleton[i].m_Name.c_str()))
+            {
+                aiNodeAnim* aniNode = anim->mChannels[j];
+                ParseChannel(aniNode, channel, skeleton[i].m_OffsetMatrixLocal);
+
+                output.m_Channels.push_back(channel);
+
+                goto done;
+            }
+        }
+
+        // If bone can't be found, add it anyway without animation data;
+        output.m_Channels.push_back(channel);
+
+    done:
+        continue;
+    }
+
+    // Export file
+    FILE* file = fopen(outfile.c_str(), "wb");
+
+    AlcFileHeader header;
+    header.uuid = AlcUUID();
+    header.type = AlcFileType::ANIMATION;
+    fwrite(&header, sizeof(AlcFileHeader), 1, file);
+
+    AlcFileAnimation_Header animationHeader;
+    animationHeader.duration = output.m_Duration;
+    animationHeader.rate = output.m_Rate;
+    animationHeader.numChannels = output.m_Channels.size();
+    fwrite(&animationHeader, sizeof(AlcFileAnimation_Header), 1, file);
+
+    for (uint32_t i = 0; i < animationHeader.numChannels; i++)
+    {
+        AlcFileAnimationChannel_Header channelHeader;
+        channelHeader.numPositionKeys = output.m_Channels[i].m_PositionKeys.size();
+        channelHeader.numRotationKeys = output.m_Channels[i].m_RotationKeys.size();
+        channelHeader.numScalingKeys = output.m_Channels[i].m_ScalingKeys.size();
+
+        uint32_t strSize = output.m_Channels[i].m_Name.size();
+        fwrite(&strSize, sizeof(uint32_t), 1, file);
+        fwrite(output.m_Channels[i].m_Name.data(), strSize, 1, file);
+        fwrite(&channelHeader.numPositionKeys, sizeof(uint32_t), 1, file);
+        fwrite(&channelHeader.numRotationKeys, sizeof(uint32_t), 1, file);
+        fwrite(&channelHeader.numScalingKeys, sizeof(uint32_t), 1, file);
+
+        std::vector<AlcFileAnimKey> posKeys(channelHeader.numPositionKeys);
+        std::vector<AlcFileAnimKey> rotKeys(channelHeader.numRotationKeys);
+        std::vector<AlcFileAnimKey> scaleKeys(channelHeader.numScalingKeys);
+
+        for (uint32_t j = 0; j < channelHeader.numPositionKeys; j++)
+        {
+            AlcFileAnimKey key;
+            alc::vec3& vector = output.m_Channels[i].m_PositionKeys[j].vector;
+            key.time = output.m_Channels[i].m_PositionKeys[j].time;
+            key.x = vector.x;
+            key.y = vector.y;
+            key.z = vector.z;
+            key.w = 0.f;
+            posKeys[j] = key;
+        }
+
+        for (uint32_t j = 0; j < channelHeader.numRotationKeys; j++)
+        {     
+            AlcFileAnimKey key;
+            alc::quat& quaternion = output.m_Channels[i].m_RotationKeys[j].quat;
+            key.time = output.m_Channels[i].m_RotationKeys[j].time;
+            key.x = quaternion.x;
+            key.y = quaternion.y;
+            key.z = quaternion.z;
+            key.w = quaternion.w;
+            rotKeys[j] = key;
+        }
+
+        for (uint32_t j = 0; j < channelHeader.numScalingKeys; j++)
+        {
+            AlcFileAnimKey key;
+            alc::vec3& vector = output.m_Channels[i].m_ScalingKeys[j].vector;
+            key.time = output.m_Channels[i].m_ScalingKeys[j].time;
+            key.x = vector.x;
+            key.y = vector.y;
+            key.z = vector.z;
+            key.w = 0.f;
+            scaleKeys[j] = key;
+        }
+
+        fwrite(posKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numPositionKeys, file);
+        fwrite(rotKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numRotationKeys, file);
+        fwrite(scaleKeys.data(), sizeof(AlcFileAnimKey), channelHeader.numScalingKeys, file);
+    }
+
+    fclose(file);
+    return true;
+}
+
 
 struct HejM
 {
@@ -656,12 +739,12 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut.FBX", "C:\\Users\\danie\\Desktop\\Astronaut.AlcAsset");
+    ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
-    //vector<AlcBone> skeleton;
-    //LoadSkeleton("Eric.AlcAsset", skeleton);
+    std::vector<AlcBone> skeleton;
+    bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", skeleton);
 
-    //ConvertAnimation("EricIK.fbx", "EricAnim.AlcAsset", skeleton);
+    ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);

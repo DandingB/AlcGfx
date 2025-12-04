@@ -172,12 +172,62 @@ bool LoadAnimation(std::string filename, AlcAnimation& out_anim)
             channel.m_PositionKeys.push_back({ key.time, {key.x, key.y, key.z} });
 
         for (AlcFileAnimKey& key : rotKeys)
-            channel.m_RotationKeys.push_back({ key.time, {key.x, key.y, key.z, key.w} });
+            channel.m_RotationKeys.push_back({ key.time, {key.w, key.x, key.y, key.z} });
 
         for (AlcFileAnimKey& key : scaleKeys)
             channel.m_ScalingKeys.push_back({ key.time, {key.x, key.y, key.z} });
 
         out_anim.m_Channels.push_back(channel);
+    }
+
+    fclose(file);
+    return true;
+}
+
+bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton)
+{
+    FILE* file = fopen(filename.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::SKINNED_MESH)
+        return false;
+
+    // Init header
+    AlcFileMeshHeader meshHeader;
+    fread(&meshHeader, sizeof(AlcFileMeshHeader), 1, file);
+
+    for (uint32_t i = 0; i < meshHeader.m_SubsetCount; i++)
+    {
+        std::vector<AlcVertexSkinned> vertecies;
+        std::vector<uint32_t> indecies;
+
+        AlcFileMeshSubsetHeader fileheader;
+        fread(&fileheader, sizeof(AlcFileMeshSubsetHeader), 1, file);
+
+        vertecies.resize(fileheader.m_VertexCount);
+        indecies.resize(fileheader.m_IndexCount);
+
+        fread(vertecies.data(), sizeof(AlcVertexSkinned) * fileheader.m_VertexCount, 1, file);
+        fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
+    }
+
+    uint32_t boneCount = 0;
+    fread(&boneCount, sizeof(uint32_t), 1, file);
+
+    for (uint32_t i = 0; i < boneCount; i++)
+    {
+        AlcBone bone;
+        uint32_t strSize = 0;
+        fread(&strSize, sizeof(uint32_t), 1, file);
+        bone.m_Name.resize(strSize);
+        fread(&bone.m_Name[0], strSize, 1, file);
+        fread(&bone.m_OffsetMatrix, sizeof(alc::mat4), 1, file);
+        fread(&bone.m_OffsetMatrixLocal, sizeof(alc::mat4), 1, file);
+        fread(&bone.m_Parent, sizeof(int), 1, file);
+
+        out_skeleton.push_back(bone);
     }
 
     fclose(file);
