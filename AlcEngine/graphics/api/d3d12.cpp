@@ -20,6 +20,7 @@
 
 static const DXGI_FORMAT s_D3d12PixelFormatMap[] =
 {
+    DXGI_FORMAT_UNKNOWN,
     DXGI_FORMAT_R8G8B8A8_UNORM,
     DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
     DXGI_FORMAT_R32G32B32A32_FLOAT,
@@ -156,7 +157,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
     // Basic validation: depth textures should use D32_Float + DepthStencil usage.
     if (wantDsv)
     {
-        assert(desc.pixelFormat == D32_Float && "DepthStencil usage requires D32_Float in this implementation");
+        assert(desc.pixelFormat == AlcPixelFormat::D32_Float && "DepthStencil usage requires D32_Float in this implementation");
     }
 
     // For simplicity, no "render target depth" combo in this sample.
@@ -821,7 +822,7 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     for (int i = 0; i < desc.renderTargetFormats.size(); i++)
     {
         AlcPixelFormat format = desc.renderTargetFormats[i];
-        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[format];
+        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[static_cast<uint32_t>(format)];
     }
 
     dx12_check(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_PipelineState)));
@@ -1398,7 +1399,7 @@ void D3d12GraphicsDevice::CreateBackbuffers()
 
     AlcTextureDesc backDesc{};
     backDesc.type = AlcTextureDesc::TextureType2D;
-    backDesc.pixelFormat = R8G8B8A8_UNORM;      // MUST match swapchain format
+    backDesc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;      // MUST match swapchain format
     backDesc.width = scDesc.Width;
     backDesc.height = scDesc.Height;
     backDesc.depth = 1;

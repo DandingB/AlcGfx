@@ -2,6 +2,7 @@
 #include "GfxApiBase.h"
 #include "math/math.h"
 #include "animation/Skeleton.h"
+#include "resources/ResourceManager.h"
 
 #include <vector>
 
@@ -41,7 +42,7 @@ private:
 };
 
 
-class AlcMesh
+class AlcMesh : public AlcResource
 {
 public:
 	AlcMesh(std::vector<AlcMeshSubset> subsets);

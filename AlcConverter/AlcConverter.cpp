@@ -37,119 +37,119 @@ alc::mat4 ConvertMatrixAlc(aiMatrix4x4 inMat) {
 }
 
 
-//void ConvertTexture(std::string infile, std::string outfile)
-//{
-//    FILE* file = fopen(infile.c_str(), "rb");
-//
-//    BMPFileHeader bmpHeader;
-//    fread(&bmpHeader.file_type, sizeof(uint16_t), 1, file);
-//    fread(&bmpHeader.file_size, sizeof(uint32_t), 1, file);
-//    fread(&bmpHeader.reserved1, sizeof(uint16_t), 1, file);
-//    fread(&bmpHeader.reserved2, sizeof(uint16_t), 1, file);
-//    fread(&bmpHeader.offset_data, sizeof(uint32_t), 1, file);
-//
-//    BMPInfoHeader bmpInfo;
-//    fread(&bmpInfo.size, sizeof(uint32_t), 1, file);
-//    fread(&bmpInfo.width, sizeof(int32_t), 1, file);
-//    fread(&bmpInfo.height, sizeof(int32_t), 1, file);
-//
-//    fread(&bmpInfo.planes, sizeof(uint16_t), 1, file);
-//    fread(&bmpInfo.bit_count, sizeof(uint16_t), 1, file);
-//    fread(&bmpInfo.compression, sizeof(uint32_t), 1, file);
-//    fread(&bmpInfo.size_image, sizeof(uint32_t), 1, file);
-//    fread(&bmpInfo.x_pixels_per_meter, sizeof(int32_t), 1, file);
-//    fread(&bmpInfo.y_pixels_per_meter, sizeof(int32_t), 1, file);
-//    fread(&bmpInfo.colors_used, sizeof(uint32_t), 1, file);
-//    fread(&bmpInfo.colors_important, sizeof(uint32_t), 1, file);
-//
-//    fseek(file, bmpHeader.offset_data, SEEK_SET);
-//
-//    std::vector<uint8_t> bmpdata, data;
-//    bmpdata.resize(bmpInfo.width * bmpInfo.height * (bmpInfo.bit_count / 8));
-//
-//    fread(bmpdata.data(), bmpdata.size(), 1, file);
-//    fclose(file);
-//
-//    uint16_t bit_count = ALC_FORMAT_UNKNOWN;
-//    ALC_FORMAT format = ALC_FORMAT_UNKNOWN;
-//
-//    switch (bmpInfo.bit_count)
-//    {
-//    case 8:
-//        bit_count = 8;
-//        format = ALC_FORMAT_R8_UNORM;
-//        data.resize(bmpInfo.width * bmpInfo.height * 1);
-//
-//        for (uint32_t i = 0; i < bmpInfo.height; i++)
-//        {
-//            for (uint32_t j = 0; j < bmpInfo.width; j++)
-//            {
-//                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-//                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-//                data[pixelDest] = bmpdata[pixelSrc];
-//            }
-//        }
-//        break;
-//    case 24:
-//        bit_count = 32;
-//        format = ALC_FORMAT_R8G8B8A8_UNORM;
-//        data.resize(bmpInfo.width * bmpInfo.height * 4);
-//
-//        for (uint32_t i = 0; i < bmpInfo.height; i++)
-//        {
-//            for (uint32_t j = 0; j < bmpInfo.width; j++)
-//            {
-//                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-//                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-//
-//                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
-//                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
-//                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
-//                data[pixelDest + 3] = 0xFF;
-//            }
-//        }
-//        break;
-//    case 32:
-//        bit_count = 32;
-//        format = ALC_FORMAT_R8G8B8A8_UNORM;
-//        data.resize(bmpInfo.width * bmpInfo.height * 4);
-//
-//        for (uint32_t i = 0; i < bmpInfo.height; i++)
-//        {
-//            for (uint32_t j = 0; j < bmpInfo.width; j++)
-//            {
-//                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-//                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-//
-//                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
-//                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
-//                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
-//                data[pixelDest + 3] = bmpdata[pixelSrc + 3];
-//            }
-//        }
-//        break;
-//    default:
-//        break;
-//    }
-//
-//    FILE* newfile = fopen(outfile.c_str(), "wb");
-//
-//    AlcFileHeader header;
-//    header.uuid = AlcUUID();
-//    header.type = AlcFileType::TEXTURE;
-//    fwrite(&header, sizeof(AlcFileHeader), 1, file);
-//
-//    AlcFileTextureHeader textureHeader;
-//    textureHeader.width = bmpInfo.width;
-//    textureHeader.height = bmpInfo.height;
-//    textureHeader.bit_count = bit_count;
-//    textureHeader.format = format;
-//
-//    fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, file);
-//    fwrite(data.data(), 1, data.size(), file);
-//
-//    fclose(newfile);
-//}
+void ConvertTexture(std::string infile, std::string outfile)
+{
+    FILE* file = fopen(infile.c_str(), "rb");
+
+    BMPFileHeader bmpHeader;
+    fread(&bmpHeader.file_type, sizeof(uint16_t), 1, file);
+    fread(&bmpHeader.file_size, sizeof(uint32_t), 1, file);
+    fread(&bmpHeader.reserved1, sizeof(uint16_t), 1, file);
+    fread(&bmpHeader.reserved2, sizeof(uint16_t), 1, file);
+    fread(&bmpHeader.offset_data, sizeof(uint32_t), 1, file);
+
+    BMPInfoHeader bmpInfo;
+    fread(&bmpInfo.size, sizeof(uint32_t), 1, file);
+    fread(&bmpInfo.width, sizeof(int32_t), 1, file);
+    fread(&bmpInfo.height, sizeof(int32_t), 1, file);
+
+    fread(&bmpInfo.planes, sizeof(uint16_t), 1, file);
+    fread(&bmpInfo.bit_count, sizeof(uint16_t), 1, file);
+    fread(&bmpInfo.compression, sizeof(uint32_t), 1, file);
+    fread(&bmpInfo.size_image, sizeof(uint32_t), 1, file);
+    fread(&bmpInfo.x_pixels_per_meter, sizeof(int32_t), 1, file);
+    fread(&bmpInfo.y_pixels_per_meter, sizeof(int32_t), 1, file);
+    fread(&bmpInfo.colors_used, sizeof(uint32_t), 1, file);
+    fread(&bmpInfo.colors_important, sizeof(uint32_t), 1, file);
+
+    fseek(file, bmpHeader.offset_data, SEEK_SET);
+
+    std::vector<uint8_t> bmpdata, data;
+    bmpdata.resize(bmpInfo.width * bmpInfo.height * (bmpInfo.bit_count / 8));
+
+    fread(bmpdata.data(), bmpdata.size(), 1, file);
+    fclose(file);
+
+    uint16_t bit_count = 0;
+    AlcPixelFormat format = AlcPixelFormat::Unknown;
+
+    switch (bmpInfo.bit_count)
+    {
+    case 8:
+        bit_count = 8;
+        return;
+        data.resize(bmpInfo.width * bmpInfo.height * 1);
+
+        for (uint32_t i = 0; i < bmpInfo.height; i++)
+        {
+            for (uint32_t j = 0; j < bmpInfo.width; j++)
+            {
+                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
+                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
+                data[pixelDest] = bmpdata[pixelSrc];
+            }
+        }
+        break;
+    case 24:
+        bit_count = 32;
+        format = AlcPixelFormat::R8G8B8A8_UNORM;
+        data.resize(bmpInfo.width * bmpInfo.height * 4);
+
+        for (uint32_t i = 0; i < bmpInfo.height; i++)
+        {
+            for (uint32_t j = 0; j < bmpInfo.width; j++)
+            {
+                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
+                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
+
+                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
+                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
+                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
+                data[pixelDest + 3] = 0xFF;
+            }
+        }
+        break;
+    case 32:
+        bit_count = 32;
+        format = AlcPixelFormat::R8G8B8A8_UNORM;
+        data.resize(bmpInfo.width * bmpInfo.height * 4);
+
+        for (uint32_t i = 0; i < bmpInfo.height; i++)
+        {
+            for (uint32_t j = 0; j < bmpInfo.width; j++)
+            {
+                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
+                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
+
+                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
+                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
+                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
+                data[pixelDest + 3] = bmpdata[pixelSrc + 3];
+            }
+        }
+        break;
+    default:
+        break;
+    }
+
+    FILE* newfile = fopen(outfile.c_str(), "wb");
+
+    AlcFileHeader header;
+    header.uuid = AlcUUID();
+    header.type = AlcFileType::TEXTURE;
+    fwrite(&header, sizeof(AlcFileHeader), 1, file);
+
+    AlcFileTextureHeader textureHeader;
+    textureHeader.width = bmpInfo.width;
+    textureHeader.height = bmpInfo.height;
+    textureHeader.bit_count = bit_count;
+    textureHeader.format = format;
+
+    fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, file);
+    fwrite(data.data(), 1, data.size(), file);
+
+    fclose(newfile);
+}
 
 void SetVertexBoneData(AlcVertexSkinned& vertex, int boneID, float weight)
 {
@@ -735,12 +735,12 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
+    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
-    std::vector<AlcBone> skeleton;
-    bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", skeleton);
+    //std::vector<AlcBone> skeleton;
+    //bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", skeleton);
 
-    ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
+    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);
@@ -748,7 +748,7 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Arm_Diffuse.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Arm_Diffuse.AlcAsset");
+    ConvertTexture("C:\\Users\\danie\\Desktop\\Astronaut_BaseColor.bmp", "C:\\Users\\danie\\Desktop\\Astronaut_BaseColor.AlcAsset");
     //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Arm_Normal.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Arm_Normal.AlcAsset");
 
     //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Leg_Diffuse.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Leg_Diffuse.AlcAsset");

@@ -18,6 +18,7 @@ static const MTLVertexFormat s_MTLVertexFormatMap[] =
 
 static const MTLPixelFormat s_MTLPixelFormatMap[] = 
 {
+    MTLPixelFormatInvalid,
     MTLPixelFormatRGBA8Unorm,
     MTLPixelFormatRGBA8Unorm_sRGB,
     MTLPixelFormatRGBA32Float,

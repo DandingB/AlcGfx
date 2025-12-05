@@ -8,8 +8,9 @@
 
 class AlcShader;
 
-enum AlcPixelFormat
+enum class AlcPixelFormat
 {
+    Unknownp,
     R8G8B8A8_UNORM,
     R8G8B8A8_UNORM_SRGB,
 
@@ -96,7 +97,7 @@ struct AlcBufferDesc
     AlcAccess   access;
 };
 
-enum class AlcResourceType 
+enum class AlcBindingType 
 {
     Texture,
     Buffer,
@@ -131,7 +132,7 @@ inline bool operator&(AlcShaderStage a, AlcShaderStage b)
 
 struct AlcBindingDesc
 {
-    AlcResourceType   type;
+    AlcBindingType    type;
     AlcShaderAccess   access;
     AlcShaderStage    stages;
     uint32_t          shaderRegister;
@@ -270,21 +271,21 @@ inline size_t BytesPerRow(AlcPixelFormat fmt, uint32_t width)
 
     switch (fmt)
     {
-    case R8G8B8A8_UNORM:
-    case R8G8B8A8_UNORM_SRGB:
+    case AlcPixelFormat::R8G8B8A8_UNORM:
+    case AlcPixelFormat::R8G8B8A8_UNORM_SRGB:
         return static_cast<std::size_t>(width) * 4u;
-    case R32G32B32A32_Float:
+    case AlcPixelFormat::R32G32B32A32_Float:
         return static_cast<std::size_t>(width) * 16u;
-    case D32_Float:
+    case AlcPixelFormat::D32_Float:
         return static_cast<std::size_t>(width) * 4u;
 
-    case BC1_UNORM:
+    case AlcPixelFormat::BC1_UNORM:
     {
         std::uint32_t blocksX = (width + 3u) / 4u;
         return static_cast<std::size_t>(blocksX) * 8u;
     }
-    case BC2_UNORM:
-    case BC3_UNORM:
+    case AlcPixelFormat::BC2_UNORM:
+    case AlcPixelFormat::BC3_UNORM:
     {
         std::uint32_t blocksX = (width + 3u) / 4u;
         return static_cast<std::size_t>(blocksX) * 16u;

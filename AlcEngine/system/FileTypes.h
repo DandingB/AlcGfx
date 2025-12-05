@@ -30,14 +30,14 @@ struct AlcFileMeshSubsetHeader
 	uint32_t m_IndexCount;
 };
 
-//struct AlcFileTextureHeader
-//{
-//	uint32_t width;
-//	uint32_t height;
-//	uint16_t bit_count;
-//	uint16_t reserved1;
-//	ALC_FORMAT format;
-//};
+struct AlcFileTextureHeader
+{
+	uint32_t width;
+	uint32_t height;
+	uint16_t bit_count;
+	uint16_t reserved1;
+	AlcPixelFormat format;
+};
 
 struct AlcFileAnimation_Header
 {

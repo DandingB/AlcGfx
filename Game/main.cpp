@@ -130,8 +130,8 @@ public:
             };
             pipelineDesc.bindingLayout =
             {
-                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -162,10 +162,10 @@ public:
             };
             pipelineDesc.bindingLayout =
             {
-                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
-                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-                { AlcResourceType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
-                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -182,8 +182,8 @@ public:
         {
             AlcBindingLayout computeBindingLayout =
             {
-                { AlcResourceType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
-                { AlcResourceType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
             };
 
             AlcShader cs1("_BUILD/shadercompute.shaderbin");
@@ -208,38 +208,41 @@ public:
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
         {
-            DDSImage img;
-            std::string err;
-            if (!LoadDDS("./Game/assets/Astronaut_BaseColor.dds", img, &err))
-            {
-                std::cerr << "Load failed: " << err << "\n";
-                return;
-            }
+            //DDSImage img;
+            //std::string err;
+            //if (!LoadDDS("./Game/assets/Astronaut_BaseColor.dds", img, &err))
+            //{
+            //    std::cerr << "Load failed: " << err << "\n";
+            //    return;
+            //}
 
-            AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::BC3_UNORM;
-            desc.width = img.width;
-            desc.height = img.height;
-            desc.depth = 1;
-            desc.arraySize = 1;
-            desc.sampleCount = 1;
-            desc.mipmapLevelCount = img.mipCount;
-            desc.usage = AlcTextureUsage::ShaderRead;
-            desc.access = Private;
-            texture1 = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+            //AlcTextureDesc desc;
+            //desc.type = AlcTextureDesc::TextureType2D;
+            //desc.pixelFormat = AlcPixelFormat::BC3_UNORM;
+            //desc.width = img.width;
+            //desc.height = img.height;
+            //desc.depth = 1;
+            //desc.arraySize = 1;
+            //desc.sampleCount = 1;
+            //desc.mipmapLevelCount = img.mipCount;
+            //desc.usage = AlcTextureUsage::ShaderRead;
+            //desc.access = Private;
+            //texture1 = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
-            uint32_t width = img.width;
-            std::vector<AlcTextureData> subresources(img.mipCount);
-            for (uint32_t i = 0; i < img.mipCount; i++)
-            {
-                subresources[i].pData = img.data.data() + img.mipOffsets[i];
-                subresources[i].rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, width);
-                subresources[i].slicePitch = subresources[i].rowPitch * (width / 4);
-                width = width / 2;
-            }
+            //uint32_t width = img.width;
+            //std::vector<AlcTextureData> subresources(img.mipCount);
+            //for (uint32_t i = 0; i < img.mipCount; i++)
+            //{
+            //    subresources[i].pData = img.data.data() + img.mipOffsets[i];
+            //    subresources[i].rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, width);
+            //    subresources[i].slicePitch = subresources[i].rowPitch * (width / 4);
+            //    width = width / 2;
+            //}
 
-            device->CopyToTexture(texture1.get(), subresources.data(), subresources.size());
+            //device->CopyToTexture(texture1.get(), subresources.data(), subresources.size());
+            AlcTexture* temp;
+            LoadTexture("./Game/assets/Astronaut_BaseColor.AlcAsset", temp, device.get());
+            texture1 = std::unique_ptr<AlcTexture>(temp);
         }
 
         {

@@ -21,6 +21,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)platform\Platform_win.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)resources\ResourceManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)resources\UUID.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)system\FileSystem.cpp" />
   </ItemGroup>
@@ -33,6 +34,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxApiBase.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Texture.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputComponent.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputManager.h" />
@@ -41,6 +43,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\KeyCode.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\KeyCode_win.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)platform\Platform.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)resources\ResourceManager.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)resources\UUID.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)system\FileSystem.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)system\FileTypes.h" />

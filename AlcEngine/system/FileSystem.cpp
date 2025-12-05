@@ -234,3 +234,47 @@ bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton)
     return true;
 }
 
+bool LoadTexture(std::string filename, AlcTexture*& out_tex, AlcGraphicsDevice* device)
+{
+    FILE* file = fopen(filename.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::TEXTURE)
+        return false;
+
+    // Init header
+    AlcFileTextureHeader textureHeader;
+    fread(&textureHeader, sizeof(AlcFileTextureHeader), 1, file);
+
+    std::vector<uint8_t> data;
+    data.resize(textureHeader.width * textureHeader.height * (textureHeader.bit_count / 8));
+
+    fread(data.data(), 1, textureHeader.width * textureHeader.height * (textureHeader.bit_count / 8), file);
+    fclose(file);
+
+
+    AlcTextureDesc desc;
+    desc.type = AlcTextureDesc::TextureType2D;
+    desc.pixelFormat = textureHeader.format;
+    desc.width = textureHeader.width;
+    desc.height = textureHeader.height;
+    desc.depth = 1;
+    desc.arraySize = 1;
+    desc.sampleCount = 1;
+    desc.mipmapLevelCount = 1;
+    desc.usage = AlcTextureUsage::ShaderRead;
+    desc.access = Private;
+    out_tex = device->CreateTexture(desc);
+
+    AlcTextureData subresources;
+    subresources.pData = data.data();
+    subresources.rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, desc.width);
+    subresources.slicePitch = subresources.rowPitch * desc.width;
+
+    device->CopyToTexture(out_tex, &subresources, 1);
+
+    return true;
+}
+

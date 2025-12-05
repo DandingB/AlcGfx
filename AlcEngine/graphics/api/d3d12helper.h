@@ -56,7 +56,7 @@ void ConvertPixelFormat(
 {
     switch (fmt)
     {
-    case R8G8B8A8_UNORM:
+    case AlcPixelFormat::R8G8B8A8_UNORM:
         outResourceFormat = DXGI_FORMAT_R8G8B8A8_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
         outRtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -64,7 +64,7 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
         break;
 
-    case R8G8B8A8_UNORM_SRGB:
+    case AlcPixelFormat::R8G8B8A8_UNORM_SRGB:
         // Typeless resource so we can use sRGB for sampling and UNORM for UAV.
         outResourceFormat = DXGI_FORMAT_R8G8B8A8_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
@@ -73,14 +73,14 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_R8G8B8A8_UNORM; // UAVs can't be sRGB.
         break;
 
-    case R32G32B32A32_Float:
+    case AlcPixelFormat::R32G32B32A32_Float:
         outResourceFormat = DXGI_FORMAT_R32G32B32A32_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
         outRtvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
         outDsvFormat = DXGI_FORMAT_UNKNOWN;
         outUavFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
         break;
-    case R16G16B16A16_Float:
+    case AlcPixelFormat::R16G16B16A16_Float:
         outResourceFormat = DXGI_FORMAT_R16G16B16A16_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
         outRtvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -88,7 +88,7 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
         break;
 
-    case D32_Float:
+    case AlcPixelFormat::D32_Float:
         outResourceFormat = DXGI_FORMAT_R32_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R32_FLOAT;   // if ShaderRead is set
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
@@ -96,7 +96,7 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
 
-    case BC3_UNORM:
+    case AlcPixelFormat::BC3_UNORM:
         outResourceFormat = DXGI_FORMAT_BC3_UNORM;
         outSrvFormat = DXGI_FORMAT_BC3_UNORM;   // if ShaderRead is set
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
@@ -278,7 +278,7 @@ static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vec
         const AlcBindingDesc& b = bindingLayout[bindingIndex];
 
         // CBV: read-only Buffer => top-level CBV root parameter
-        if (b.type == AlcResourceType::Buffer && b.access == AlcShaderAccess::Read)
+        if (b.type == AlcBindingType::Buffer && b.access == AlcShaderAccess::Read)
         {
             D3D12_ROOT_PARAMETER rp = {};
             rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
@@ -303,14 +303,14 @@ static void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vec
             range.RegisterSpace = 0;
             range.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-            if (b.type == AlcResourceType::Texture)
+            if (b.type == AlcBindingType::Texture)
             {
                 if (b.access == AlcShaderAccess::Read)
                     range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
                 else
                     range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
             }
-            else if (b.type == AlcResourceType::Sampler)
+            else if (b.type == AlcBindingType::Sampler)
             {
                 range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
             }
