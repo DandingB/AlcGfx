@@ -292,7 +292,7 @@ void LoadSubset(aiMesh* mesh, std::vector<AlcVertex>& vertecies, std::vector<uin
         if (mesh->HasTextureCoords(0))
         {
             vert.texcoords.x = mesh->mTextureCoords[0][i].x;
-            vert.texcoords.y = mesh->mTextureCoords[0][i].y;
+            vert.texcoords.y = 1.0 - mesh->mTextureCoords[0][i].y;
         }
 
         if (mesh->HasNormals())
@@ -748,15 +748,11 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    ConvertTexture("C:\\Users\\danie\\Desktop\\Astronaut_BaseColor.bmp", "C:\\Users\\danie\\Desktop\\Astronaut_BaseColor.AlcAsset");
-    //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Arm_Normal.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Arm_Normal.AlcAsset");
-
-    //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Leg_Diffuse.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Leg_Diffuse.AlcAsset");
-    //ConvertTexture("C:\\Users\\Daniel\\Desktop\\amber\\textures\\Std_Skin_Leg_Normal.bmp", "C:\\Users\\Daniel\\Desktop\\Std_Skin_Leg_Normal.AlcAsset");
+    ConvertTexture("C:\\Users\\danie\\Desktop\\tex_u1_v1_diffuse.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
 
 
 
-    //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\teest.fbx", "C:\\Users\\Daniel\\Desktop\\Amber.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 

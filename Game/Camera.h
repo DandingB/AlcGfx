@@ -7,7 +7,7 @@ class CCamera
     alc::vec3 position;
     alc::vec2 rotation;
 
-    float speed = 1.0;
+    float speed = 5.0;
 
 public:
     CCamera();

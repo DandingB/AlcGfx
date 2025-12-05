@@ -10,7 +10,7 @@ class AlcShader;
 
 enum class AlcPixelFormat
 {
-    Unknownp,
+    Unknown,
     R8G8B8A8_UNORM,
     R8G8B8A8_UNORM_SRGB,
 

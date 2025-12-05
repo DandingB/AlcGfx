@@ -43,7 +43,7 @@ VertexOutput VSMain(VertexInput input)
     output.normal = normalize(mul(input.normal, modelMatrix));
     output.tangent = normalize(mul(input.tangent, modelMatrix));
     
-    output.normal = output.normal * 0.5f + 0.5f; // map -1..1 -> 0..1 (Because UNORM is only 0..1)
+    //output.normal = output.normal * 0.5f + 0.5f; // map -1..1 -> 0..1 (Because UNORM is only 0..1)
 
 
     return output;
@@ -52,7 +52,6 @@ VertexOutput VSMain(VertexInput input)
 // Pixel shader --------------------------------------------------------
 
 Texture2D<float4> colorTexture : register(t0);
-Texture2D<float4> computeTexture : register(t1);
 SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
 
 struct PS_OUTPUT
@@ -64,8 +63,7 @@ struct PS_OUTPUT
 PS_OUTPUT PSMain(VertexOutput input)
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-    float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
-
+    
     PS_OUTPUT output;
     output.color = colorSample;
     output.normal = float4(input.normal.xyz, 1.0);

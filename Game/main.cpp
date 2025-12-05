@@ -58,15 +58,20 @@ class GameApp : public Application
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
-    std::unique_ptr<AlcPipelineState> pipelineState;
+    std::unique_ptr<AlcPipelineState> pipelineStateStatic;
+    std::unique_ptr<AlcPipelineState> pipelineStateSkinned;
 
-    std::unique_ptr<AlcTexture> texture1;
+    
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
 
     std::unique_ptr<AlcMeshSkinned> astronautMesh;
+    std::unique_ptr<AlcTexture> texture1;
+
+    std::unique_ptr<AlcMesh> marsGroundMesh;
+    std::unique_ptr<AlcTexture> mars_ground_diffuse;
 
     AlcSkeletonPose pose;
 
@@ -144,6 +149,34 @@ public:
             pipelineState2D = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
         
+        {
+            AlcShader vs1("_BUILD/shaderVS.shaderbin");
+            AlcShader ps1("_BUILD/shaderPS.shaderbin");
+
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout =
+            {
+                { "POSITION", Float3 },
+                { "TEXCOORD", Float2 },
+                { "NORMAL", Float3 },
+                { "TANGENT", Float3 },
+            };
+            pipelineDesc.bindingLayout =
+            {
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+            };
+            pipelineDesc.renderTargetFormats =
+            {
+                AlcPixelFormat::R8G8B8A8_UNORM,
+                AlcPixelFormat::R16G16B16A16_Float,
+            };
+            pipelineDesc.depthStencil = true;
+            pipelineDesc.vertexShader = &vs1;
+            pipelineDesc.pixelShader = &ps1;
+
+            pipelineStateStatic = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+        }
 
 
         {
@@ -176,7 +209,7 @@ public:
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
 
-            pipelineState = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+            pipelineStateSkinned = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
         {
@@ -195,15 +228,22 @@ public:
 
         computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, Shared}));
 
-        AlcMeshSkinned* tempMesh;
-        LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", tempMesh , device.get());
-        astronautMesh = std::unique_ptr<AlcMeshSkinned>(tempMesh);
+        {
+            AlcMeshSkinned* tempMesh;
+            LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", tempMesh, device.get());
+            astronautMesh = std::unique_ptr<AlcMeshSkinned>(tempMesh);
+        }
 
         LoadAnimation("./Game/assets/Astronaut_AnimIdle.AlcAsset", astronautIdle);
 
         pose.resize(astronautMesh->GetSkeleton().size());
 
-        //LoadAnimation("./Game/assets/EricAnim.AlcAsset", ericWalk);
+        {
+            AlcMesh* tempMesh;
+            LoadMesh("./Game/assets/mars_ground.AlcAsset", tempMesh, device.get());
+            marsGroundMesh = std::unique_ptr<AlcMesh>(tempMesh);
+        }
+
 
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
@@ -243,6 +283,12 @@ public:
             AlcTexture* temp;
             LoadTexture("./Game/assets/Astronaut_BaseColor.AlcAsset", temp, device.get());
             texture1 = std::unique_ptr<AlcTexture>(temp);
+        }
+
+        {
+            AlcTexture* temp;
+            LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", temp, device.get());
+            mars_ground_diffuse = std::unique_ptr<AlcTexture>(temp);
         }
 
         {
@@ -312,33 +358,63 @@ public:
 
             cmdBuffer2->BeginRenderPass(options);
 
-            alc::mat4 translationMatrix = alc::translate({0, 0,-2.0});
+            {
+                alc::mat4 translationMatrix = alc::translate({ 0, 0,-2.0 });
 
-            float angleInDegrees = g_Time/2.f * 45.f;
-            float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+                float angleInDegrees = g_Time / 2.f * 45.f;
+                float angleInRadians = angleInDegrees * M_PI / 180.0f;
+                alc::mat4 rotationMatrix = alc::rotateY(0);
+                alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
+                alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
-            float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
-            float fov = 90.f * (M_PI / 180.0f);
-            float nearZ = 0.1f;
-            float farZ = 100.0f;
+                float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
+                float fov = 90.f * (M_PI / 180.0f);
+                float nearZ = 0.1f;
+                float farZ = 100.0f;
 
-            alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
+                alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
-                
-            cmdBuffer2->SetGraphicsPipeline(pipelineState.get());
-            cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-            cmdBuffer2->BindDynamicBuffer(3, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
-            cmdBuffer2->BindTexture(1, texture1.get());
-            cmdBuffer2->BindTexture(2, texture2.get());
-            astronautMesh->DrawMesh(cmdBuffer2);
+                struct TransformationData {
+                    alc::mat4 modelMatrix;
+                    alc::mat4 viewMatrix;
+                    alc::mat4 perspectiveMatrix;
+                } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
+
+                cmdBuffer2->SetGraphicsPipeline(pipelineStateSkinned.get());
+                cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
+                cmdBuffer2->BindDynamicBuffer(3, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
+                cmdBuffer2->BindTexture(1, texture1.get());
+                cmdBuffer2->BindTexture(2, texture2.get());
+                astronautMesh->DrawMesh(cmdBuffer2);
+            }
+
+            {
+                alc::mat4 translationMatrix = alc::translate({ 0, 0,-2.0 });
+
+                float angleInDegrees = g_Time / 2.f * 45.f;
+                float angleInRadians = angleInDegrees * M_PI / 180.0f;
+                alc::mat4 rotationMatrix = alc::rotateY(0);
+                alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
+                alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+
+                float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
+                float fov = 90.f * (M_PI / 180.0f);
+                float nearZ = 0.1f;
+                float farZ = 100.0f;
+
+                alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
+
+                struct TransformationData {
+                    alc::mat4 modelMatrix;
+                    alc::mat4 viewMatrix;
+                    alc::mat4 perspectiveMatrix;
+                } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
+
+                cmdBuffer2->SetGraphicsPipeline(pipelineStateStatic.get());
+                cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
+                cmdBuffer2->BindTexture(1, mars_ground_diffuse.get());
+                marsGroundMesh->DrawMesh(cmdBuffer2);
+            }
 
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
             cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
