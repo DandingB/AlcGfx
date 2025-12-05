@@ -1,5 +1,6 @@
 #include "Mtl.h"
 #include <Metal/Metal.h>
+#include <cstdint>
 #include <type_traits>
 
 static const MTLVertexFormat s_MTLVertexFormatMap[] = 
@@ -111,7 +112,7 @@ MtlTexture::MtlTexture(const AlcTextureDesc& desc, id<MTLDevice> device)
 
     MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
     textureDesc.textureType = s_MTLTextureTypeMap[desc.type];
-    textureDesc.pixelFormat = s_MTLPixelFormatMap[desc.pixelFormat];
+    textureDesc.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)];
     textureDesc.width = desc.width;
     textureDesc.height = desc.height;
     textureDesc.depth = desc.depth;
@@ -204,7 +205,7 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
         for (uint32_t j = 0; j < m_BindingLayout.size(); j++)
         {
             if (m_BindingLayout[j].stages == AlcShaderStage::Vertex 
-                && m_BindingLayout[j].type == AlcResourceType::Buffer 
+                && m_BindingLayout[j].type == AlcBindingType::Buffer 
                 && m_BindingLayout[j].shaderRegister == i)
             {
                 free = false;
@@ -231,7 +232,7 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
     for (int i = 0; i < desc.renderTargetFormats.size(); i++)
     {
         AlcPixelFormat format = desc.renderTargetFormats[i];
-        pipelineDescriptor.colorAttachments[i].pixelFormat = s_MTLPixelFormatMap[format];
+        pipelineDescriptor.colorAttachments[i].pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(format)];
     }
     
     // Attach the vertex descriptor to the pipeline descriptor
@@ -612,7 +613,7 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, ui
 
     MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
     textureDesc.textureType = s_MTLTextureTypeMap[desc.type];
-    textureDesc.pixelFormat = s_MTLPixelFormatMap[desc.pixelFormat];
+    textureDesc.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)];
     textureDesc.width = desc.width;
     textureDesc.height = desc.height;
     textureDesc.depth = desc.depth;
