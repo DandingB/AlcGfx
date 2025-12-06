@@ -21,6 +21,7 @@ public:
     void MoveLeftRight(float value);
 
     alc::mat4 GetViewMatrix();
+    alc::vec3& GetPosition();
 
 public:
     InputComponent inputComponent;

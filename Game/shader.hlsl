@@ -12,6 +12,7 @@ struct VertexOutput
     float2 texcoord : TEXCOORD0;
     float4 normal : NORMAL;
     float4 tangent : TANGENT;
+    float4 worldpos : TEXCOORD1;
 };
 
 // Constant buffer with transformation matrices ------------------------
@@ -36,8 +37,11 @@ VertexOutput VSMain(VertexInput input)
 
     output.position = input.position;
     output.position = mul(modelMatrix, output.position);
+    output.worldpos = output.position;
     output.position = mul(viewMatrix, output.position);
     output.position = mul(perspectiveMatrix, output.position);
+    
+
     
     output.texcoord = input.texcoord;
     output.normal = normalize(mul(input.normal, modelMatrix));
@@ -58,6 +62,7 @@ struct PS_OUTPUT
 {
     float4 color : SV_Target0;
     float4 normal : SV_Target1;
+    float4 world : SV_Target2;
 };
 
 PS_OUTPUT PSMain(VertexOutput input)
@@ -67,5 +72,6 @@ PS_OUTPUT PSMain(VertexOutput input)
     PS_OUTPUT output;
     output.color = colorSample;
     output.normal = float4(input.normal.xyz, 1.0);
+    output.world = float4(input.worldpos.xyz, 1.0);
     return output;
 }

@@ -99,3 +99,8 @@ alc::mat4 CCamera::GetViewMatrix()
 
     return viewMatrix;
 }
+
+alc::vec3& CCamera::GetPosition()
+{
+    return position;
+}

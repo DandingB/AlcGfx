@@ -46,6 +46,7 @@ Vertex2D quad[] = {
 };
 
 float g_Time = 0.f;
+float g_TimeOfDay = 0.f;
 
 class GameApp : public Application
 {
@@ -54,6 +55,7 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> depthBuffer;
     std::unique_ptr<AlcTexture> gBuffer_Albedo;
     std::unique_ptr<AlcTexture> gBuffer_Normal;
+    std::unique_ptr<AlcTexture> gBuffer_WorldPos;
 
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
@@ -90,7 +92,7 @@ public:
 
     void Rotate(float value)
     {
-        rot += value;
+        g_TimeOfDay += value;
     }
 
     void Initialize() override
@@ -107,8 +109,8 @@ public:
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveLeftRight", InputCode::A, -1.0);
 
         InputManager::Get().m_AxisMappings.AddAxisMapping("Rotate");
-        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::R, 1.0);
-        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::F, -1.0);
+        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::R, 0.3);
+        InputManager::Get().m_AxisMappings.AddAxisSource("Rotate", InputCode::F, -0.3);
 
         InputManager::Get().m_AxisMappings.AddAxisMapping("LookX");
         InputManager::Get().m_AxisMappings.AddAxisMapping("LookY");
@@ -137,6 +139,8 @@ public:
             {
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 2 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
             pipelineDesc.renderTargetFormats =
             {
@@ -170,6 +174,8 @@ public:
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
                 AlcPixelFormat::R16G16B16A16_Float,
+                AlcPixelFormat::R32G32B32A32_Float,
+
             };
             pipelineDesc.depthStencil = true;
             pipelineDesc.vertexShader = &vs1;
@@ -196,14 +202,15 @@ public:
             pipelineDesc.bindingLayout =
             {
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
             };
             pipelineDesc.renderTargetFormats =
             {
                 AlcPixelFormat::R8G8B8A8_UNORM,
                 AlcPixelFormat::R16G16B16A16_Float,
+                AlcPixelFormat::R32G32B32A32_Float,
             };
             pipelineDesc.depthStencil = true;
             pipelineDesc.vertexShader = &vs1;
@@ -318,13 +325,24 @@ public:
 
         //pose[15].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
 
+        OutputDebugString(std::to_wstring(camera.GetPosition().x).c_str());
+        OutputDebugString(L"\n");
+
 
         SetAnimation(g_Time, astronautIdle, pose);
 
         std::vector<alc::mat4> m_GlobalBoneTransforms;
         CalculateGlobalBoneTransforms(astronautMesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
 
-    
+        float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
+        float fov = 90.f * (M_PI / 180.0f);
+        float nearZ = 0.1f;
+        float farZ = 100.0f;
+
+        alc::mat4 View = camera.GetViewMatrix();
+        alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
+
+
         int frame = device->BeginFrame();
 
         memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
@@ -345,12 +363,14 @@ public:
         {
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
             cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+            cmdBuffer2->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
              AlcCommandBuffer::RenderPassOptions options = 
              {
                  { 
                      gBuffer_Albedo.get(),
                      gBuffer_Normal.get(),
+                     gBuffer_WorldPos.get(),
                  },
                  depthBuffer.get(),
                  true
@@ -358,8 +378,9 @@ public:
 
             cmdBuffer2->BeginRenderPass(options);
 
+
             {
-                alc::mat4 translationMatrix = alc::translate({ 0, 0,-2.0 });
+                alc::mat4 translationMatrix = alc::translate({ 0, 0,rot*1000 });
 
                 float angleInDegrees = g_Time / 2.f * 45.f;
                 float angleInRadians = angleInDegrees * M_PI / 180.0f;
@@ -367,24 +388,18 @@ public:
                 alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
                 alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
-                float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
-                float fov = 90.f * (M_PI / 180.0f);
-                float nearZ = 0.1f;
-                float farZ = 100.0f;
-
-                alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
                 struct TransformationData {
                     alc::mat4 modelMatrix;
                     alc::mat4 viewMatrix;
                     alc::mat4 perspectiveMatrix;
-                } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
+                } transformationData = { modelMatrix, View, Proj };
 
                 cmdBuffer2->SetGraphicsPipeline(pipelineStateSkinned.get());
                 cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-                cmdBuffer2->BindDynamicBuffer(3, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
-                cmdBuffer2->BindTexture(1, texture1.get());
-                cmdBuffer2->BindTexture(2, texture2.get());
+                cmdBuffer2->BindDynamicBuffer(1, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
+                cmdBuffer2->BindTexture(2, texture1.get());
+                cmdBuffer2->BindTexture(3, texture2.get());
                 astronautMesh->DrawMesh(cmdBuffer2);
             }
 
@@ -397,18 +412,11 @@ public:
                 alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
                 alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
-                float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
-                float fov = 90.f * (M_PI / 180.0f);
-                float nearZ = 0.1f;
-                float farZ = 100.0f;
-
-                alc::mat4 perspectiveMatrix = alc::perspective(fov, aspectRatio, nearZ, farZ);
-
                 struct TransformationData {
                     alc::mat4 modelMatrix;
                     alc::mat4 viewMatrix;
                     alc::mat4 perspectiveMatrix;
-                } transformationData = { modelMatrix, camera.GetViewMatrix(), perspectiveMatrix };
+                } transformationData = { modelMatrix, View, Proj };
 
                 cmdBuffer2->SetGraphicsPipeline(pipelineStateStatic.get());
                 cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
@@ -418,6 +426,7 @@ public:
 
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
             cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+            cmdBuffer2->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         }
 
          AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
@@ -434,6 +443,20 @@ public:
 
              cmdBuffer3->BindTexture(0, gBuffer_Albedo.get());
              cmdBuffer3->BindTexture(1, gBuffer_Normal.get());
+             cmdBuffer3->BindTexture(2, gBuffer_WorldPos.get());
+
+             float fov2 = 90.f;
+
+             struct Data {
+                 alc::vec3 cameraPos;
+                 float _pad;
+                 alc::mat4 invView;
+                 alc::mat4 invProj;
+             //} data = { camera.GetPosition(), 0.f, View, fov2};
+             } data = { camera.GetPosition(), g_TimeOfDay, alc::transpose(alc::inverse(View)),alc::transpose(alc::inverse(Proj))};
+
+             cmdBuffer3->BindDynamicBuffer(3, sizeof(Data), &data);
+
              cmdBuffer3->BindVertexBuffer(fullscreenQuad.get());
              cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
 
@@ -464,6 +487,7 @@ public:
             depthBuffer.reset();
             gBuffer_Albedo.reset();
             gBuffer_Normal.reset();
+            gBuffer_WorldPos.reset();
      
             CreateRenderTargets(width, height);
         }
@@ -517,6 +541,21 @@ public:
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
             desc.access = Private;
             gBuffer_Normal = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+        }
+
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.width = width;
+            desc.height = height;
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
+            desc.access = Private;
+            gBuffer_WorldPos = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
     }
 };

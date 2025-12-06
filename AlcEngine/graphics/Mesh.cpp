@@ -11,9 +11,10 @@ AlcMeshSubset::~AlcMeshSubset()
 	delete m_IndexBuffer;
 }
 
-AlcMesh::AlcMesh(std::vector<AlcMeshSubset> subsets)
-	: m_MeshSubsets(std::move(subsets))
+AlcMesh::AlcMesh(std::vector<AlcMeshSubset> subsets, AlcVertexType type)
 {
+	m_MeshSubsets = std::move(subsets);
+	m_Type = type;
 }
 
 AlcMesh::~AlcMesh()
@@ -31,8 +32,9 @@ void AlcMesh::DrawMesh(AlcCommandBuffer* commandBuffer)
 }
 
 AlcMeshSkinned::AlcMeshSkinned(std::vector<AlcMeshSubset> subsets, AlcSkeleton skeleton)
-	: AlcMesh(std::move(subsets)), m_Skeleton(std::move(skeleton))
+	: AlcMesh(std::move(subsets), AlcVertexType::Mesh_Skinned)
 {
+	m_Skeleton = std::move(skeleton);
 }
 
 AlcMeshSkinned::~AlcMeshSkinned()

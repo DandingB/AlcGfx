@@ -6,6 +6,13 @@
 
 #include <vector>
 
+enum class AlcVertexType
+{
+	Mesh_Static,
+	Mesh_Skinned,
+	Mesh_Custom,
+};
+
 struct AlcVertex
 {
 	alc::vec3 position;
@@ -45,13 +52,16 @@ private:
 class AlcMesh : public AlcResource
 {
 public:
-	AlcMesh(std::vector<AlcMeshSubset> subsets);
+	AlcMesh(std::vector<AlcMeshSubset> subsets, AlcVertexType type = AlcVertexType::Mesh_Static);
 	~AlcMesh();
 
 	void DrawMesh(AlcCommandBuffer* commandBuffer);
 
+	inline AlcVertexType GetVertexType() { return m_Type; }
+
 private:
 	std::vector<AlcMeshSubset> m_MeshSubsets;
+	AlcVertexType m_Type;
 };
 
 

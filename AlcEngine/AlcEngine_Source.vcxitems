@@ -18,6 +18,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)animation\Skeleton.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)application\Application.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Material.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)platform\Platform_win.cpp" />
@@ -32,6 +33,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12helper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Material.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxApiBase.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Texture.h" />
