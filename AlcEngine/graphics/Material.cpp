@@ -1,7 +1,35 @@
 #include "Material.h"
 
-AlcMaterial::AlcMaterial(AlcShader* pixelShader, AlcGraphicsDevice* device)
+const AlcBindingLayout vertexBindingLayout = 
 {
+    { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 }, // MVP matricies
+};
+
+
+AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTextures, std::vector<ParamDesc> parameters, AlcGraphicsDevice* device)
+{
+    m_ConstantTextureReferences = constantTextures;
+    m_Parameters = parameters;
+
+    AlcBindingLayout bindings = vertexBindingLayout;
+
+    // Pixel shader registers only
+    uint32_t textureRegisterCount = 0;
+    uint32_t bufferRegisterCount = 0;
+
+    for (int i = 0; i < m_ConstantTextureReferences.size(); i++)
+    {
+        bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount });
+    }
+
+    for (uint32_t i = 0; i < m_Parameters.size(); i++)
+    {
+        if (m_Parameters[i].type == ParamType::Texture)
+            bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount });
+        else if (m_Parameters[i].type == ParamType::Buffer)
+            bindings.push_back({ AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, bufferRegisterCount });
+    }
+
     AlcRenderTargets renderTargets =
     {
         AlcPixelFormat::R8G8B8A8_UNORM,
@@ -19,11 +47,7 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, AlcGraphicsDevice* device)
             { "NORMAL", Float3 },
             { "TANGENT", Float3 },
         };
-        pipelineDesc.bindingLayout =
-        {
-            { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 }, // MVP matricies
-            { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 }, // Texture 0
-        };
+        pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargetFormats = renderTargets;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
@@ -44,13 +68,7 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, AlcGraphicsDevice* device)
             { "BONEINDEX", Int4 },
             { "BONEWEIGHTS", Float4 },
         };
-        pipelineDesc.bindingLayout =
-        {
-            { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 }, // MVP matricies
-            { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 }, // Bone matricies
-            { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 }, // Texture 0
-            { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 }, // Texture 1
-        };
+        pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargetFormats = renderTargets;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
@@ -78,6 +96,16 @@ void AlcMaterial::BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vert
         break;
     }
 
+    size_t bindingIndex = vertexBindingLayout.size();
+
+    // Bind constant texture references
+    for (AlcUUID& textureId : m_ConstantTextureReferences)
+    {
+        AlcTexture* texture = (AlcTexture*)AlcResourceManager::GetResource(textureId);
+        commandList->BindTexture(bindingIndex, texture);
+
+        bindingIndex++;
+    }
 }
 
 AlcMaterialInstance::AlcMaterialInstance(AlcUUID parentMaterial)
@@ -87,4 +115,47 @@ AlcMaterialInstance::AlcMaterialInstance(AlcUUID parentMaterial)
 
 AlcMaterialInstance::~AlcMaterialInstance()
 {
+}
+
+void AlcMaterialInstance::BindResources(AlcCommandBuffer* commandList)
+{
+    AlcMaterial* parentMaterial = (AlcMaterial*)AlcResourceManager::GetResource(m_ParentMaterial);
+    
+    std::vector<ParamDesc>& parameters = parentMaterial->GetParameters();
+
+    // Bind parameter textures/data
+    uint32_t bindingIndex = parentMaterial->GetStartBindingIndex();
+    for (uint32_t i = 0; i < parameters.size(); i++)
+    {
+        ParamDesc& param = parameters[i];
+        ParamValue& value = m_ParameterValues[i];
+        if (param.type == ParamType::Texture)
+        {
+            AlcTexture* texture = (AlcTexture*)AlcResourceManager::GetResource(value.textureId);
+
+            commandList->BindTexture(bindingIndex, texture);
+        }
+        else if (param.type == ParamType::Buffer)
+        {
+            ParamData& data = value.dataPtr;
+
+            commandList->BindDynamicBuffer(bindingIndex, data.size, data.ptr);
+        }
+
+        bindingIndex++;
+    }
+}
+
+void AlcMaterialInstance::AddTexture(AlcUUID texture)
+{
+    ParamValue value = {};
+    value.textureId = texture;
+    m_ParameterValues.push_back(value);
+}
+
+void AlcMaterialInstance::AddData(void* data, size_t size)
+{
+    ParamValue value = {};
+    value.dataPtr = { data, size };
+    m_ParameterValues.push_back(value);
 }

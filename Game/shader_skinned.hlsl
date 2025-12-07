@@ -24,13 +24,9 @@ cbuffer TransformationData : register(b0)
     float4x4 modelMatrix;
     float4x4 viewMatrix;
     float4x4 perspectiveMatrix;
-};
-
-cbuffer BoneBuffer : register(b1)
-{
+    
     float4x4 Bone[128];
 };
-
 // Vertex shader -------------------------------------------------------
 
 VertexOutput VSMain(VertexInput input)
@@ -72,7 +68,6 @@ VertexOutput VSMain(VertexInput input)
 // Pixel shader --------------------------------------------------------
 
 Texture2D<float4> colorTexture : register(t0);
-Texture2D<float4> computeTexture : register(t1);
 SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
 
 struct PS_OUTPUT
@@ -85,7 +80,6 @@ struct PS_OUTPUT
 PS_OUTPUT PSMain(VertexOutput input)
 {
     float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-    float4 computeSample = computeTexture.Sample(textureSampler, input.texcoord);
 
     PS_OUTPUT output;
     output.color = colorSample;

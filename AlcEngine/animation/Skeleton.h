@@ -37,4 +37,4 @@ typedef std::vector<AlcBone>           AlcSkeleton;
 typedef std::vector<AlcBoneTransform>  AlcSkeletonPose;
 
 /* Calculate the bone transform matricies based on a skeleton pose */
-void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose, std::vector<alc::mat4>& global_transforms);
+void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose, alc::mat4* global_transforms);

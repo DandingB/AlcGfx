@@ -1,8 +1,7 @@
 #include "Skeleton.h"
 
-void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose, std::vector<alc::mat4>& global_transforms)
+void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose, alc::mat4* global_transforms)
 {
-    global_transforms.resize(skeleton.size());
 
     for (uint32_t i = 0; i < skeleton.size(); i++)
     {

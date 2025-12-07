@@ -1,6 +1,7 @@
 #include "application/Application.h"
 #include "platform/Platform.h"
 #include "graphics/GfxApiBase.h"
+#include "graphics/Material.h"
 #include "input/InputManager.h"
 #include "math/math.h"
 #include "system/FileSystem.h"
@@ -69,6 +70,10 @@ class GameApp : public Application
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
 
+    AlcUUID material1Id;
+    AlcMaterial* material1;
+    AlcMaterialInstance* materialInstance1;
+    AlcMaterialInstance* materialInstance2;
 
     AlcUUID mesh_Astronaut;
     AlcUUID mesh_MarsGround;
@@ -234,6 +239,8 @@ public:
             computePipelineState = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
         }
 
+
+
         fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
@@ -302,6 +309,32 @@ public:
             LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", &temp, &tex_MarsGround, device.get());
             AlcResourceManager::AddResource(tex_MarsGround, temp);
         }
+
+
+
+        {
+            AlcShader ps1("_BUILD/shader_skinnedPS.shaderbin");
+            std::vector<AlcUUID> constantTextures;
+            std::vector<ParamDesc> parameters = 
+            {
+                { "Tex_Albedo", ParamType::Texture }
+            };
+            material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
+            material1Id = AlcUUID();
+            AlcResourceManager::AddResource(material1Id, material1);
+        }
+        {
+
+            materialInstance1 = new AlcMaterialInstance(material1Id);
+            materialInstance1->AddTexture(tex_Astronaut);
+        }
+        {
+
+            materialInstance2 = new AlcMaterialInstance(material1Id);
+            materialInstance2->AddTexture(tex_MarsGround);
+        }
+
+
 
         {
             AlcTextureDesc desc;
@@ -389,6 +422,8 @@ public:
                     alc::mat4 modelMatrix;
                     alc::mat4 viewMatrix;
                     alc::mat4 perspectiveMatrix;
+
+                    alc::mat4 bones[128];
                 } transformationData = { modelMatrix, View, Proj };
 
                 AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
@@ -398,14 +433,14 @@ public:
                 if (g_Time > anim->DurationInSeconds())
                     g_Time = 0;
 
-                std::vector<alc::mat4> m_GlobalBoneTransforms;
-                CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
+                CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
 
-                cmdBuffer2->SetGraphicsPipeline(pipelineStateSkinned.get());
-                cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-                cmdBuffer2->BindDynamicBuffer(1, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
-                cmdBuffer2->BindTexture(2, (AlcTexture*)AlcResourceManager::GetResource(tex_Astronaut));
-                cmdBuffer2->BindTexture(3, texture2.get());
+                material1->BindMaterial(cmdBuffer2, mesh->GetVertexType());
+                materialInstance1->BindResources(cmdBuffer2);
+
+                cmdBuffer2->BindDynamicBuffer(0, sizeof(alc::mat4) * (3 + mesh->GetSkeleton().size()), &transformationData);
+                
+
                 mesh->DrawMesh(cmdBuffer2);
             }
 
@@ -426,9 +461,11 @@ public:
 
                 AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
 
-                cmdBuffer2->SetGraphicsPipeline(pipelineStateStatic.get());
+                material1->BindMaterial(cmdBuffer2, mesh->GetVertexType());
+                materialInstance2->BindResources(cmdBuffer2);
+
                 cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-                cmdBuffer2->BindTexture(1, (AlcTexture*)AlcResourceManager::GetResource(tex_MarsGround));
+
                 mesh->DrawMesh(cmdBuffer2);
             }
 

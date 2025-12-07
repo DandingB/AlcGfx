@@ -3,10 +3,12 @@
 #include "graphics/GfxApiBase.h"
 #include "graphics/Mesh.h"
 
+#include <variant>
+
 enum class ParamType
 {
-	Texture,
-	Buffer,
+	Texture, // ParamData is a AlcUUID to a texture
+	Buffer,	 // ParamData is data
 };
 
 struct ParamDesc
@@ -15,18 +17,33 @@ struct ParamDesc
 	ParamType type;
 };
 
+struct ParamData
+{
+	void*  ptr;
+	size_t size;
+};
+
+union ParamValue
+{
+	AlcUUID textureId;
+	ParamData dataPtr;
+};
+
+
 class AlcMaterial : public AlcResource
 {
 public:
-	AlcMaterial(AlcShader* pixelShader, AlcGraphicsDevice* device);
+	AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTextures, std::vector<ParamDesc> parameters, AlcGraphicsDevice* device);
 	~AlcMaterial();
 
 	void BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vertexType);
 
+	inline std::vector<ParamDesc>& GetParameters() { return m_Parameters; }
+	inline uint32_t GetStartBindingIndex() { return 1 + m_ConstantTextureReferences.size(); }
+
 private:
 	std::vector<AlcUUID> m_ConstantTextureReferences;
 	std::vector<ParamDesc> m_Parameters;
-
 	std::unique_ptr<AlcPipelineState> m_StaticPipelineState;
 	std::unique_ptr<AlcPipelineState> m_SkinnedPipelineState;
 };
@@ -37,6 +54,12 @@ public:
 	AlcMaterialInstance(AlcUUID parentMaterial);
 	~AlcMaterialInstance();
 
+	void BindResources(AlcCommandBuffer* commandList);
+
+	void AddTexture(AlcUUID texture);
+	void AddData(void* data, size_t size);
+
 private:
 	AlcUUID m_ParentMaterial;
+	std::vector<ParamValue> m_ParameterValues;
 };
