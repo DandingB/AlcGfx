@@ -1,3 +1,7 @@
+#define GAMMA 2.2f
+#define PI 3.14159265359
+
+
 struct VertexInput
 {
     float2 position : POSITION;
@@ -33,16 +37,16 @@ VertexOutput VSMain(VertexInput input)
 #define PLANET_RADIUS      3389e3
 #define ATMOS_RADIUS       3485e3   // ~96km
 // scattering coeffs
-#define RAY_BETA float3(5.5e-6, 13.0e-6, 22.4e-6) /* rayleigh, affects the color of the sky */
-#define MIE_BETA float3(21e-6,21e-6,21e-6) /* mie, affects the color of the blob around the sun */
+#define RAY_BETA float3(2.2e-6, 3.5e-6, 4.6e-6) /* rayleigh, affects the color of the sky */
+#define MIE_BETA float3(3.2e-5, 2.8e-5, 2.2e-5) /* mie, affects the color of the blob around the sun */
 #define AMBIENT_BETA float3(0.0,0.0,0.0) /* ambient, affects the scattering color when there is no lighting from the sun */
-#define ABSORPTION_BETA float3(2.04e-5, 4.97e-5, 1.95e-6) /* what color gets absorbed by the atmosphere (Due to things like ozone) */
-#define MIE_DIR 0.7 /* mie scattering direction, or how big the blob around the sun is */
+#define ABSORPTION_BETA float3(4.2e-5, 2.4e-5, 0.9e-5) /* what color gets absorbed by the atmosphere (Due to things like ozone) */
+#define MIE_DIR 0.9 /* mie scattering direction, or how big the blob around the sun is */
 // and the heights (how far to go up before the scattering has no effect)
-#define HEIGHT_RAY 8e3 /* rayleigh height */
-#define HEIGHT_MIE 1.2e3 /* and mie */
-#define HEIGHT_ABSORPTION 30e3 /* at what height the absorption is at it's maximum */
-#define ABSORPTION_FALLOFF 4e3 /* how much the absorption decreases the further away it gets from the maximum height */
+#define HEIGHT_RAY 9e3 /* rayleigh height */
+#define HEIGHT_MIE 4e3 /* and mie */
+#define HEIGHT_ABSORPTION 17e3 /* at what height the absorption is at it's maximum */
+#define ABSORPTION_FALLOFF 5e3 /* how much the absorption decreases the further away it gets from the maximum height */
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
 #define PRIMARY_STEPS 32 /* primary steps, affects quality the most */
@@ -244,8 +248,104 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
     return raydir;
 }
 
-#define GAMMA 2.2f
-#define PI 3.14159265359
+float SampleFogDensity(float3 posWS)
+{
+    float FogStartHeight = 0.0;
+    float FogBaseDensity = 0.001;
+    float FogHeightFalloff = 0.2;
+    
+    float height = posWS.y - FogStartHeight;
+    // Positive falloff makes density drop with height
+    float density = FogBaseDensity * exp(-height * FogHeightFalloff);
+    // Clamp to avoid negatives or crazy high values
+    return max(density, 0.0);
+}
+
+float PhaseHG(float mu, float g)
+{
+    float g2 = g * g;
+    float denom = 1.0f + g2 - 2.0f * g * mu;
+    return (1.0f - g2) / (4.0f * PI * pow(denom, 1.5f));
+}
+
+struct FogResult
+{
+    float3 fogColor;
+    float transmittance;
+};
+
+FogResult ComputeFog(float3 rayOrigin, float3 rayDir, float maxDist, float3 lightDir, float3 DirLightColor, float3 FogAlbedo)
+{
+    const int NumSteps = 64; // tune for quality/perf
+    float stepSize = maxDist / NumSteps;
+
+    float3 L = 0.0f; // accumulated in-scattered light
+    float T = 1.0f; // transmittance from camera to sample
+
+    // Start at center of first segment (can jitter per-pixel/frame to reduce banding)
+    float t = stepSize * 0.5f;
+
+    [loop]
+    for (int i = 0; i < NumSteps; ++i)
+    {
+        float3 samplePos = rayOrigin + rayDir * t;
+
+        // Height-based density
+        float density = SampleFogDensity(samplePos);
+        if (density > 0.0f)
+        {
+            // Extinction over this segment
+            float sigma_t = density; // extinction coefficient
+            float extinction = sigma_t * stepSize; // optical depth
+
+            // Numerical safety
+            extinction = max(extinction, 0.0f);
+
+            float dT = exp(-extinction); // segment transmittance
+
+            // Lighting
+
+            // In a real impl, you'd check light visibility via shadow map here.
+            float lightVisibility = 1.0f;
+
+            // Radiance from directional light at this point
+            float3 lightRadiance = DirLightColor * lightVisibility;
+
+            // Scattering coefficient (proportional to density * albedo)
+            float3 sigma_s = density * FogAlbedo;
+
+            // Phase function: angle between view direction and light direction
+            float mu = dot(normalize(rayDir), normalize(lightDir));
+            float phase = PhaseHG(mu, 0.4);
+
+            // In-scattered radiance from this segment
+            float3 scatter = sigma_s * lightRadiance * phase * stepSize;
+
+            // Apply current transmittance (how much reaches the camera)
+            L += T * scatter;
+
+            // Update transmittance after this segment
+            T *= dT;
+
+            // Early exit if almost fully opaque
+            if (T < 1e-3f)
+            {
+                T = 0.0f;
+                break;
+            }
+        }
+
+        t += stepSize;
+    }
+
+    FogResult result;
+    result.fogColor = L;
+    result.transmittance = T;
+    return result;
+}
+
+
+
 
 Texture2D<float4> albedo : register(t0);
 Texture2D<float4> normal : register(t1);
@@ -263,8 +363,6 @@ cbuffer data : register(b0)
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
-    
-    
     float3 lightDir = float3(cos(timeofday), sin(timeofday), 0);
     float3 lightColor = float3(1.0, 1.0, 1.0);
 
@@ -285,11 +383,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
     if (worldpos.x == 0.0 && worldpos.y == 0.0 && worldpos.z == 0.0)
     {
-        dist = 1000000000000.0;
+        dist = 1000000000.0;
         
         diffuse = DrawSunDisc(diffuse, raydir, L, dist);
     }
     
+
     
     
     diffuse = calculate_scattering(
@@ -311,6 +410,15 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         PRIMARY_STEPS, // steps in the ray direction
         LIGHT_STEPS // steps in the light direction
     );
+    
+        
+    
+    //FogResult fog = ComputeFog(cameraPosition, raydir, min(1000, dist), L, float3(100, 100, 100), float3(0.678, 0.333, 0.224));
+
+    //// Combine:
+    //// scene attenuated by fog transmittance + in-scattered fog light
+    //diffuse = diffuse * fog.transmittance + fog.fogColor;
+
     
     diffuse *= exp2(1.0);
 

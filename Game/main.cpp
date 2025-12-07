@@ -289,7 +289,7 @@ public:
 
             //device->CopyToTexture(texture1.get(), subresources.data(), subresources.size());
             AlcTexture* temp;
-            LoadTexture("./Game/assets/Astronaut_BaseColor.AlcAsset", temp, device.get());
+            LoadTexture("./Game/assets/BaseColor_1006.AlcAsset", temp, device.get());
             texture1 = std::unique_ptr<AlcTexture>(temp);
         }
 
@@ -335,7 +335,7 @@ public:
         float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
         float fov = 90.f * (M_PI / 180.0f);
         float nearZ = 0.1f;
-        float farZ = 100.0f;
+        float farZ = 100000.0f;
 
         alc::mat4 View = camera.GetViewMatrix();
         alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
@@ -402,7 +402,7 @@ public:
             }
 
             {
-                alc::mat4 translationMatrix = alc::translate({ 0, 0,-2.0 });
+                alc::mat4 translationMatrix = alc::translate({ 0, -1.0,-5.0 });
 
                 float angleInDegrees = g_Time / 2.f * 45.f;
                 float angleInRadians = angleInDegrees * M_PI / 180.0f;

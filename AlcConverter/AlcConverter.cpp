@@ -737,12 +737,12 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
+    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
     //std::vector<AlcBone> skeleton;
     //bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", skeleton);
 
-    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
+    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);
@@ -750,11 +750,11 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    ConvertTexture("C:\\Users\\danie\\Desktop\\tex_u1_v1_diffuse.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
+    //ConvertTexture("C:\\Users\\danie\\Downloads\\Textures\\BaseColor.1006.bmp", "C:\\Users\\danie\\Desktop\\BaseColor_1006.AlcAsset");
 
 
 
-    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
+    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 
