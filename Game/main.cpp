@@ -92,7 +92,8 @@ public:
 
     void Rotate(float value)
     {
-        g_TimeOfDay += value;
+        //g_TimeOfDay += value;
+        rot += value;
     }
 
     void Initialize() override
@@ -325,9 +326,6 @@ public:
 
         //pose[15].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
 
-        OutputDebugString(std::to_wstring(camera.GetPosition().x).c_str());
-        OutputDebugString(L"\n");
-
 
         SetAnimation(g_Time, astronautIdle, pose);
 
@@ -380,7 +378,7 @@ public:
 
 
             {
-                alc::mat4 translationMatrix = alc::translate({ 0, 0,rot*1000 });
+                alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
                 float angleInDegrees = g_Time / 2.f * 45.f;
                 float angleInRadians = angleInDegrees * M_PI / 180.0f;

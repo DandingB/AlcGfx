@@ -151,18 +151,6 @@ void ConvertTexture(std::string infile, std::string outfile)
     fclose(newfile);
 }
 
-void SetVertexBoneData(AlcVertexSkinned& vertex, int boneID, float weight)
-{
-    for (int i = 0; i < 4; ++i)
-    {
-        if (vertex.bones[i] < 0)
-        {
-            vertex.weights[i] = weight;
-            vertex.bones[i] = boneID;
-            break;
-        }
-    }
-}
 
 
 
@@ -234,6 +222,20 @@ void ProcessBoneHierarchy(const aiNode* RootBone, std::vector<AlcBone>& bonelist
     for (uint32_t i = 0; i < RootBone->mNumChildren; i++)
     {
         ProcessBone(RootBone->mChildren[i], currentIndex, bonelist);
+    }
+}
+
+
+void SetVertexBoneData(AlcVertexSkinned& vertex, int boneID, float weight)
+{
+    for (int i = 0; i < 4; ++i)
+    {
+        if (vertex.bones[i] < 0)
+        {
+            vertex.weights[i] = weight;
+            vertex.bones[i] = boneID;
+            break;
+        }
     }
 }
 
