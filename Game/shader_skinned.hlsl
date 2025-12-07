@@ -39,9 +39,9 @@ VertexOutput VSMain(VertexInput input)
     
     float4x4 bone = 0;
     bone += Bone[input.bones[0]] * input.weights[0];
-    bone += Bone[input.bones[1]] * input.weights[1];
-    bone += Bone[input.bones[2]] * input.weights[2];
-    bone += Bone[input.bones[3]] * input.weights[3];
+    if (input.bones[1] >= 0) bone += Bone[input.bones[1]] * input.weights[1];
+    if (input.bones[2] >= 0) bone += Bone[input.bones[2]] * input.weights[2];
+    if (input.bones[3] >= 0) bone += Bone[input.bones[3]] * input.weights[3];
 
     //output.position = mul(input.position, bone);
     //output.normal = mul(input.normal, bone);

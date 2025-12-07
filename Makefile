@@ -29,7 +29,7 @@ FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework Meta
 default: compile
 
 compile:
-	$(CXX) $(FRAMEWORKS) ./Game/main.cpp ./Game/Camera.cpp ./Game/bmp.cpp ./Game/dds.cpp -I./AlcEngine -L"_BUILD" -lAlcEngine -o ./_BUILD/App
+	$(CXX) $(FRAMEWORKS) ./Game/main.cpp ./Game/Camera.cpp -I./AlcEngine -L"_BUILD" -lAlcEngine -o ./_BUILD/App
 
 
 compilelib:
@@ -42,9 +42,11 @@ compilelib:
 	$(CXX) -c AlcEngine/platform/Platform_osx.mm -o ./_TEMP/Platform_osx.o -IAlcEngine
 	$(CXX) -c AlcEngine/graphics/api/Mtl.mm -o ./_TEMP/Mtl.o -IAlcEngine
 	$(CXX) -c AlcEngine/graphics/Mesh.cpp -o ./_TEMP/Mesh.o -IAlcEngine
+	$(CXX) -c AlcEngine/graphics/Material.cpp -o ./_TEMP/Material.o -IAlcEngine
 	$(CXX) -c AlcEngine/resources/UUID.cpp -o ./_TEMP/UUID.o -IAlcEngine
+	$(CXX) -c AlcEngine/resources/ResourceManager.cpp -o ./_TEMP/ResourceManager.o -IAlcEngine
 	$(CXX) -c AlcEngine/system/FileSystem.cpp -o ./_TEMP/FileSystem.o -IAlcEngine
-	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o ./_TEMP/Mesh.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o
 	
 
 compileshaders:

@@ -8,9 +8,6 @@
 
 #define M_PI 3.14159f
 
-#include "bmp.h"
-#include "dds.h"
-
 #include "Camera.h"
 
 #ifdef _WIN32
@@ -61,10 +58,7 @@ class GameApp : public Application
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
-    std::unique_ptr<AlcPipelineState> pipelineStateStatic;
-    std::unique_ptr<AlcPipelineState> pipelineStateSkinned;
 
-    
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
     std::unique_ptr<AlcBuffer>  computeBuffer;
@@ -161,72 +155,7 @@ public:
 
             pipelineState2D = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
-        
-        {
-            AlcShader vs1("_BUILD/shaderVS.shaderbin");
-            AlcShader ps1("_BUILD/shaderPS.shaderbin");
 
-            AlcGraphicsPipelineDesc pipelineDesc = {};
-            pipelineDesc.inputLayout =
-            {
-                { "POSITION", Float3 },
-                { "TEXCOORD", Float2 },
-                { "NORMAL", Float3 },
-                { "TANGENT", Float3 },
-            };
-            pipelineDesc.bindingLayout =
-            {
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-            };
-            pipelineDesc.renderTargetFormats =
-            {
-                AlcPixelFormat::R8G8B8A8_UNORM,
-                AlcPixelFormat::R16G16B16A16_Float,
-                AlcPixelFormat::R32G32B32A32_Float,
-
-            };
-            pipelineDesc.depthStencil = true;
-            pipelineDesc.vertexShader = &vs1;
-            pipelineDesc.pixelShader = &ps1;
-
-            pipelineStateStatic = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
-        }
-
-
-        {
-            AlcShader vs1("_BUILD/shader_skinnedVS.shaderbin");
-            AlcShader ps1("_BUILD/shader_skinnedPS.shaderbin");
-
-            AlcGraphicsPipelineDesc pipelineDesc = {};
-            pipelineDesc.inputLayout =
-            {
-                { "POSITION", Float3 },
-                { "TEXCOORD", Float2 },
-                { "NORMAL", Float3 },
-                { "TANGENT", Float3 },
-                { "BONEINDEX", Int4 },
-                { "BONEWEIGHTS", Float4 },
-            };
-            pipelineDesc.bindingLayout =
-            {
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 0 },
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Vertex, 1 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
-            };
-            pipelineDesc.renderTargetFormats =
-            {
-                AlcPixelFormat::R8G8B8A8_UNORM,
-                AlcPixelFormat::R16G16B16A16_Float,
-                AlcPixelFormat::R32G32B32A32_Float,
-            };
-            pipelineDesc.depthStencil = true;
-            pipelineDesc.vertexShader = &vs1;
-            pipelineDesc.pixelShader = &ps1;
-
-            pipelineStateSkinned = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
-        }
 
         {
             AlcBindingLayout computeBindingLayout =
