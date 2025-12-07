@@ -26,6 +26,7 @@ public:
 private:
 	std::vector<AlcUUID> m_ConstantTextureReferences;
 	std::vector<ParamDesc> m_Parameters;
+
 	std::unique_ptr<AlcPipelineState> m_StaticPipelineState;
 	std::unique_ptr<AlcPipelineState> m_SkinnedPipelineState;
 };

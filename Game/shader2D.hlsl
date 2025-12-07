@@ -391,25 +391,25 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 
     
     
-    diffuse = calculate_scattering(
-        cameraPosition, // the position of the camera
-        raydir, // the camera vector (ray direction of this pixel)
-        dist, // max dist, essentially the scene depth
-        diffuse, // scene color, the color of the current pixel being rendered
-        L, // light direction
-        float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
-        PLANET_POS, // position of the planet
-        PLANET_RADIUS, // radius of the planet in meters
-        ATMOS_RADIUS, // radius of the atmosphere in meters
-        RAY_BETA, // Rayleigh scattering coefficient
-        MIE_BETA, // Mie scattering coefficient
-        AMBIENT_BETA, // ambient scattering, turned off for now
-        MIE_DIR, // Mie preferred scattering direction
-        HEIGHT_RAY, // Rayleigh scale height
-        HEIGHT_MIE, // Mie scale height
-        PRIMARY_STEPS, // steps in the ray direction
-        LIGHT_STEPS // steps in the light direction
-    );
+    //diffuse = calculate_scattering(
+    //    cameraPosition, // the position of the camera
+    //    raydir, // the camera vector (ray direction of this pixel)
+    //    dist, // max dist, essentially the scene depth
+    //    diffuse, // scene color, the color of the current pixel being rendered
+    //    L, // light direction
+    //    float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
+    //    PLANET_POS, // position of the planet
+    //    PLANET_RADIUS, // radius of the planet in meters
+    //    ATMOS_RADIUS, // radius of the atmosphere in meters
+    //    RAY_BETA, // Rayleigh scattering coefficient
+    //    MIE_BETA, // Mie scattering coefficient
+    //    AMBIENT_BETA, // ambient scattering, turned off for now
+    //    MIE_DIR, // Mie preferred scattering direction
+    //    HEIGHT_RAY, // Rayleigh scale height
+    //    HEIGHT_MIE, // Mie scale height
+    //    PRIMARY_STEPS, // steps in the ray direction
+    //    LIGHT_STEPS // steps in the light direction
+    //);
     
         
     

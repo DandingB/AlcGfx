@@ -5,7 +5,7 @@
 #include "math/math.h"
 #include "system/FileSystem.h"
 
-#define M_PI 3.14159
+#define M_PI 3.14159f
 
 #include "bmp.h"
 #include "dds.h"
@@ -69,15 +69,17 @@ class GameApp : public Application
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
 
-    std::unique_ptr<AlcMeshSkinned> astronautMesh;
-    std::unique_ptr<AlcTexture> texture1;
 
-    std::unique_ptr<AlcMesh> marsGroundMesh;
-    std::unique_ptr<AlcTexture> mars_ground_diffuse;
+    AlcUUID mesh_Astronaut;
+    AlcUUID mesh_MarsGround;
+
+    AlcUUID tex_Astronaut;
+    AlcUUID tex_MarsGround;
+
+    AlcUUID anim_AstronautIdle;
 
     AlcSkeletonPose pose;
 
-    AlcAnimation astronautIdle;
 
     CCamera camera;
     InputComponent inputComponent;
@@ -123,8 +125,9 @@ public:
 
         camera.SetupInput();
 
-
         inputComponent.BindAxis("Rotate", std::bind(&GameApp::Rotate, this, std::placeholders::_1));
+
+        CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
         {
             AlcShader vs1("_BUILD/shader2DVS.shaderbin");
@@ -237,23 +240,24 @@ public:
         computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, Shared}));
 
         {
-            AlcMeshSkinned* tempMesh;
-            LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", tempMesh, device.get());
-            astronautMesh = std::unique_ptr<AlcMeshSkinned>(tempMesh);
+            AlcMeshSkinned* temp;
+            LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", &temp, &mesh_Astronaut, device.get());
+            AlcResourceManager::AddResource(mesh_Astronaut, temp);
+            pose.resize(temp->GetSkeleton().size());
         }
-
-        LoadAnimation("./Game/assets/Astronaut_AnimIdle.AlcAsset", astronautIdle);
-
-        pose.resize(astronautMesh->GetSkeleton().size());
-
         {
-            AlcMesh* tempMesh;
-            LoadMesh("./Game/assets/mars_ground.AlcAsset", tempMesh, device.get());
-            marsGroundMesh = std::unique_ptr<AlcMesh>(tempMesh);
+            AlcMesh* temp;
+            LoadMesh("./Game/assets/mars_ground.AlcAsset", &temp, &mesh_MarsGround, device.get());
+            AlcResourceManager::AddResource(mesh_MarsGround, temp);
+        }
+        {
+            AlcAnimation* temp;
+            LoadAnimation("./Game/assets/Astronaut_AnimIdle.AlcAsset", &temp, &anim_AstronautIdle);
+            AlcResourceManager::AddResource(anim_AstronautIdle, temp);
         }
 
 
-        CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
+        
 
         {
             //DDSImage img;
@@ -289,14 +293,14 @@ public:
 
             //device->CopyToTexture(texture1.get(), subresources.data(), subresources.size());
             AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor_1006.AlcAsset", temp, device.get());
-            texture1 = std::unique_ptr<AlcTexture>(temp);
+            LoadTexture("./Game/assets/BaseColor_1006.AlcAsset", &temp, &tex_Astronaut, device.get());
+            AlcResourceManager::AddResource(tex_Astronaut, temp);
         }
 
         {
             AlcTexture* temp;
-            LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", temp, device.get());
-            mars_ground_diffuse = std::unique_ptr<AlcTexture>(temp);
+            LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", &temp, &tex_MarsGround, device.get());
+            AlcResourceManager::AddResource(tex_MarsGround, temp);
         }
 
         {
@@ -325,12 +329,6 @@ public:
         InputManager::Get().Update(delta);
 
         //pose[15].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
-
-
-        SetAnimation(g_Time, astronautIdle, pose);
-
-        std::vector<alc::mat4> m_GlobalBoneTransforms;
-        CalculateGlobalBoneTransforms(astronautMesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
 
         float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
         float fov = 90.f * (M_PI / 180.0f);
@@ -393,12 +391,22 @@ public:
                     alc::mat4 perspectiveMatrix;
                 } transformationData = { modelMatrix, View, Proj };
 
+                AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
+                AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
+                SetAnimation(g_Time, anim, pose);
+
+                if (g_Time > anim->DurationInSeconds())
+                    g_Time = 0;
+
+                std::vector<alc::mat4> m_GlobalBoneTransforms;
+                CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, m_GlobalBoneTransforms);
+
                 cmdBuffer2->SetGraphicsPipeline(pipelineStateSkinned.get());
                 cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
                 cmdBuffer2->BindDynamicBuffer(1, m_GlobalBoneTransforms.size() * sizeof(alc::mat4), m_GlobalBoneTransforms.data());
-                cmdBuffer2->BindTexture(2, texture1.get());
+                cmdBuffer2->BindTexture(2, (AlcTexture*)AlcResourceManager::GetResource(tex_Astronaut));
                 cmdBuffer2->BindTexture(3, texture2.get());
-                astronautMesh->DrawMesh(cmdBuffer2);
+                mesh->DrawMesh(cmdBuffer2);
             }
 
             {
@@ -416,10 +424,12 @@ public:
                     alc::mat4 perspectiveMatrix;
                 } transformationData = { modelMatrix, View, Proj };
 
+                AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
+
                 cmdBuffer2->SetGraphicsPipeline(pipelineStateStatic.get());
                 cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-                cmdBuffer2->BindTexture(1, mars_ground_diffuse.get());
-                marsGroundMesh->DrawMesh(cmdBuffer2);
+                cmdBuffer2->BindTexture(1, (AlcTexture*)AlcResourceManager::GetResource(tex_MarsGround));
+                mesh->DrawMesh(cmdBuffer2);
             }
 
             cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
@@ -469,8 +479,7 @@ public:
 #endif
 
         g_Time += delta;
-        if (g_Time > astronautIdle.m_Duration / astronautIdle.m_Rate)
-            g_Time = 0;
+
     }
 
     void OnResize(uint32_t width, uint32_t height) override
@@ -494,6 +503,8 @@ public:
     void OnClosing() override
     {
         device->WaitIdle();
+
+        AlcResourceManager::Clean();
     }
 
     void CreateRenderTargets(uint32_t width, uint32_t height)

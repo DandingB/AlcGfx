@@ -1,6 +1,6 @@
 #include "FileSystem.h"
 
-bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* device)
+bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -9,6 +9,9 @@ bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* devic
 
     if (header.magic != 0x31434C41 || header.type != AlcFileType::MESH)
         return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
 
     AlcFileMeshHeader meshHeader;
     fread(&meshHeader, sizeof(AlcFileMeshHeader), 1, file);
@@ -46,13 +49,13 @@ bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* devic
         meshSubsets.emplace_back( vertexBuffer, indexBuffer, fileheader.m_IndexCount );
     }
 
-    out_mesh = new AlcMesh(std::move(meshSubsets));
+    *out_mesh = new AlcMesh(std::move(meshSubsets));
 
     fclose(file);
     return true;
 }
 
-bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphicsDevice* device)
+bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -61,6 +64,9 @@ bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphic
 
     if (header.magic != 0x31434C41 || header.type != AlcFileType::SKINNED_MESH)
         return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
 
     // Init header
     AlcFileMeshHeader meshHeader;
@@ -121,14 +127,14 @@ bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphic
     }
 
 
-    out_mesh = new AlcMeshSkinned(std::move(meshSubsets), std::move(skeleton));
+    *out_mesh = new AlcMeshSkinned(std::move(meshSubsets), std::move(skeleton));
 
     fclose(file);
     return true;
 
 }
 
-bool LoadAnimation(std::string filename, AlcAnimation& out_anim)
+bool LoadAnimation(std::string filename, AlcAnimation** out_anim, AlcUUID* out_uuid)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -138,11 +144,16 @@ bool LoadAnimation(std::string filename, AlcAnimation& out_anim)
     if (header.magic != 0x31434C41 || header.type != AlcFileType::ANIMATION)
         return false;
 
+    if (out_uuid)
+        *out_uuid = header.uuid;
+
+    AlcAnimation* anim = new AlcAnimation;
+
     AlcFileAnimation_Header animationHeader;
     fread(&animationHeader, sizeof(AlcFileAnimation_Header), 1, file);
 
-    out_anim.m_Duration = animationHeader.duration;
-    out_anim.m_Rate = animationHeader.rate;
+    anim->m_Duration = animationHeader.duration;
+    anim->m_Rate = animationHeader.rate;
 
     for (uint32_t i = 0; i < animationHeader.numChannels; i++)
     {
@@ -177,14 +188,16 @@ bool LoadAnimation(std::string filename, AlcAnimation& out_anim)
         for (AlcFileAnimKey& key : scaleKeys)
             channel.m_ScalingKeys.push_back({ key.time, {key.x, key.y, key.z} });
 
-        out_anim.m_Channels.push_back(channel);
+        anim->m_Channels.push_back(channel);
     }
+
+    *out_anim = anim;
 
     fclose(file);
     return true;
 }
 
-bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton)
+bool LoadSkeleton(std::string filename, AlcSkeleton* out_skeleton, AlcUUID* out_uuid)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -193,6 +206,9 @@ bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton)
 
     if (header.magic != 0x31434C41 || header.type != AlcFileType::SKINNED_MESH)
         return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
 
     // Init header
     AlcFileMeshHeader meshHeader;
@@ -227,14 +243,14 @@ bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton)
         fread(&bone.m_OffsetMatrixLocal, sizeof(alc::mat4), 1, file);
         fread(&bone.m_Parent, sizeof(int), 1, file);
 
-        out_skeleton.push_back(bone);
+        (*out_skeleton).push_back(bone);
     }
 
     fclose(file);
     return true;
 }
 
-bool LoadTexture(std::string filename, AlcTexture*& out_tex, AlcGraphicsDevice* device)
+bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, AlcGraphicsDevice* device)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -243,6 +259,9 @@ bool LoadTexture(std::string filename, AlcTexture*& out_tex, AlcGraphicsDevice* 
 
     if (header.magic != 0x31434C41 || header.type != AlcFileType::TEXTURE)
         return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
 
     // Init header
     AlcFileTextureHeader textureHeader;
@@ -266,14 +285,14 @@ bool LoadTexture(std::string filename, AlcTexture*& out_tex, AlcGraphicsDevice* 
     desc.mipmapLevelCount = 1;
     desc.usage = AlcTextureUsage::ShaderRead;
     desc.access = Private;
-    out_tex = device->CreateTexture(desc);
+    *out_tex = device->CreateTexture(desc);
 
     AlcTextureData subresources;
     subresources.pData = data.data();
     subresources.rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, desc.width);
     subresources.slicePitch = subresources.rowPitch * desc.width;
 
-    device->CopyToTexture(out_tex, &subresources, 1);
+    device->CopyToTexture(*out_tex, &subresources, 1);
 
     return true;
 }

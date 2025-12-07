@@ -3,8 +3,8 @@
 #include "graphics/Texture.h"
 #include "animation/Animation.h"
 
-bool LoadMesh(std::string filename, AlcMesh*& out_mesh, AlcGraphicsDevice* device);
-bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned*& out_mesh, AlcGraphicsDevice* device);
-bool LoadAnimation(std::string filename, AlcAnimation& out_anim);
-bool LoadSkeleton(std::string filename, AlcSkeleton& out_skeleton);
-bool LoadTexture(std::string filename, AlcTexture*& out_tex, AlcGraphicsDevice* device);
+bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device);
+bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device);
+bool LoadAnimation(std::string filename, AlcAnimation** out_anim, AlcUUID* out_uuid);
+bool LoadSkeleton(std::string filename, AlcSkeleton* out_skeleton, AlcUUID* out_uuid);
+bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, AlcGraphicsDevice* device);

@@ -3,6 +3,7 @@
 
 #include <unordered_map>
 #include <string>
+#include <atomic>
 
 enum class AlcResourceType
 {
@@ -15,11 +16,13 @@ enum class AlcResourceType
 	Animation,
 };
 
+
 class AlcResource
 {
 public:
-	AlcResourceType m_Type = AlcResourceType::None;
-	std::string m_Filename;
+	AlcResourceType   m_Type = AlcResourceType::None;
+	std::atomic_bool  m_Available;
+	std::string		  m_Filename;
 
 public:
 	virtual ~AlcResource() = default;

@@ -6,6 +6,8 @@
 #include <iterator>
 #include <cassert>
 
+#include "resources/ResourceManager.h"
+
 class AlcShader;
 
 enum class AlcPixelFormat
@@ -186,7 +188,7 @@ private:
     std::vector<char> m_Bytes;
 };
 
-class AlcTexture
+class AlcTexture : public AlcResource
 {
 public:
     virtual ~AlcTexture() = default;

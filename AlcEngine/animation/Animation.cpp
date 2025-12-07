@@ -39,7 +39,13 @@ int AlcAnimChannel::GetScaleIndex(float animationTime)
     return (int)m_ScalingKeys.size() - 1;
 }
 
+AlcAnimation::AlcAnimation()
+{
+}
 
+AlcAnimation::~AlcAnimation()
+{
+}
 
 inline float GetScaleFactor(float lastTimeStamp, float nextTimeStamp, float animationTime)
 {
@@ -49,13 +55,13 @@ inline float GetScaleFactor(float lastTimeStamp, float nextTimeStamp, float anim
 }
 
 // Interpolates the animation
-void SetAnimation(float time, AlcAnimation& animation, AlcSkeletonPose& pose)
+void SetAnimation(float time, AlcAnimation* animation, AlcSkeletonPose& pose)
 {
-    float timeInTicks = time * animation.m_Rate;
+    float timeInTicks = time * animation->m_Rate;
 
-    for (uint32_t i = 0; i < animation.m_Channels.size(); i++)
+    for (uint32_t i = 0; i < animation->m_Channels.size(); i++)
     {
-        AlcAnimChannel& channel = animation.m_Channels[i];
+        AlcAnimChannel& channel = animation->m_Channels[i];
 
         alc::vec3& translation = pose[i].m_Translation;
         alc::quat& rotation = pose[i].m_Rotation;

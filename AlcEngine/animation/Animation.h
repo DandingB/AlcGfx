@@ -1,5 +1,6 @@
 #pragma once
 #include "Skeleton.h"
+#include "resources/ResourceManager.h" 
 
 struct AlcAnimQuatKey
 {
@@ -34,8 +35,14 @@ struct AlcAnimChannel
     int GetScaleIndex(float animationTime);
 };
 
-struct AlcAnimation
+class AlcAnimation : public AlcResource
 {
+public:
+    AlcAnimation();
+    ~AlcAnimation();
+
+    inline float DurationInSeconds() { return m_Duration / m_Rate; }
+
     /* The duration of the animation in ticks */
     float m_Duration = 0.f;
 
@@ -46,4 +53,4 @@ struct AlcAnimation
     std::vector<AlcAnimChannel> m_Channels;
 };
 
-void SetAnimation(float time, AlcAnimation& animation, AlcSkeletonPose& pose);
+void SetAnimation(float time, AlcAnimation* animation, AlcSkeletonPose& pose);

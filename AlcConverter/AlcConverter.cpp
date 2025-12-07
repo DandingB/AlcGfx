@@ -246,13 +246,15 @@ void SetVertexSkinData(aiMesh* mesh, std::vector<AlcVertexSkinned>& vertexlist, 
         // Find the corresponding bone in aiMesh
         for (uint32_t iMeshBone = 0; iMeshBone < mesh->mNumBones; iMeshBone++)
         {
+            aiBone* bone = mesh->mBones[iMeshBone];
+
             // If the name is the same, this must be it
-            if (!strcmp(mesh->mBones[iMeshBone]->mName.C_Str(), bonelist[boneID].m_Name.c_str()))
+            if (!strcmp(bone->mName.C_Str(), bonelist[boneID].m_Name.c_str()))
             {
-                for (uint32_t iWeight = 0; iWeight < mesh->mBones[iMeshBone]->mNumWeights; iWeight++)
+                for (uint32_t iWeight = 0; iWeight < bone->mNumWeights; iWeight++)
                 {
-                    uint32_t iVertex = mesh->mBones[iMeshBone]->mWeights[iWeight].mVertexId;
-                    SetVertexBoneData(vertexlist[iVertex], boneID, mesh->mBones[iMeshBone]->mWeights[iWeight].mWeight);
+                    aiVertexWeight& weight = bone->mWeights[iWeight];
+                    SetVertexBoneData(vertexlist[weight.mVertexId], boneID, weight.mWeight);
                 }
                 break;
             }
@@ -737,12 +739,12 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
+    ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
-    //std::vector<AlcBone> skeleton;
-    //bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", skeleton);
+    std::vector<AlcBone> skeleton;
+    bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", &skeleton, nullptr);
 
-    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
+    ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);
@@ -754,7 +756,7 @@ int main()
 
 
 
-    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 
