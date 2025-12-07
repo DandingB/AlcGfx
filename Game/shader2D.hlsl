@@ -420,12 +420,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //diffuse = diffuse * fog.transmittance + fog.fogColor;
 
     
-    diffuse *= exp2(1.0);
+    //diffuse *= exp2(1.0);
 
-    //HDR tonemapping
-    diffuse = diffuse / (diffuse + float3(1, 1, 1));
-    // gamma correct
-    diffuse = pow(diffuse, float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
+    ////HDR tonemapping
+    //diffuse = diffuse / (diffuse + float3(1, 1, 1));
+    //// gamma correct
+    //diffuse = pow(diffuse, float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
 
     return float4(diffuse, 1.0f);
 }

@@ -1,4 +1,4 @@
-#define _CRT_SECURE_NO_WARNINGS
+
 
 #include <iostream>
 #include <cstdio>
@@ -15,9 +15,8 @@
 #include "FileHeaders.h"
 #include "math.h"
 
-#include <DirectXMath.h>
-
-using namespace DirectX;
+#include "bmp.h"
+#include "dds.h"
 
 //XMMATRIX ConvertMatrix(aiMatrix4x4 inMat) {
 //    return XMLoadFloat4x4(&XMFLOAT4X4(
@@ -36,100 +35,62 @@ alc::mat4 ConvertMatrixAlc(aiMatrix4x4 inMat) {
     ));
 }
 
-
-void ConvertTexture(std::string infile, std::string outfile)
+AlcPixelFormat ConvertToAlcPixelFormat(DDSImage::Format format)
 {
-    FILE* file = fopen(infile.c_str(), "rb");
-
-    BMPFileHeader bmpHeader;
-    fread(&bmpHeader.file_type, sizeof(uint16_t), 1, file);
-    fread(&bmpHeader.file_size, sizeof(uint32_t), 1, file);
-    fread(&bmpHeader.reserved1, sizeof(uint16_t), 1, file);
-    fread(&bmpHeader.reserved2, sizeof(uint16_t), 1, file);
-    fread(&bmpHeader.offset_data, sizeof(uint32_t), 1, file);
-
-    BMPInfoHeader bmpInfo;
-    fread(&bmpInfo.size, sizeof(uint32_t), 1, file);
-    fread(&bmpInfo.width, sizeof(int32_t), 1, file);
-    fread(&bmpInfo.height, sizeof(int32_t), 1, file);
-
-    fread(&bmpInfo.planes, sizeof(uint16_t), 1, file);
-    fread(&bmpInfo.bit_count, sizeof(uint16_t), 1, file);
-    fread(&bmpInfo.compression, sizeof(uint32_t), 1, file);
-    fread(&bmpInfo.size_image, sizeof(uint32_t), 1, file);
-    fread(&bmpInfo.x_pixels_per_meter, sizeof(int32_t), 1, file);
-    fread(&bmpInfo.y_pixels_per_meter, sizeof(int32_t), 1, file);
-    fread(&bmpInfo.colors_used, sizeof(uint32_t), 1, file);
-    fread(&bmpInfo.colors_important, sizeof(uint32_t), 1, file);
-
-    fseek(file, bmpHeader.offset_data, SEEK_SET);
-
-    std::vector<uint8_t> bmpdata, data;
-    bmpdata.resize(bmpInfo.width * bmpInfo.height * (bmpInfo.bit_count / 8));
-
-    fread(bmpdata.data(), bmpdata.size(), 1, file);
-    fclose(file);
-
-    uint16_t bit_count = 0;
-    AlcPixelFormat format = AlcPixelFormat::Unknown;
-
-    switch (bmpInfo.bit_count)
+    switch (format)
     {
-    case 8:
-        bit_count = 8;
-        return;
-        data.resize(bmpInfo.width * bmpInfo.height * 1);
-
-        for (uint32_t i = 0; i < bmpInfo.height; i++)
-        {
-            for (uint32_t j = 0; j < bmpInfo.width; j++)
-            {
-                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-                data[pixelDest] = bmpdata[pixelSrc];
-            }
-        }
-        break;
-    case 24:
-        bit_count = 32;
-        format = AlcPixelFormat::R8G8B8A8_UNORM;
-        data.resize(bmpInfo.width * bmpInfo.height * 4);
-
-        for (uint32_t i = 0; i < bmpInfo.height; i++)
-        {
-            for (uint32_t j = 0; j < bmpInfo.width; j++)
-            {
-                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-
-                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
-                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
-                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
-                data[pixelDest + 3] = 0xFF;
-            }
-        }
-        break;
-    case 32:
-        bit_count = 32;
-        format = AlcPixelFormat::R8G8B8A8_UNORM;
-        data.resize(bmpInfo.width * bmpInfo.height * 4);
-
-        for (uint32_t i = 0; i < bmpInfo.height; i++)
-        {
-            for (uint32_t j = 0; j < bmpInfo.width; j++)
-            {
-                uint32_t pixelSrc = ((bmpInfo.height - i - 1) * bmpInfo.width + j) * (bmpInfo.bit_count / 8);
-                uint32_t pixelDest = (i * bmpInfo.width + j) * (bit_count / 8);
-
-                data[pixelDest + 0] = bmpdata[pixelSrc + 2];
-                data[pixelDest + 1] = bmpdata[pixelSrc + 1];
-                data[pixelDest + 2] = bmpdata[pixelSrc + 0];
-                data[pixelDest + 3] = bmpdata[pixelSrc + 3];
-            }
-        }
-        break;
+    case DDSImage::Format::UNKNOWN: return AlcPixelFormat::Unknown;
+    case DDSImage::Format::RGBA8_UNORM: return AlcPixelFormat::R8G8B8A8_UNORM;
+    case DDSImage::Format::BC1: return AlcPixelFormat::BC1_UNORM;
+    case DDSImage::Format::BC2: return AlcPixelFormat::BC2_UNORM;
+    case DDSImage::Format::BC3: return AlcPixelFormat::BC3_UNORM;
+    //case DDSImage::Format::BC4: return AlcPixelFormat::Unknown;
+    //case DDSImage::Format::BC5: return AlcPixelFormat::Unknown;
     default:
         break;
+    }
+}
+
+
+void ConvertTextureBMP(std::string infile, std::string outfile)
+{
+    ImageRGBA8 image;
+    load_bmp_rgba(infile.c_str(), &image);
+
+    FILE* newfile = fopen(outfile.c_str(), "wb");
+
+    size_t sizeInBytes = image.width * image.height * 4;
+
+    AlcFileHeader header;
+    header.uuid = AlcUUID();
+    header.type = AlcFileType::TEXTURE;
+    fwrite(&header, sizeof(AlcFileHeader), 1, newfile);
+
+    AlcFileTextureHeader textureHeader;
+    textureHeader.width = image.width;
+    textureHeader.height = image.height;
+    textureHeader.depth = 1;
+    textureHeader.arraysize = 1;
+    textureHeader.mipcount = 1;
+    textureHeader.format = (uint16_t)AlcPixelFormat::R8G8B8A8_UNORM;
+    textureHeader.sizeinbytes = sizeInBytes;
+
+    fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, newfile);
+    fwrite(image.pixels, 1, sizeInBytes, newfile);
+
+    fclose(newfile);
+
+    free_image(&image);
+}
+
+void ConvertTextureDDS(std::string infile, std::string outfile)
+{
+    DDSImage img;
+    std::string err;
+    if (!LoadDDS(infile, img, &err))
+    {
+        std::cerr << "Load failed: " << err << "\n";
+        return;
     }
 
     FILE* newfile = fopen(outfile.c_str(), "wb");
@@ -137,21 +98,22 @@ void ConvertTexture(std::string infile, std::string outfile)
     AlcFileHeader header;
     header.uuid = AlcUUID();
     header.type = AlcFileType::TEXTURE;
-    fwrite(&header, sizeof(AlcFileHeader), 1, file);
+    fwrite(&header, sizeof(AlcFileHeader), 1, newfile);
 
     AlcFileTextureHeader textureHeader;
-    textureHeader.width = bmpInfo.width;
-    textureHeader.height = bmpInfo.height;
-    textureHeader.bit_count = bit_count;
-    textureHeader.format = format;
+    textureHeader.width = img.width;
+    textureHeader.height = img.height;
+    textureHeader.depth = 1;
+    textureHeader.arraysize = 1;
+    textureHeader.mipcount = img.mipCount;
+    textureHeader.format = (uint16_t)ConvertToAlcPixelFormat(img.format);
+    textureHeader.sizeinbytes = img.data.size();
 
-    fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, file);
-    fwrite(data.data(), 1, data.size(), file);
+    fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, newfile);
+    fwrite(img.data.data(), 1, img.data.size(), newfile);
 
     fclose(newfile);
 }
-
-
 
 
 aiNode* GetRootBone(const aiScene* pScene)
@@ -739,12 +701,12 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
+    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
-    std::vector<AlcBone> skeleton;
-    bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", &skeleton, nullptr);
+    //std::vector<AlcBone> skeleton;
+    //bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", &skeleton, nullptr);
 
-    ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
+    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);
@@ -752,7 +714,15 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    //ConvertTexture("C:\\Users\\danie\\Downloads\\Textures\\BaseColor.1006.bmp", "C:\\Users\\danie\\Desktop\\BaseColor_1006.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.AlcAsset");
+    //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\mars_ground.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
 
 
 
@@ -760,5 +730,5 @@ int main()
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 
-    std::cout << "Hello World!\n";
+    std::cout << "Done\n";
 }

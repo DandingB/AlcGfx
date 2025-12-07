@@ -268,31 +268,45 @@ bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, 
     fread(&textureHeader, sizeof(AlcFileTextureHeader), 1, file);
 
     std::vector<uint8_t> data;
-    data.resize(textureHeader.width * textureHeader.height * (textureHeader.bit_count / 8));
+    data.resize(textureHeader.sizeinbytes);
 
-    fread(data.data(), 1, textureHeader.width * textureHeader.height * (textureHeader.bit_count / 8), file);
+    fread(data.data(), 1, textureHeader.sizeinbytes, file);
     fclose(file);
 
+    AlcPixelFormat format = (AlcPixelFormat)textureHeader.format;
 
     AlcTextureDesc desc;
     desc.type = AlcTextureDesc::TextureType2D;
-    desc.pixelFormat = textureHeader.format;
+    desc.pixelFormat = format;
     desc.width = textureHeader.width;
     desc.height = textureHeader.height;
-    desc.depth = 1;
-    desc.arraySize = 1;
+    desc.depth = textureHeader.depth;
+    desc.arraySize = textureHeader.arraysize;
     desc.sampleCount = 1;
-    desc.mipmapLevelCount = 1;
+    desc.mipmapLevelCount = textureHeader.mipcount;
     desc.usage = AlcTextureUsage::ShaderRead;
     desc.access = Private;
     *out_tex = device->CreateTexture(desc);
 
-    AlcTextureData subresources;
-    subresources.pData = data.data();
-    subresources.rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, desc.width);
-    subresources.slicePitch = subresources.rowPitch * desc.width;
+    uint8_t* ptr = data.data();
+    uint32_t width = textureHeader.width;
+    std::vector<AlcTextureData> subresources(textureHeader.mipcount);
+    for (uint32_t i = 0; i < textureHeader.mipcount; i++)
+    {
+        subresources[i].pData = ptr;
+        subresources[i].rowPitch = BytesPerRow(format, width);
+        subresources[i].slicePitch = subresources[i].rowPitch * (width / 4);
+        width = width / 2;
+        ptr += subresources[i].slicePitch;
+    }
 
-    device->CopyToTexture(*out_tex, &subresources, 1);
+
+    //AlcTextureData subresources;
+    //subresources.pData = data.data();
+    //subresources.rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, desc.width);
+    //subresources.slicePitch = subresources.rowPitch * desc.width;
+
+    device->CopyToTexture(*out_tex, subresources.data(), subresources.size());
 
     return true;
 }

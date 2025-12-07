@@ -34,9 +34,11 @@ struct AlcFileTextureHeader
 {
 	uint32_t width;
 	uint32_t height;
-	uint16_t bit_count;
-	uint16_t reserved1;
-	AlcPixelFormat format;
+	uint32_t depth;
+	uint8_t  arraysize;
+	uint8_t  mipcount;
+	uint16_t format;
+	uint64_t sizeinbytes;
 };
 
 struct AlcFileAnimation_Header

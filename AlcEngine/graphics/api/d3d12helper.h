@@ -96,6 +96,22 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
 
+    case AlcPixelFormat::BC1_UNORM:
+        outResourceFormat = DXGI_FORMAT_BC1_UNORM;
+        outSrvFormat = DXGI_FORMAT_BC1_UNORM;   // if ShaderRead is set
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
+        break;
+
+    case AlcPixelFormat::BC2_UNORM:
+        outResourceFormat = DXGI_FORMAT_BC2_UNORM;
+        outSrvFormat = DXGI_FORMAT_BC2_UNORM;   // if ShaderRead is set
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
+        break;
+
     case AlcPixelFormat::BC3_UNORM:
         outResourceFormat = DXGI_FORMAT_BC3_UNORM;
         outSrvFormat = DXGI_FORMAT_BC3_UNORM;   // if ShaderRead is set
