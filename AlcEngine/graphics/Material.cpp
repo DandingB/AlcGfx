@@ -19,15 +19,15 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
 
     for (int i = 0; i < m_ConstantTextureReferences.size(); i++)
     {
-        bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount });
+        bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount++ });
     }
 
     for (uint32_t i = 0; i < m_Parameters.size(); i++)
     {
         if (m_Parameters[i].type == ParamType::Texture)
-            bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount });
+            bindings.push_back({ AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, textureRegisterCount++ });
         else if (m_Parameters[i].type == ParamType::Buffer)
-            bindings.push_back({ AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, bufferRegisterCount });
+            bindings.push_back({ AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, bufferRegisterCount++ });
     }
 
     AlcRenderTargets renderTargets =
@@ -121,6 +121,8 @@ AlcMaterialInstance::~AlcMaterialInstance()
 void AlcMaterialInstance::BindResources(AlcCommandBuffer* commandList)
 {
     AlcMaterial* parentMaterial = (AlcMaterial*)AlcResourceManager::GetResource(m_ParentMaterial);
+    assert(parentMaterial);
+    assert(parentMaterial->GetNumParameters() <= m_ParameterValues.size());
     
     std::vector<ParamDesc>& parameters = parentMaterial->GetParameters();
 

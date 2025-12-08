@@ -40,6 +40,7 @@ public:
 
 	inline std::vector<ParamDesc>& GetParameters() { return m_Parameters; }
 	inline uint32_t GetStartBindingIndex() { return 1 + m_ConstantTextureReferences.size(); }
+	inline uint32_t GetNumParameters() { return m_Parameters.size(); }
 
 private:
 	std::vector<AlcUUID> m_ConstantTextureReferences;

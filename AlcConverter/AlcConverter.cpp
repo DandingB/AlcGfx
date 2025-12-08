@@ -11,6 +11,7 @@
 #include "system/FileSystem.h"
 #include "animation/Animation.h"
 #include "animation/Skeleton.h"
+#include "graphics/Material.h"
 
 #include "FileHeaders.h"
 #include "math.h"
@@ -51,6 +52,21 @@ AlcPixelFormat ConvertToAlcPixelFormat(DDSImage::Format format)
     }
 }
 
+
+AlcUUID GetAssetUUID(std::string infile)
+{
+    FILE* file = fopen(infile.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41)
+        return AlcUUID(0);
+
+    fclose(file);
+
+    return header.uuid;
+}
 
 void ConvertTextureBMP(std::string infile, std::string outfile)
 {
@@ -671,6 +687,80 @@ bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBo
     return true;
 }
 
+bool CreateMaterial(std::string outfile, std::string pixelShader, std::vector<AlcUUID>& constantTextures, std::vector<ParamDesc>& desc)
+{
+    FILE* file = fopen(outfile.c_str(), "wb");
+
+    AlcFileHeader header;
+    header.uuid = AlcUUID();
+    header.type = AlcFileType::MATERIAL;
+    fwrite(&header, sizeof(AlcFileHeader), 1, file);
+
+    AlcFileMaterial_Header materialHeader = {};
+    materialHeader.numConstantTextures = constantTextures.size();
+    materialHeader.numParameters = desc.size();
+    strcpy(materialHeader.pixelShader, pixelShader.c_str());
+    fwrite(&materialHeader, sizeof(AlcFileMaterial_Header), 1, file);
+
+    for (size_t i = 0; i < materialHeader.numConstantTextures; i++)
+    {
+        AlcUUID textureId = constantTextures[i];
+        fwrite(&textureId, sizeof(AlcUUID), 1, file);
+    }
+
+    for (size_t i = 0; i < materialHeader.numParameters; i++)
+    {
+        ParamDesc& paramDesc = desc[i];
+
+        AlcFileMaterialParam_Header paramHeader;
+        paramHeader.parameterType = (uint16_t)paramDesc.type;
+        fwrite(&paramHeader, sizeof(AlcFileMaterialParam_Header), 1, file);
+    }
+
+    fclose(file);
+    return true;
+}
+
+bool CreateMaterialInstance(std::string outfile, AlcUUID parentMaterial, std::vector<ParamDesc>& desc, std::vector<ParamValue>& values)
+{
+    FILE* file = fopen(outfile.c_str(), "wb");
+
+    AlcFileHeader header;
+    header.uuid = AlcUUID();
+    header.type = AlcFileType::MATERIALINST;
+    fwrite(&header, sizeof(AlcFileHeader), 1, file);
+
+    AlcFileMaterialInstance_Header instanceHeader;
+    instanceHeader.parentMaterial = parentMaterial;
+    instanceHeader.numParameters = values.size();
+    fwrite(&instanceHeader, sizeof(AlcFileMaterialInstance_Header), 1, file);
+
+    for (size_t i = 0; i < values.size(); i++)
+    {
+        ParamDesc& parameterDesc = desc[i];
+        ParamValue& parameterValue = values[i];
+
+        AlcFileMaterialInstanceParam_Header parameter;
+        parameter.parameterType = (uint16_t)parameterDesc.type;
+
+        fwrite(&parameter, sizeof(AlcFileMaterialInstanceParam_Header), 1, file);
+
+        if (parameterDesc.type == ParamType::Texture)
+        {
+            fwrite(&parameterValue.textureId, sizeof(AlcUUID), 1, file);
+        }
+        else if (parameterDesc.type == ParamType::Buffer)
+        {
+            uint32_t size = parameterValue.dataPtr.size;
+            fwrite(&size, sizeof(uint32_t), 1, file);
+            fwrite(parameterValue.dataPtr.ptr, parameterValue.dataPtr.size, 1, file);
+        }
+    }
+
+    fclose(file);
+    return true;
+}
+
 
 struct HejM
 {
@@ -714,16 +804,35 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.AlcAsset");
     //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\mars_ground.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
 
+    std::vector<AlcUUID> constantTextures;
+    std::vector<ParamDesc> desc;
+    desc.push_back({ "diffuse", ParamType::Texture });
+    //desc.push_back({ "asdasd", ParamType::Texture });
+
+    CreateMaterial("./Game/assets/M_Standard.AlcAsset", "shaderPS.shaderbin", constantTextures, desc);
+
+
+    //AlcUUID parentMaterial = AlcUUID(69);
+
+    //std::vector<ParamDesc> paramDesc;
+    //paramDesc.push_back({ "diffuse", ParamType::Texture });
+    //paramDesc.push_back({ "sdasd", ParamType::Texture });
+
+    //std::vector<ParamValue> paramValues;
+    //paramValues.push_back({ GetAssetUUID("./Game/assets/BaseColor.1001.AlcAsset") });
+    //paramValues.push_back({ AlcUUID(9) });
+
+    //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");

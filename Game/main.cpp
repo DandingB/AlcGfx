@@ -225,19 +225,23 @@ public:
         meshComponent.m_MeshId = mesh_Astronaut;
 
 
+        //{
+        //    AlcShader ps1("_BUILD/shaderPS.shaderbin");
+        //    std::vector<AlcUUID> constantTextures;
+        //    std::vector<ParamDesc> parameters = 
+        //    {
+        //        { "Tex_Albedo", ParamType::Texture }
+        //    };
+        //    AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
+        //    material1Id = AlcUUID();
+        //    AlcResourceManager::AddResource(material1Id, material1);
+        //}
+
         {
-            AlcShader ps1("_BUILD/shader_skinnedPS.shaderbin");
-            std::vector<AlcUUID> constantTextures;
-            std::vector<ParamDesc> parameters = 
-            {
-                { "Tex_Albedo", ParamType::Texture }
-            };
-            AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
-            material1Id = AlcUUID();
-            AlcResourceManager::AddResource(material1Id, material1);
+            AlcMaterial* mat1;
+            LoadMaterial("./Game/assets/M_Standard.AlcAsset", &mat1, &material1Id, device.get());
+            AlcResourceManager::AddResource(material1Id, mat1);
         }
-
-
         {
             mi_MarsGround = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(material1Id);
@@ -257,7 +261,7 @@ public:
         AlcUUID miBaseColor1008 = AlcUUID();
 
         {
-            AlcUUID textureId = AlcUUID();
+            AlcUUID textureId;
             AlcTexture* temp;
             LoadTexture("./Game/assets/BaseColor.1001.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
@@ -355,7 +359,11 @@ public:
         meshComponent.m_MaterialInstances.insert({ 10, miBaseColor1003 });
         meshComponent.m_MaterialInstances.insert({ 11, mi_MarsGround });
 
-        //mi_MarsGround
+
+
+        AlcUUID te;
+        AlcMaterialInstance* mi;
+        LoadMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", &mi, &te);
 
 
         {

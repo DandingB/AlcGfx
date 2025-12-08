@@ -311,3 +311,95 @@ bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, 
     return true;
 }
 
+bool LoadMaterial(std::string infile, AlcMaterial** out_m, AlcUUID* out_uuid, AlcGraphicsDevice* device)
+{
+    FILE* file = fopen(infile.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::MATERIAL)
+        return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
+
+    AlcFileMaterial_Header matHeader;
+    fread(&matHeader, sizeof(AlcFileMaterial_Header), 1, file);
+
+    std::vector<AlcUUID> constantTextures(matHeader.numConstantTextures);
+    std::vector<ParamDesc> parameters(matHeader.numParameters);
+    
+    for (size_t i = 0; i < matHeader.numConstantTextures; i++)
+    {
+        fread(&constantTextures[i], sizeof(AlcUUID), 1, file);
+    }
+
+    for (size_t i = 0; i < matHeader.numParameters; i++)
+    {
+        AlcFileMaterialParam_Header paramHeader;
+        fread(&paramHeader, sizeof(AlcFileMaterialParam_Header), 1, file);
+        parameters[i].type = (ParamType)paramHeader.parameterType;
+    }
+
+    std::string psFile = "_BUILD/" + std::string(matHeader.pixelShader);
+    AlcShader ps(psFile);
+    AlcMaterial* mat = new AlcMaterial(&ps, constantTextures, parameters, device);
+
+    *out_m = mat;
+
+    fclose(file);
+    return true;
+}
+
+
+
+
+bool LoadMaterialInstance(std::string infile, AlcMaterialInstance** out_mi, AlcUUID* out_uuid)
+{
+    FILE* file = fopen(infile.c_str(), "rb");
+
+    AlcFileHeader header;
+    fread(&header, sizeof(AlcFileHeader), 1, file);
+
+    if (header.magic != 0x31434C41 || header.type != AlcFileType::MATERIALINST)
+        return false;
+
+    if (out_uuid)
+        *out_uuid = header.uuid;
+
+    AlcFileMaterialInstance_Header instanceHeader;
+    fread(&instanceHeader, sizeof(AlcFileMaterialInstance_Header), 1, file);
+
+    AlcMaterialInstance* mi = new AlcMaterialInstance(instanceHeader.parentMaterial);
+
+    for (size_t i = 0; i < instanceHeader.numParameters; i++)
+    {
+        AlcFileMaterialInstanceParam_Header parameter;
+        fread(&parameter, sizeof(AlcFileMaterialInstanceParam_Header), 1, file);
+
+        if (parameter.parameterType == (uint16_t)ParamType::Texture)
+        {
+            AlcUUID textureId;
+            fread(&textureId, sizeof(AlcUUID), 1, file);
+
+            mi->AddTexture(textureId);
+        }
+        else if (parameter.parameterType == (uint16_t)ParamType::Buffer)
+        {
+            uint32_t size;
+            fread(&size, sizeof(uint32_t), 1, file);
+
+            void* ptr = malloc(size);
+            fread(ptr, size, 1, file);
+
+            mi->AddData(ptr, size);
+        }
+    }
+
+    *out_mi = mi;
+
+    fclose(file);
+    return true;
+}
+

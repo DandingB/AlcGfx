@@ -10,6 +10,8 @@ enum class AlcFileType
 	SKINNED_MESH = 1,
 	ANIMATION = 2,
 	TEXTURE = 3,
+	MATERIAL = 4,
+	MATERIALINST = 5,
 };
 
 struct AlcFileHeader
@@ -46,7 +48,7 @@ struct AlcFileAnimation_Header
 	float duration;
 	float rate;
 	uint32_t numChannels;
-};
+}; 
 
 struct AlcFileAnimationChannel_Header
 {
@@ -56,10 +58,34 @@ struct AlcFileAnimationChannel_Header
 	uint32_t numScalingKeys;
 };
 
+
 struct AlcFileAnimKey
 {
 	float time;
 	float x, y, z, w;
+};
+
+struct AlcFileMaterial_Header
+{
+	char	 pixelShader[64];
+	uint16_t numConstantTextures;
+	uint16_t numParameters;
+};
+
+struct AlcFileMaterialParam_Header
+{
+	uint16_t	parameterType;
+};
+
+struct AlcFileMaterialInstance_Header
+{
+	AlcUUID  parentMaterial;
+	uint16_t numParameters;
+};
+
+struct AlcFileMaterialInstanceParam_Header
+{
+	uint16_t	parameterType;
 };
 
 #pragma pack(pop)
