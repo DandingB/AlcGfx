@@ -164,9 +164,9 @@ public:
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 2 },
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
-            pipelineDesc.renderTargetFormats =
+            pipelineDesc.renderTargets =
             {
-                AlcPixelFormat::R8G8B8A8_UNORM,
+                { AlcPixelFormat::R8G8B8A8_UNORM, false }
             };
             pipelineDesc.depthStencil = false;
             pipelineDesc.vertexShader = &vs1;

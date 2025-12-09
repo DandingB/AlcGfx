@@ -69,6 +69,33 @@ static const D3D12_RESOURCE_STATES s_D3d12ResourceStateMap[] =
 };
 
 
+
+static const D3D12_BLEND s_D3d12BlendMap[] =
+{
+    D3D12_BLEND_ZERO,
+    D3D12_BLEND_ONE,
+    D3D12_BLEND_SRC_COLOR,
+    D3D12_BLEND_INV_SRC_COLOR,
+    D3D12_BLEND_SRC_ALPHA,
+    D3D12_BLEND_INV_SRC_ALPHA,
+    D3D12_BLEND_DEST_ALPHA,
+    D3D12_BLEND_INV_DEST_ALPHA,
+    D3D12_BLEND_DEST_COLOR,
+    D3D12_BLEND_INV_DEST_COLOR,
+	D3D12_BLEND_SRC_ALPHA_SAT,
+};
+
+static const D3D12_BLEND_OP s_D3d12BlendOpMap[] =
+{
+    D3D12_BLEND_OP_ADD,
+    D3D12_BLEND_OP_SUBTRACT,
+    D3D12_BLEND_OP_REV_SUBTRACT,
+    D3D12_BLEND_OP_MIN,
+	D3D12_BLEND_OP_MAX,
+};
+
+
+
 //#define dx12_assert(cond, fname) { wilog_assert(cond, "DX12 error: %s failed with %s (%s:%d)", fname, wi::helper::GetPlatformErrorString(hr).c_str(), relative_path(__FILE__), __LINE__); }
 //#define dx12_check(call) [&]() { dx12_assert(SUCCEEDED(call), extract_function_name(#call).c_str()); return hr; }()
 
@@ -810,7 +837,9 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     psoDesc.SampleDesc = { 1, 0 };
     psoDesc.SampleMask = 0xffffffff;
     psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-    psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+    //psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+	psoDesc.BlendState.IndependentBlendEnable = FALSE;
+	psoDesc.BlendState.AlphaToCoverageEnable = FALSE;
 
     if (desc.depthStencil)
     {
@@ -818,11 +847,27 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
         psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
     }
 
-    psoDesc.NumRenderTargets = (UINT)desc.renderTargetFormats.size();
-    for (int i = 0; i < desc.renderTargetFormats.size(); i++)
+    psoDesc.NumRenderTargets = (UINT)desc.renderTargets.size();
+
+    for (int i = 0; i < desc.renderTargets.size(); i++)
     {
-        AlcPixelFormat format = desc.renderTargetFormats[i];
-        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[static_cast<uint32_t>(format)];
+		AlcRenderTargetDesc rtDesc = desc.renderTargets[i];
+
+        psoDesc.RTVFormats[i] = s_D3d12PixelFormatMap[static_cast<uint32_t>(rtDesc.format)];
+
+		D3D12_RENDER_TARGET_BLEND_DESC& rtBlendDesc = psoDesc.BlendState.RenderTarget[i]; 
+
+        rtBlendDesc.BlendEnable = rtDesc.blendEnable ? TRUE : FALSE;
+        rtBlendDesc.LogicOpEnable = FALSE;
+        rtBlendDesc.SrcBlend = s_D3d12BlendMap[static_cast<uint32_t>(rtDesc.srcBlend)];
+        rtBlendDesc.DestBlend = s_D3d12BlendMap[static_cast<uint32_t>(rtDesc.destBlend)];
+        rtBlendDesc.BlendOp = s_D3d12BlendOpMap[static_cast<uint32_t>(rtDesc.blendOp)];
+        rtBlendDesc.SrcBlendAlpha = s_D3d12BlendMap[static_cast<uint32_t>(rtDesc.srcBlendAlpha)];
+        rtBlendDesc.DestBlendAlpha = s_D3d12BlendMap[static_cast<uint32_t>(rtDesc.destBlendAlpha)];
+        rtBlendDesc.BlendOpAlpha = s_D3d12BlendOpMap[static_cast<uint32_t>(rtDesc.blendOpAlpha)];
+        rtBlendDesc.LogicOp = D3D12_LOGIC_OP_NOOP;
+        rtBlendDesc.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+
     }
 
     dx12_check(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_PipelineState)));

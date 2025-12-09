@@ -159,13 +159,51 @@ struct AlcTextureData
     uint32_t slicePitch;
 };
 
-typedef std::vector<AlcPixelFormat> AlcRenderTargets;
+enum class AlcBlend
+{
+    Zero,
+    One,
+    SourceColor,
+	InverseSourceColor,
+	SourceAlpha,
+	InverseSourceAlpha,
+	DestinationColor,
+	InverseDestinationColor,
+	DestinationAlpha,
+	InverseDestinationAlpha,
+	BlendFactor,
+	InverseBlendFactor,
+	SourceAlphaSaturate,
+};
+
+enum class AlcBlendOp
+{
+    Add,
+    Subtract,
+    ReverseSubtract,
+    Min,
+    Max,
+};
+
+struct AlcRenderTargetDesc
+{
+    AlcPixelFormat format;
+	bool           blendEnable;
+	AlcBlend       srcBlend;
+	AlcBlend       destBlend;
+	AlcBlendOp     blendOp;
+	AlcBlend       srcBlendAlpha;
+	AlcBlend       destBlendAlpha;
+	AlcBlendOp     blendOpAlpha;
+};
+
+typedef std::vector<AlcRenderTargetDesc> AlcRenderTargets;
 
 struct AlcGraphicsPipelineDesc
 {
     AlcInputLayout inputLayout;
     AlcBindingLayout bindingLayout;
-    AlcRenderTargets renderTargetFormats;
+    AlcRenderTargets renderTargets;
     bool depthStencil;
 
     AlcShader* vertexShader;
