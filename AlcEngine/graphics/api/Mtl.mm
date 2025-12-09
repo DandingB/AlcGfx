@@ -247,6 +247,7 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
     MTLRenderPipelineDescriptor* pipelineDescriptor = [[MTLRenderPipelineDescriptor alloc] init];
     pipelineDescriptor.vertexFunction = vertexFunc;
     pipelineDescriptor.fragmentFunction = pixelFunc;
+
     if (desc.depthStencil)
     {
         pipelineDescriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -367,6 +368,7 @@ void MtlCommandBuffer::SetGraphicsPipeline(AlcPipelineState* state)
     [m_MtlRenderCommandEncoder setDepthStencilState: depthStencilState];
     [m_MtlRenderCommandEncoder setVertexSamplerState:sampler atIndex:0];
     [m_MtlRenderCommandEncoder setFragmentSamplerState:sampler atIndex:0];
+    [m_MtlRenderCommandEncoder setCullMode:(MTLCullModeFront)];
 }
 
 void MtlCommandBuffer::SetComputePipeline(AlcPipelineState* state)

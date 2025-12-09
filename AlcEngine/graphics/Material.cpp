@@ -30,22 +30,10 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
             bindings.push_back({ AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, bufferRegisterCount++ });
     }
 
-    /*struct AlcRenderTargetDesc
-    {
-        AlcPixelFormat format;
-        bool           blendEnable;
-        AlcBlend       srcBlend;
-        AlcBlend       destBlend;
-        AlcBlendOp     blendOp;
-        AlcBlend       srcBlendAlpha;
-        AlcBlend       destBlendAlpha;
-        AlcBlendOp     blendOpAlpha;
-    };*/
-
 
     AlcRenderTargets renderTargets =
     {
-        { AlcPixelFormat::R8G8B8A8_UNORM, true, AlcBlend::One, AlcBlend::One, AlcBlendOp::Add, AlcBlend::One, AlcBlend::Zero, AlcBlendOp::Add },
+        { AlcPixelFormat::R8G8B8A8_UNORM, true, AlcBlend::One, AlcBlend::One, AlcBlendOp::Subtract, AlcBlend::One, AlcBlend::Zero, AlcBlendOp::Add },
         { AlcPixelFormat::R16G16B16A16_Float, false },
         { AlcPixelFormat::R32G32B32A32_Float, false },
     };
