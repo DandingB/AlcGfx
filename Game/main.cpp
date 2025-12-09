@@ -77,13 +77,11 @@ class GameApp : public Application
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
-
-
     std::unique_ptr<AlcPipelineState> computePipelineState;
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
 
-    AlcUUID material1Id;
+    AlcUUID m_Standard;
     AlcUUID mi_MarsGround;
 
     AlcUUID mesh_Astronaut;
@@ -233,18 +231,18 @@ public:
         //        { "Tex_Albedo", ParamType::Texture }
         //    };
         //    AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
-        //    material1Id = AlcUUID();
-        //    AlcResourceManager::AddResource(material1Id, material1);
+        //    m_Standard = AlcUUID();
+        //    AlcResourceManager::AddResource(m_Standard, material1);
         //}
 
         {
             AlcMaterial* mat1;
-            LoadMaterial("./Game/assets/M_Standard.AlcAsset", &mat1, &material1Id, device.get());
-            AlcResourceManager::AddResource(material1Id, mat1);
+            LoadMaterial("./Game/assets/M_Standard.AlcAsset", &mat1, &m_Standard, device.get());
+            AlcResourceManager::AddResource(m_Standard, mat1);
         }
         {
             mi_MarsGround = AlcUUID();
-            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Standard);
             materialInstance2->AddTexture(tex_MarsGround);
             AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
         }
@@ -266,7 +264,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1001.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1001, materialInstance1);
         }
@@ -277,7 +275,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1002.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1002, materialInstance1);
         }
@@ -287,7 +285,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1003.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1003, materialInstance1);
         }
@@ -298,7 +296,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1004.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1004, materialInstance1);
         }
@@ -309,7 +307,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1005.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1005, materialInstance1);
         }
@@ -320,7 +318,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1006.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1006, materialInstance1);
         }
@@ -331,7 +329,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1007.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1007, materialInstance1);
         }
@@ -342,7 +340,7 @@ public:
             LoadTexture("./Game/assets/BaseColor.1008.AlcAsset", &temp, &textureId, device.get());
             AlcResourceManager::AddResource(textureId, temp);
 
-            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(material1Id);
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
             materialInstance1->AddTexture(textureId);
             AlcResourceManager::AddResource(miBaseColor1008, materialInstance1);
         }
@@ -465,7 +463,7 @@ public:
 
                 CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
 
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(material1Id);
+                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
 
                 material->BindMaterial(cmdBuffer2, mesh->GetVertexType());
 
@@ -500,7 +498,7 @@ public:
                 } transformationData = { modelMatrix, View, Proj };
 
                 AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(material1Id);
+                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
                 AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
 
                 material->BindMaterial(cmdBuffer2, mesh->GetVertexType());
