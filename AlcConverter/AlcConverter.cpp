@@ -441,7 +441,7 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
 {
     // Import file
     Assimp::Importer importer;
-    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace);
+    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_FlipWindingOrder);
     if (!pScene)
         return false;
 
