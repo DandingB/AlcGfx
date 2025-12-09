@@ -171,9 +171,9 @@ enum class AlcBlend
 	InverseDestinationColor,
 	DestinationAlpha,
 	InverseDestinationAlpha,
-	BlendFactor,
-	InverseBlendFactor,
-	SourceAlphaSaturate,
+	//BlendFactor,
+	//InverseBlendFactor,
+	//SourceAlphaSaturate,
 };
 
 enum class AlcBlendOp
