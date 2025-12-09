@@ -866,7 +866,6 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
         rtBlendDesc.BlendOpAlpha = s_D3d12BlendOpMap[static_cast<uint32_t>(rtDesc.blendOpAlpha)];
         rtBlendDesc.LogicOp = D3D12_LOGIC_OP_NOOP;
         rtBlendDesc.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-
     }
 
     dx12_check(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_PipelineState)));
