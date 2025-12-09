@@ -368,7 +368,8 @@ void MtlCommandBuffer::SetGraphicsPipeline(AlcPipelineState* state)
     [m_MtlRenderCommandEncoder setDepthStencilState: depthStencilState];
     [m_MtlRenderCommandEncoder setVertexSamplerState:sampler atIndex:0];
     [m_MtlRenderCommandEncoder setFragmentSamplerState:sampler atIndex:0];
-    [m_MtlRenderCommandEncoder setCullMode:(MTLCullModeFront)];
+    [m_MtlRenderCommandEncoder setCullMode:(MTLCullModeBack)];
+    [m_MtlRenderCommandEncoder setFrontFacingWinding:(MTLWindingCounterClockwise)];
 }
 
 void MtlCommandBuffer::SetComputePipeline(AlcPipelineState* state)
