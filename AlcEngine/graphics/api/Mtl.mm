@@ -67,6 +67,28 @@ static const MTLStorageMode s_MTLStorageModeMap[] =
 };
 
 
+static const MTLBlendFactor s_MTLBlendMap[] =
+{
+    MTLBlendFactorZero,
+    MTLBlendFactorOne,
+    MTLBlendFactorSourceColor,
+    MTLBlendFactorOneMinusSourceColor,
+    MTLBlendFactorSourceAlpha,
+    MTLBlendFactorOneMinusSourceAlpha,
+    MTLBlendFactorDestinationColor,
+    MTLBlendFactorOneMinusDestinationColor,
+    MTLBlendFactorDestinationAlpha,
+    MTLBlendFactorOneMinusDestinationAlpha,
+};
+
+static const MTLBlendOperation s_MTLBlendOpMap[] =
+{
+    MTLBlendOperationAdd,
+    MTLBlendOperationSubtract,
+    MTLBlendOperationReverseSubtract,
+    MTLBlendOperationMin,
+	MTLBlendOperationMax,
+};
 
 
 static const uint8_t kMaxInflightBuffers = 3;
@@ -229,10 +251,21 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
     {
         pipelineDescriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
     }
-    for (int i = 0; i < desc.renderTargetFormats.size(); i++)
+    for (int i = 0; i < desc.renderTargets.size(); i++)
     {
-        AlcPixelFormat format = desc.renderTargetFormats[i];
-        pipelineDescriptor.colorAttachments[i].pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(format)];
+        AlcRenderTargetDesc rtDesc = desc.renderTargets[i];
+
+        MTLRenderPipelineColorAttachmentDescriptor* colorAttachment = pipelineDescriptor.colorAttachments[i];
+
+        colorAttachment.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(rtDesc.format)];
+
+        colorAttachment.blendingEnabled = rtDesc.blendEnable;
+        colorAttachment.sourceRGBBlendFactor = s_MTLBlendMap[static_cast<uint32_t>(rtDesc.srcBlend)];
+        colorAttachment.destinationRGBBlendFactor = s_MTLBlendMap[static_cast<uint32_t>(rtDesc.destBlend)];
+        colorAttachment.rgbBlendOperation = s_MTLBlendOpMap[static_cast<uint32_t>(rtDesc.blendOp)];
+        colorAttachment.sourceAlphaBlendFactor = s_MTLBlendMap[static_cast<uint32_t>(rtDesc.srcBlendAlpha)];
+        colorAttachment.destinationAlphaBlendFactor = s_MTLBlendMap[static_cast<uint32_t>(rtDesc.destBlendAlpha)];
+        colorAttachment.alphaBlendOperation = s_MTLBlendOpMap[static_cast<uint32_t>(rtDesc.blendOpAlpha)];
     }
     
     // Attach the vertex descriptor to the pipeline descriptor

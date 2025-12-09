@@ -646,6 +646,11 @@ public:
             gBuffer_WorldPos = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
     }
+
+    void LoadAllAssets()
+    {
+        
+    }
 };
 
 int main(int argc, char** argv) 
