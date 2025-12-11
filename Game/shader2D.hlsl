@@ -410,13 +410,15 @@ cbuffer data : register(b0)
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
     float3 lightDir = float3(cos(timeofday), sin(timeofday), 0);
-    float3 lightColor = float3(1.0, 1.0, 1.0);
+    float3 lightColor = float3(2.0, 2.0, 2.0);
 
     float3 tex = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm = normal.Sample(textureSampler, input.texcoord).xyz;
     float3 worldpos = world.Sample(textureSampler, input.texcoord).xyz;
-    float metallic = 0.2;
-    float roughness = 0.1;
+    
+    float roughness = normal.Sample(textureSampler, input.texcoord).w;
+    float metallic = world.Sample(textureSampler, input.texcoord).w;
+    
     
     float3 L = normalize(-lightDir);
     
@@ -481,7 +483,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     kD *= 1.0 - metallic;
     
     //float3 irradiance = cube.Sample(s1, N).rgb;
-    float3 irradiance = float3(0.1, 0.1, 0.1) * NDotL;
+    float3 irradiance = float3(0.05, 0.05, 0.05) * NDotL;
     float3 diffuse = irradiance * tex.xyz;
     
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.

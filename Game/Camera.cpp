@@ -45,12 +45,12 @@ void CCamera::SetupInput()
 
 void CCamera::LookUpDown(float value)
 {  
-    rotation.y -= value * 0.01f;
+    rotation.y -= value * 0.008f;
 }
 
 void CCamera::LookLeftRight(float value)
 {   
-    rotation.x -= value * 0.01f;
+    rotation.x -= value * 0.008f;
 }
 
 

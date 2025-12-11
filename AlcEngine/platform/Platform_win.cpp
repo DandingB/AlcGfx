@@ -3,7 +3,7 @@
 
 #include <Windows.h>
 #include <thread>
-
+#include <vector>
 
 
 namespace Platform
@@ -103,6 +103,26 @@ namespace Platform
 
 		g_MouseDeltaX = 0;
 		g_MouseDeltaY = 0;
+	}
+
+	std::vector<std::string> GetDirectoryFiles(std::string dir)
+	{
+		std::vector<std::string> filenames;
+
+		dir += "*";
+
+		WIN32_FIND_DATAA fd;
+		HANDLE h = FindFirstFileA(dir.c_str(), &fd);
+
+		if (h != INVALID_HANDLE_VALUE) 
+		{
+			do {
+				filenames.push_back(std::string(fd.cFileName));
+			} while (FindNextFileA(h, &fd));
+			FindClose(h);
+		}
+
+		return filenames;
 	}
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)

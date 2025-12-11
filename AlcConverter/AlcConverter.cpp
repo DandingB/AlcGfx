@@ -56,6 +56,8 @@ AlcPixelFormat ConvertToAlcPixelFormat(DDSImage::Format format)
 AlcUUID GetAssetUUID(std::string infile)
 {
     FILE* file = fopen(infile.c_str(), "rb");
+    if (!file)
+		return AlcUUID(0);
 
     AlcFileHeader header;
     fread(&header, sizeof(AlcFileHeader), 1, file);
@@ -70,6 +72,10 @@ AlcUUID GetAssetUUID(std::string infile)
 
 void ConvertTextureBMP(std::string infile, std::string outfile)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     ImageRGBA8 image;
     load_bmp_rgba(infile.c_str(), &image);
 
@@ -78,7 +84,7 @@ void ConvertTextureBMP(std::string infile, std::string outfile)
     size_t sizeInBytes = image.width * image.height * 4;
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::TEXTURE;
     fwrite(&header, sizeof(AlcFileHeader), 1, newfile);
 
@@ -101,6 +107,10 @@ void ConvertTextureBMP(std::string infile, std::string outfile)
 
 void ConvertTextureDDS(std::string infile, std::string outfile)
 {
+	AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     DDSImage img;
     std::string err;
     if (!LoadDDS(infile, img, &err))
@@ -112,7 +122,7 @@ void ConvertTextureDDS(std::string infile, std::string outfile)
     FILE* newfile = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::TEXTURE;
     fwrite(&header, sizeof(AlcFileHeader), 1, newfile);
 
@@ -804,22 +814,43 @@ int main()
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
 
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.AlcAsset");
-    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.dds", "C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "./Game/assets/BaseColor.1001.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "./Game/assets/BaseColor.1002.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1003.dds", "./Game/assets/BaseColor.1003.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1004.dds", "./Game/assets/BaseColor.1004.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1005.dds", "./Game/assets/BaseColor.1005.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1006.dds", "./Game/assets/BaseColor.1006.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1007.dds", "./Game/assets/BaseColor.1007.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1008.dds", "./Game/assets/BaseColor.1008.AlcAsset");
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1001.dds", "./Game/assets/Normal.1001.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1002.dds", "./Game/assets/Normal.1002.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1003.dds", "./Game/assets/Normal.1003.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1004.dds", "./Game/assets/Normal.1004.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1005.dds", "./Game/assets/Normal.1005.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1006.dds", "./Game/assets/Normal.1006.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1007.dds", "./Game/assets/Normal.1007.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Normal.1008.dds", "./Game/assets/Normal.1008.AlcAsset");
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1001.dds", "./Game/assets/Maps.1001.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1002.dds", "./Game/assets/Maps.1002.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1003.dds", "./Game/assets/Maps.1003.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1004.dds", "./Game/assets/Maps.1004.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1005.dds", "./Game/assets/Maps.1005.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1006.dds", "./Game/assets/Maps.1006.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1007.dds", "./Game/assets/Maps.1007.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1008.dds", "./Game/assets/Maps.1008.AlcAsset");
+
+
     //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\mars_ground.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
 
-    std::vector<AlcUUID> constantTextures;
-    std::vector<ParamDesc> desc;
-    desc.push_back({ "diffuse", ParamType::Texture });
-    //desc.push_back({ "asdasd", ParamType::Texture });
+    //std::vector<AlcUUID> constantTextures;
+    //std::vector<ParamDesc> desc;
+    //desc.push_back({ "diffuse", ParamType::Texture });
+    //desc.push_back({ "normal", ParamType::Texture });
+    //desc.push_back({ "maps", ParamType::Texture });
 
-    CreateMaterial("./Game/assets/M_Standard.AlcAsset", "shaderPS.shaderbin", constantTextures, desc);
+    //CreateMaterial("./Game/assets/M_Standard.AlcAsset", "shaderPS.shaderbin", constantTextures, desc);
 
 
     //AlcUUID parentMaterial = AlcUUID(69);
@@ -835,7 +866,7 @@ int main()
     //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
-    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\mars_ground.FBX", "C:\\Users\\danie\\Desktop\\mars_ground.AlcAsset");
+    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\ground.FBX", "./Game/assets/ground.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 

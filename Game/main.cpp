@@ -15,6 +15,7 @@
 #include <pix3.h>
 #endif
 
+#include <sstream>
 
 
 struct Vertex {
@@ -85,10 +86,10 @@ class GameApp : public Application
     AlcUUID mi_MarsGround;
 
     AlcUUID mesh_Astronaut;
-    AlcUUID mesh_MarsGround;
+    AlcUUID mesh_MarsGround = AlcUUID(0x39415033a7f8c8e8);
 
     AlcUUID tex_Astronaut;
-    AlcUUID tex_MarsGround;
+    AlcUUID tex_Ground;
 
     AlcUUID anim_AstronautIdle;
 
@@ -185,7 +186,7 @@ public:
             computePipelineState = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
         }
 
-
+        LoadAllAssets(device.get());
 
         fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
@@ -198,11 +199,11 @@ public:
             AlcResourceManager::AddResource(mesh_Astronaut, temp);
             pose.resize(temp->GetSkeleton().size());
         }
-        {
+  /*      {
             AlcMesh* temp;
             LoadMesh("./Game/assets/mars_ground.AlcAsset", &temp, &mesh_MarsGround, device.get());
             AlcResourceManager::AddResource(mesh_MarsGround, temp);
-        }
+        }*/
         {
             AlcAnimation* temp;
             LoadAnimation("./Game/assets/Astronaut_AnimIdle.AlcAsset", &temp, &anim_AstronautIdle);
@@ -213,8 +214,8 @@ public:
 
         {
             AlcTexture* temp;
-            LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", &temp, &tex_MarsGround, device.get());
-            AlcResourceManager::AddResource(tex_MarsGround, temp);
+            LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", &temp, &tex_Ground, device.get());
+            AlcResourceManager::AddResource(tex_Ground, temp);
         }
 
 
@@ -243,7 +244,9 @@ public:
         {
             mi_MarsGround = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Standard);
-            materialInstance2->AddTexture(tex_MarsGround);
+            materialInstance2->AddTexture(tex_Ground);
+            materialInstance2->AddTexture(AlcUUID(0xab21d9afee1640c4));
+            materialInstance2->AddTexture(AlcUUID(0xc02a322b752a1abe));
             AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
         }
 
@@ -259,89 +262,68 @@ public:
         AlcUUID miBaseColor1008 = AlcUUID();
 
         {
-            AlcUUID textureId;
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1001.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
 
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0xfcb6956ff4cd1e52));
+            materialInstance1->AddTexture(AlcUUID(0xab21d9afee1640c4));
+            materialInstance1->AddTexture(AlcUUID(0xc02a322b752a1abe));
             AlcResourceManager::AddResource(miBaseColor1001, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1002.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
-
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0x931855135ff8067f));
+            materialInstance1->AddTexture(AlcUUID(0xe1c0584f7ce900b7));
+            materialInstance1->AddTexture(AlcUUID(0xaf656cf6c87f5f11));
             AlcResourceManager::AddResource(miBaseColor1002, materialInstance1);
         }
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1003.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
 
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0x484886d8c4db6a4d));
+            materialInstance1->AddTexture(AlcUUID(0xc373414bd13a199a));
+            materialInstance1->AddTexture(AlcUUID(0x3f3adbff1b9ac362));
             AlcResourceManager::AddResource(miBaseColor1003, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1004.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
-
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0xe2d6aa646ca7e68));
+            materialInstance1->AddTexture(AlcUUID(0x8392f97d051a7489));
+            materialInstance1->AddTexture(AlcUUID(0x501da8dfe87f6f97));
             AlcResourceManager::AddResource(miBaseColor1004, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1005.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
-
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0x7904a74887e15d));
+            materialInstance1->AddTexture(AlcUUID(0xbb079abee7ccbea4));
+            materialInstance1->AddTexture(AlcUUID(0x98804729a45508c9));
             AlcResourceManager::AddResource(miBaseColor1005, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1006.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
-
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0x64cc3f977b51cd01));
+            materialInstance1->AddTexture(AlcUUID(0xd7a292c4d039dd70));
+            materialInstance1->AddTexture(AlcUUID(0xce866b5836714358));
             AlcResourceManager::AddResource(miBaseColor1006, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1007.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
 
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0x72cbf0a5cc0123d9));
+            materialInstance1->AddTexture(AlcUUID(0x1e347da6f5c347bd));
+            materialInstance1->AddTexture(AlcUUID(0x9bfa5fe5aed105ce));
             AlcResourceManager::AddResource(miBaseColor1007, materialInstance1);
         }
 
         {
-            AlcUUID textureId = AlcUUID();
-            AlcTexture* temp;
-            LoadTexture("./Game/assets/BaseColor.1008.AlcAsset", &temp, &textureId, device.get());
-            AlcResourceManager::AddResource(textureId, temp);
-
             AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
-            materialInstance1->AddTexture(textureId);
+            materialInstance1->AddTexture(AlcUUID(0xc9c6c8ab0ae3c37));
+            materialInstance1->AddTexture(AlcUUID(0x1d2620ed8c6ef817));
+            materialInstance1->AddTexture(AlcUUID(0xbd2306a2fdddfb47));
             AlcResourceManager::AddResource(miBaseColor1008, materialInstance1);
         }
         meshComponent.m_MaterialInstances.insert({ 0, miBaseColor1001 });
@@ -359,9 +341,9 @@ public:
 
 
 
-        AlcUUID te;
-        AlcMaterialInstance* mi;
-        LoadMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", &mi, &te);
+        //AlcUUID te;
+        //AlcMaterialInstance* mi;
+        //LoadMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", &mi, &te);
 
 
         {
@@ -483,7 +465,7 @@ public:
             }
 
             {
-                alc::mat4 translationMatrix = alc::translate({ 0, -1.0,-5.0 });
+                alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
                 float angleInDegrees = g_Time / 2.f * 45.f;
                 float angleInRadians = angleInDegrees * M_PI / 180.0f;
@@ -500,6 +482,8 @@ public:
                 AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
                 AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
                 AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
+
+                assert(mesh);
 
                 material->BindMaterial(cmdBuffer2, mesh->GetVertexType());
                 materialInstance->BindResources(cmdBuffer2);
@@ -645,9 +629,57 @@ public:
         }
     }
 
-    void LoadAllAssets()
+    void LoadAllAssets(AlcGraphicsDevice* device)
     {
+        std::vector<std::string> files = Platform::GetDirectoryFiles("./Game/assets/");
         
+        for (std::string filename : files)
+        {
+			filename = "./Game/assets/" + filename;
+
+            FILE* file = fopen(filename.c_str(), "rb");
+            if (!file)
+                continue;
+
+            AlcFileHeader header;
+            fread(&header, sizeof(AlcFileHeader), 1, file);
+
+            fclose(file);
+
+            if (header.magic != 0x31434C41)
+                continue;
+
+            AlcUUID uuid;
+
+            switch (header.type)
+            {
+            case AlcFileType::MESH:
+                AlcMesh* mesh;
+                LoadMesh(filename, &mesh, &uuid, device);
+                AlcResourceManager::AddResource(uuid, mesh);
+                break;
+            case AlcFileType::SKINNED_MESH:
+                AlcMeshSkinned* smesh;
+                LoadSkinnedMesh(filename, &smesh, &uuid, device);
+                AlcResourceManager::AddResource(uuid, smesh);
+                break;
+            case AlcFileType::TEXTURE:
+                AlcTexture* texture;
+                LoadTexture(filename, &texture, &uuid, device);
+                AlcResourceManager::AddResource(uuid, texture);
+                break;
+            case AlcFileType::ANIMATION:
+                AlcAnimation* anim;
+                LoadAnimation(filename, &anim, &anim_AstronautIdle);
+                AlcResourceManager::AddResource(anim_AstronautIdle, anim);
+                break;
+            }
+
+            std::stringstream ss;
+            ss << filename << " loaded. UUID: " << std::hex << uuid << "\n";
+			OutputDebugStringA(ss.str().c_str());
+
+        }
     }
 };
 

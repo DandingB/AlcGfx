@@ -2,6 +2,8 @@
 #include "../application/Application.h"
 #include "KeyCode.h"
 
+#include <vector>
+
 namespace Platform
 {
     void* GetPlatformWindow();
@@ -14,4 +16,6 @@ namespace Platform
 
     bool IsKeyPressed(InputCode keyCode);
     void GetMouseDelta(float& x, float& y);
+
+    std::vector<std::string> GetDirectoryFiles(std::string dir);
 }

@@ -173,4 +173,22 @@ namespace Platform
         x = deltaX;
         y = deltaY;
     }
+
+    std::vector<std::string> GetDirectoryFiles(std::string dir)
+	{
+		std::vector<std::string> filenames;
+
+        DIR *d;
+        struct dirent *dire;
+        d = opendir(dir.c_str());
+
+        if (d) {
+            while ((dire = readdir(d)) != NULL) {
+                filenames.push_back(dire->d_name);
+            }
+            closedir(d);
+        }
+
+		return filenames;
+	}
 }
