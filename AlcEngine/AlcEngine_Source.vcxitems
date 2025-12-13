@@ -17,7 +17,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)animation\Animation.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)animation\Skeleton.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)application\Application.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12Helper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Material.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputManager.cpp" />
@@ -30,8 +31,8 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)animation\Animation.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)animation\Skeleton.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)application\Application.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3d12helper.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12Helper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\api\d3dx12.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Material.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />

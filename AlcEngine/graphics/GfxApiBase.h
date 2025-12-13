@@ -302,6 +302,8 @@ public:
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
 };
 
+static uint64_t g_CurrentFrameNumber = 0;
+
 AlcGraphicsDevice* MakeGraphicsDevice();
 
 

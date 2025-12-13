@@ -1,7 +1,4 @@
-#include "d3d12.h"
-
-#include "d3d12helper.h"
-#include "d3dx12.h"
+#include "ApiD3d12.h"
 
 #include <cassert>
 #include <map>
@@ -94,13 +91,6 @@ static const D3D12_BLEND_OP s_D3d12BlendOpMap[] =
 };
 
 
-
-//#define dx12_assert(cond, fname) { wilog_assert(cond, "DX12 error: %s failed with %s (%s:%d)", fname, wi::helper::GetPlatformErrorString(hr).c_str(), relative_path(__FILE__), __LINE__); }
-//#define dx12_check(call) [&]() { dx12_assert(SUCCEEDED(call), extract_function_name(#call).c_str()); return hr; }()
-
-#define dx12_check(call) { if(!SUCCEEDED(call)) { __debugbreak(); } }
-
-
 D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
 {
     m_CPUPtr = nullptr;
@@ -127,17 +117,9 @@ D3d12Buffer::~D3d12Buffer()
 }
 
 
-D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
+D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device)
 {
     m_currentState = D3D12_RESOURCE_STATE_COMMON;
-
-    m_srvCpu.ptr = 0;
-    //m_srvGpu.ptr = 0;
-    m_uavCpu.ptr = 0;
-    //m_uavGpu.ptr = 0;
-    m_rtvCpu.ptr = 0;
-    m_dsvCpu.ptr = 0;
-
 
     assert(device);
     m_Desc = desc;
@@ -242,7 +224,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
     D3D12_RESOURCE_STATES initialState =
         CalcInitialState(desc, wantUav, wantRtv, wantDsv, heapType);
 
-    dx12_check(device->CreateCommittedResource(
+    dx12_check(device->GetDevice()->CreateCommittedResource(
         &heapProps,
         D3D12_HEAP_FLAG_NONE,
         &texDesc,
@@ -258,25 +240,10 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
     // -------------------------------------------------------------------------
     if (wantSrv || wantUav)
     {
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-        heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        heapDesc.NumDescriptors = (wantSrv ? 1u : 0u) + (wantUav ? 1u : 0u);
-
-        dx12_check(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_srvUavHeap)));
-
-        const UINT incSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-
-        D3D12_CPU_DESCRIPTOR_HANDLE cpuStart = m_srvUavHeap->GetCPUDescriptorHandleForHeapStart();
-        //D3D12_GPU_DESCRIPTOR_HANDLE gpuStart = m_srvUavHeap->GetGPUDescriptorHandleForHeapStart();
-
-        UINT index = 0;
-
         // --- SRV ---
         if (wantSrv)
         {
-            m_srvCpu.ptr = cpuStart.ptr + SIZE_T(index) * incSize;
-            //m_srvGpu.ptr = gpuStart.ptr + UINT64(index) * incSize;
+			m_SrvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
 
             D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
             srvDesc.Format = srvFmt;
@@ -345,8 +312,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
                 break;
             }
 
-            device->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_srvCpu);
-            ++index;
+            device->GetDevice()->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_SrvAllocation.GetDescriptorHandle());
         }
 
         // --- UAV ---
@@ -354,8 +320,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
         {
             assert(desc.sampleCount <= 1 && "UAVs are not supported on MSAA textures");
 
-            m_uavCpu.ptr = cpuStart.ptr + SIZE_T(index) * incSize;
-            //m_uavGpu.ptr = gpuStart.ptr + UINT64(index) * incSize;
+            m_UavAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
 
             D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
             uavDesc.Format = uavFmt;
@@ -397,7 +362,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
                 break;
             }
 
-            device->CreateUnorderedAccessView(m_resource.Get(), nullptr, &uavDesc, m_uavCpu);
+            device->GetDevice()->CreateUnorderedAccessView(m_resource.Get(), nullptr, &uavDesc, m_UavAllocation.GetDescriptorHandle());
         }
     }
 
@@ -406,16 +371,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
     // -------------------------------------------------------------------------
     if (wantRtv)
     {
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-        heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-        heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        heapDesc.NumDescriptors = 1;
-
-        dx12_check(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_rtvHeap)));
-        //if (FAILED(hr))
-        //    return false;
-
-        m_rtvCpu = m_rtvHeap->GetCPUDescriptorHandleForHeapStart();
+		m_RtvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
 
         D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
         rtvDesc.Format = rtvFmt;
@@ -485,7 +441,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
             break;
         }
 
-        device->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_rtvCpu);
+        device->GetDevice()->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_RtvAllocation.GetDescriptorHandle());
     }
 
     // -------------------------------------------------------------------------
@@ -493,16 +449,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
     // -------------------------------------------------------------------------
     if (wantDsv)
     {
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-        heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-        heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        heapDesc.NumDescriptors = 1;
-
-        dx12_check(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_dsvHeap)));
-        //if (FAILED(hr))
-        //    return false;
-
-        m_dsvCpu = m_dsvHeap->GetCPUDescriptorHandleForHeapStart();
+        m_DsvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_DSV)->Allocate();
 
         D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
         dsvDesc.Format = dsvFmt;
@@ -564,12 +511,11 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device)
             break;
         }
 
-        device->CreateDepthStencilView(m_resource.Get(), &dsvDesc, m_dsvCpu);
+        device->GetDevice()->CreateDepthStencilView(m_resource.Get(), &dsvDesc, m_DsvAllocation.GetDescriptorHandle());
     }
-
 }
 
-D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, ID3D12Device* device)
+D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, D3d12GraphicsDevice* device)
 {
     assert(device);
     assert(existingResource);
@@ -622,24 +568,11 @@ D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDes
     // ---------------------------------------------------------------------
     if (wantSrv || wantUav)
     {
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-        heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        heapDesc.NumDescriptors = (wantSrv ? 1u : 0u); // no UAV here
-
-        dx12_check(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_srvUavHeap)));
-
-        UINT incSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-
-        D3D12_CPU_DESCRIPTOR_HANDLE cpuStart = m_srvUavHeap->GetCPUDescriptorHandleForHeapStart();
-        //D3D12_GPU_DESCRIPTOR_HANDLE gpuStart = m_srvUavHeap->GetGPUDescriptorHandleForHeapStart();
-
         UINT index = 0;
 
         if (wantSrv)
         {
-            m_srvCpu.ptr = cpuStart.ptr + SIZE_T(index) * incSize;
-            //m_srvGpu.ptr = gpuStart.ptr + UINT64(index) * incSize;
+			m_SrvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
 
             D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
             srvDesc.Format = m_srvFormat;
@@ -680,13 +613,9 @@ D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDes
                 }
             }
 
-            device->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_srvCpu);
+            device->GetDevice()->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_SrvAllocation.GetDescriptorHandle());
             ++index;
         }
-
-        // No UAV (swapchain buffer wasn't created with ALLOW_UNORDERED_ACCESS)
-        m_uavCpu.ptr = 0;
-        //m_uavGpu.ptr = 0;
     }
 
     // ---------------------------------------------------------------------
@@ -694,14 +623,7 @@ D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDes
     // ---------------------------------------------------------------------
     if (wantRtv)
     {
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
-        heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-        heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        heapDesc.NumDescriptors = 1;
-
-        dx12_check(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_rtvHeap)));
-
-        m_rtvCpu = m_rtvHeap->GetCPUDescriptorHandleForHeapStart();
+		m_RtvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
 
         D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
         rtvDesc.Format = m_rtvFormat;
@@ -737,20 +659,14 @@ D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDes
             }
         }
 
-        device->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_rtvCpu);
+        device->GetDevice()->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_RtvAllocation.GetDescriptorHandle());
     }
 
     // No DSV for swapchain
-    m_dsvHeap.Reset();
-    m_dsvCpu.ptr = 0;
 }
 
 D3d12Texture::~D3d12Texture()
 {
-    m_resource.Reset();
-    m_srvUavHeap.Reset();
-    m_rtvHeap.Reset();
-    m_dsvHeap.Reset();
 }
 
 
@@ -913,123 +829,6 @@ D3d12PipelineState::~D3d12PipelineState()
 {
 }
 
-
-DXUploadBuffer::DXUploadBuffer(size_t pageSize)
-    : m_PageSize(pageSize)
-{
-}
-
-DXUploadBuffer::~DXUploadBuffer()
-{
-}
-
-DXUploadBuffer::Allocation DXUploadBuffer::Allocate(size_t sizeInBytes, size_t alignment, ID3D12Device* device)
-{
-    if (sizeInBytes > m_PageSize)
-    {
-        throw std::bad_alloc();
-    }
-
-    // If there is no current page, or the requested allocation exceeds the
-    // remaining space in the current page, request a new page.
-    if (!m_CurrentPage || !m_CurrentPage->HasSpace(sizeInBytes, alignment))
-    {
-        m_CurrentPage = RequestPage(device);
-    }
-
-    return m_CurrentPage->Allocate(sizeInBytes, alignment);
-}
-
-std::shared_ptr<DXUploadBuffer::Page> DXUploadBuffer::RequestPage(ID3D12Device* device)
-{
-    std::shared_ptr<Page> page;
-
-    if (!m_AvailablePages.empty())
-    {
-        page = m_AvailablePages.front();
-        m_AvailablePages.pop_front();
-    }
-    else
-    {
-        page = std::make_shared<Page>(m_PageSize, device);
-        m_PagePool.push_back(page);
-    }
-
-    return page;
-}
-
-void DXUploadBuffer::Reset()
-{
-    m_CurrentPage = nullptr;
-    // Reset all available pages.
-    m_AvailablePages = m_PagePool;
-
-    for (auto page : m_AvailablePages)
-    {
-        // Reset the page for new allocations.
-        page->Reset();
-    }
-}
-
-DXUploadBuffer::Page::Page(size_t sizeInBytes, ID3D12Device* device)
-    : m_PageSize(sizeInBytes)
-    , m_Offset(0)
-    , m_CPUPtr(nullptr)
-    , m_GPUPtr(D3D12_GPU_VIRTUAL_ADDRESS(0))
-{
-
-    dx12_check(device->CreateCommittedResource(
-        &CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD),
-        D3D12_HEAP_FLAG_NONE,
-        &CD3DX12_RESOURCE_DESC::Buffer(m_PageSize),
-        D3D12_RESOURCE_STATE_GENERIC_READ,
-        nullptr,
-        IID_PPV_ARGS(&m_d3d12Resource)
-    ));
-
-    m_GPUPtr = m_d3d12Resource->GetGPUVirtualAddress();
-    m_d3d12Resource->Map(0, nullptr, &m_CPUPtr);
-}
-
-DXUploadBuffer::Page::~Page()
-{
-    m_d3d12Resource->Unmap(0, nullptr);
-    m_CPUPtr = nullptr;
-    m_GPUPtr = D3D12_GPU_VIRTUAL_ADDRESS(0);
-}
-
-bool DXUploadBuffer::Page::HasSpace(size_t sizeInBytes, size_t alignment) const
-{
-    size_t alignedSize = AlignUp(sizeInBytes, alignment);
-    size_t alignedOffset = AlignUp(m_Offset, alignment);
-
-    return alignedOffset + alignedSize <= m_PageSize;
-}
-
-DXUploadBuffer::Allocation DXUploadBuffer::Page::Allocate(size_t sizeInBytes, size_t alignment)
-{
-    if (!HasSpace(sizeInBytes, alignment))
-    {
-        // Can't allocate space from page.
-        throw std::bad_alloc();
-    }
-
-    size_t alignedSize = AlignUp(sizeInBytes, alignment);
-    m_Offset = AlignUp(m_Offset, alignment);
-
-    Allocation allocation;
-    allocation.CPU = static_cast<uint8_t*>(m_CPUPtr) + m_Offset;
-    allocation.GPU = m_GPUPtr + m_Offset;
-
-    m_Offset += alignedSize;
-
-    return allocation;
-}
-
-void DXUploadBuffer::Page::Reset()
-{
-    m_Offset = 0;
-}
 
 
 void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
@@ -1398,6 +1197,11 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     g_RtvDescriptorSize = m_D3d12Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     g_DsvDescriptorSize = m_D3d12Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 
+    for (int i = 0; i < D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES; ++i)
+    {
+        m_DescriptorAllocators[i] = std::make_unique<DXDescriptorAllocator>(static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(i), m_D3d12Device.Get());
+    }
+
     // Create swap chain
     {
         DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
@@ -1433,6 +1237,8 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     {
         m_FenceValues[i] = 0;
     }
+
+
 }
 
 void D3d12GraphicsDevice::CreateBackbuffers()
@@ -1473,7 +1279,7 @@ int D3d12GraphicsDevice::BeginFrame()
         WaitForSingleObject(m_FenceEvent, INFINITE);
     }
 
-    m_FenceValues[m_FrameIndex] = ++m_CurrentFenceValue;
+    m_FenceValues[m_FrameIndex] = ++g_CurrentFrameNumber;
 
     return m_FrameIndex;
 }
@@ -1484,7 +1290,7 @@ void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commandLists, size_t co
     nativeLists.reserve(count);
 
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
+        std::lock_guard<std::mutex> lock(m_CmdListMutex);
 
         for (int i = 0; i < count; i++)
         {
@@ -1495,25 +1301,25 @@ void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commandLists, size_t co
             nativeLists.push_back(pooled->m_D3d12CmdList.Get());
 
             pooled->state = CmdListState::InFlight;
-            pooled->lastFenceValue = m_CurrentFenceValue;
+            pooled->lastFenceValue = g_CurrentFrameNumber;
         }
     }
 
     m_D3d12CommandQueue->ExecuteCommandLists((UINT)count, nativeLists.data());
 
-    m_D3d12CommandQueue->Signal(fence.Get(), m_CurrentFenceValue);
+    m_D3d12CommandQueue->Signal(fence.Get(), g_CurrentFrameNumber);
 
     m_D3d12SwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING);
 }
 
 AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
+    std::lock_guard<std::mutex> lock(m_CmdListMutex);
 
     const UINT64 completedFence = fence->GetCompletedValue();
 
     // First pass: move any finished InFlight lists back to Available.
-    for (auto& entry : m_pool)
+    for (auto& entry : m_CmdListPool)
     {
         if (entry->state == CmdListState::InFlight &&
             entry->lastFenceValue <= completedFence)
@@ -1524,7 +1330,7 @@ AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
 
     // Second pass: find an Available entry.
     D3d12CommandList* chosen = nullptr;
-    for (auto& entry : m_pool)
+    for (auto& entry : m_CmdListPool)
     {
         if (entry->state == CmdListState::Available)
         {
@@ -1557,8 +1363,8 @@ AlcCommandBuffer* D3d12GraphicsDevice::BeginCommandList()
         newEntry->state = CmdListState::Available;
         newEntry->lastFenceValue = 0;
 
-        m_pool.push_back(std::move(newEntry));
-        chosen = m_pool.back().get();
+        m_CmdListPool.push_back(std::move(newEntry));
+        chosen = m_CmdListPool.back().get();
     }
 
     chosen->m_D3d12CmdAllocator->Reset();
@@ -1595,13 +1401,13 @@ AlcPipelineState* D3d12GraphicsDevice::CreateComputePipelineState(AlcBindingLayo
 
 AlcTexture* D3d12GraphicsDevice::CreateTexture(const AlcTextureDesc& desc)
 {
-    D3d12Texture* texture = new D3d12Texture(desc, m_D3d12Device.Get());
+    D3d12Texture* texture = new D3d12Texture(desc, this);
     return texture;
 }
 
 AlcTexture* D3d12GraphicsDevice::CreateTextureFromSwapchain(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState)
 {
-    D3d12Texture* texture = new D3d12Texture(existingResource, desc, initialState, m_D3d12Device.Get());
+    D3d12Texture* texture = new D3d12Texture(existingResource, desc, initialState, this);
     return texture;
 }
 
@@ -1641,7 +1447,7 @@ void D3d12GraphicsDevice::Resize(uint32_t width, uint32_t height)
 
 void D3d12GraphicsDevice::WaitIdle()
 {
-    uint64_t fenceValueForSignal = ++m_CurrentFenceValue;
+    uint64_t fenceValueForSignal = ++g_CurrentFrameNumber;
     m_D3d12CommandQueue->Signal(fence.Get(), fenceValueForSignal);
     if (fence->GetCompletedValue() < fenceValueForSignal)
     {

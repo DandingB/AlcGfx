@@ -12,40 +12,13 @@
 #include <unordered_map>
 #include <cassert>
 
+#include "ApiD3d12helper.h"
+
 using Microsoft::WRL::ComPtr;
 
 static const int frameBufferCount = 3;
 
 class D3d12GraphicsDevice;
-
-#define _KB(x) (x * 1024)
-#define _MB(x) (x * 1024 * 1024)
-
-#define _64KB _KB(64)
-#define _1MB _MB(1)
-#define _2MB _MB(2)
-#define _4MB _MB(4)
-#define _8MB _MB(8)
-#define _16MB _MB(16)
-#define _32MB _MB(32)
-#define _64MB _MB(64)
-#define _128MB _MB(128)
-#define _256MB _MB(256)
-
-
-struct D3d12RootParameterMapping
-{
-    bool isDescriptorTable;
-
-    // If descriptor table, fill with the slot index that corresponds to this descriptor
-    std::vector<uint32_t> descriptorTable;
-
-    // If not descriptor table, fill with the slot index that corresponds to root parameter
-    uint32_t slotIndex;
-};
-
-typedef std::vector<D3d12RootParameterMapping> D3d12RootParameterMappings;
-typedef std::vector<uint32_t>                  D3d12BindingLayoutMappings;
 
 class D3d12Buffer : public AlcBuffer
 {
@@ -67,8 +40,8 @@ private:
 class D3d12Texture : public AlcTexture
 {
 public:
-    D3d12Texture(const AlcTextureDesc& desc, ID3D12Device* device);
-    D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, ID3D12Device* device);
+    D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device);
+    D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, D3d12GraphicsDevice* device);
     ~D3d12Texture();
 
     // --- Getters ---
@@ -76,24 +49,17 @@ public:
     ID3D12Resource* GetResource()     const { return m_resource.Get(); }
     D3D12_RESOURCE_STATES     GetCurrentState() const { return m_currentState; }
 
-    // SRV/UAV heap
-    ID3D12DescriptorHeap* GetSrvUavHeap()   const { return m_srvUavHeap.Get(); }
+    bool                        HasSrv()         const { return !m_SrvAllocation.IsNull(); }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCpuHandle() const { return m_SrvAllocation.GetDescriptorHandle(); }
 
-    bool                      HasSrv()         const { return m_srvCpu.ptr != 0; }
-    D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCpuHandle() const { return m_srvCpu; }
-    //D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpuHandle() const { return m_srvGpu; }
+    bool                        HasUav()         const { return !m_UavAllocation.IsNull(); }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetUavCpuHandle() const { return m_UavAllocation.GetDescriptorHandle(); }
 
-    bool                      HasUav()         const { return m_uavCpu.ptr != 0; }
-    D3D12_CPU_DESCRIPTOR_HANDLE GetUavCpuHandle() const { return m_uavCpu; }
-    //D3D12_GPU_DESCRIPTOR_HANDLE GetUavGpuHandle() const { return m_uavGpu; }
+    bool                        HasRtv()         const { return !m_RtvAllocation.IsNull(); }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetRtvCpuHandle() const { return m_RtvAllocation.GetDescriptorHandle(); }
 
-    bool                      HasRtv()         const { return m_rtvCpu.ptr != 0; }
-    D3D12_CPU_DESCRIPTOR_HANDLE GetRtvCpuHandle() const { return m_rtvCpu; }
-    ID3D12DescriptorHeap* GetRtvHeap()     const { return m_rtvHeap.Get(); }
-
-    bool                      HasDsv()         const { return m_dsvCpu.ptr != 0; }
-    D3D12_CPU_DESCRIPTOR_HANDLE GetDsvCpuHandle() const { return m_dsvCpu; }
-    ID3D12DescriptorHeap* GetDsvHeap()     const { return m_dsvHeap.Get(); }
+    bool                        HasDsv()         const { return !m_DsvAllocation.IsNull(); }
+    D3D12_CPU_DESCRIPTOR_HANDLE GetDsvCpuHandle() const { return m_DsvAllocation.GetDescriptorHandle(); }
 
 
 private:
@@ -106,20 +72,10 @@ private:
     DXGI_FORMAT              m_dsvFormat{ DXGI_FORMAT_UNKNOWN };
     DXGI_FORMAT              m_uavFormat{ DXGI_FORMAT_UNKNOWN };
 
-    // SRV/UAV heap
-    ComPtr<ID3D12DescriptorHeap> m_srvUavHeap;
-    D3D12_CPU_DESCRIPTOR_HANDLE  m_srvCpu{};
-    //D3D12_GPU_DESCRIPTOR_HANDLE  m_srvGpu{};
-    D3D12_CPU_DESCRIPTOR_HANDLE  m_uavCpu{};
-    //D3D12_GPU_DESCRIPTOR_HANDLE  m_uavGpu{};
-
-    // RTV heap (CPU-only)
-    ComPtr<ID3D12DescriptorHeap> m_rtvHeap;
-    D3D12_CPU_DESCRIPTOR_HANDLE  m_rtvCpu{};
-
-    // DSV heap (CPU-only)
-    ComPtr<ID3D12DescriptorHeap> m_dsvHeap;
-    D3D12_CPU_DESCRIPTOR_HANDLE  m_dsvCpu{};
+    DXDescriptorAllocation	 m_SrvAllocation;
+    DXDescriptorAllocation	 m_UavAllocation;
+    DXDescriptorAllocation	 m_RtvAllocation;
+    DXDescriptorAllocation	 m_DsvAllocation;
 
 };
 
@@ -149,54 +105,6 @@ private:
     uint32_t m_VertexStride;
 };
 
-
-
-
-
-
-class DXUploadBuffer
-{
-public:
-    struct Allocation
-    {
-        void* CPU;
-        D3D12_GPU_VIRTUAL_ADDRESS GPU;
-    };
-    explicit DXUploadBuffer(size_t pageSize = _2MB);
-
-    virtual ~DXUploadBuffer();
-
-    size_t GetPageSize() const { return m_PageSize; }
-    Allocation Allocate(size_t sizeInBytes, size_t alignment, ID3D12Device* device);
-    void Reset();
-
-private:
-    struct Page
-    {
-        Page(size_t sizeInBytes, ID3D12Device* device);
-        ~Page();
-
-        bool HasSpace(size_t sizeInBytes, size_t alignment) const;
-        Allocation Allocate(size_t sizeInBytes, size_t alignment);
-        void Reset();
-
-    private:
-        Microsoft::WRL::ComPtr<ID3D12Resource> m_d3d12Resource;
-        void* m_CPUPtr;
-        D3D12_GPU_VIRTUAL_ADDRESS m_GPUPtr;
-        size_t m_PageSize;
-        size_t m_Offset;
-    };
-
-    using PagePool = std::deque< std::shared_ptr<Page> >;
-
-    std::shared_ptr<Page> RequestPage(ID3D12Device* device);
-
-    PagePool m_PagePool;
-    PagePool m_AvailablePages;
-    std::shared_ptr<Page> m_CurrentPage;
-    size_t m_PageSize;
-};
 
 
 enum class CmdListState
@@ -276,8 +184,13 @@ public:
 
     AlcTexture* GetCurrentBackbuffer() override;
 
-    ID3D12Device5* GetDevice() { return m_D3d12Device.Get(); }
+    inline ID3D12Device5* GetDevice() { return m_D3d12Device.Get(); }
     inline uint32_t GetCbvSrvUavDescriptorSize() { return g_CbvSrvUavDescriptorSize; }
+
+    inline DXDescriptorAllocator* GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE type)
+    {
+        return m_DescriptorAllocators[type].get();
+	}
 
 private:
     void CreateBackbuffers();
@@ -291,22 +204,17 @@ private:
 
     ComPtr<ID3D12Fence> fence;
     HANDLE m_FenceEvent;
-    UINT64 m_CurrentFenceValue = 0;
-    UINT64 m_FenceValues[frameBufferCount];
+    //uint64_t m_CurrentFenceValue = 0;
+    uint64_t m_FenceValues[frameBufferCount];
 
     std::unique_ptr<AlcTexture> m_Backbuffers[frameBufferCount];
 
     uint8_t m_FrameIndex;
 
-    std::mutex m_mutex;
-    std::vector<std::unique_ptr<D3d12CommandList>> m_pool;
+    std::mutex m_CmdListMutex;
+    std::vector<std::unique_ptr<D3d12CommandList>> m_CmdListPool;
 
-    ComPtr<ID3D12CommandQueue>	m_D3d12CopyCommandQueue;
-    ComPtr<ID3D12CommandAllocator> m_CopyCommandAllocator;
-    ComPtr<ID3D12GraphicsCommandList> m_CopyCommandList;
-    ComPtr<ID3D12Fence> m_CopyFence;
-    HANDLE m_CopyEvent;
-    UINT64 m_CopyFenceValue;
+    std::unique_ptr<DXDescriptorAllocator> m_DescriptorAllocators[D3D12_DESCRIPTOR_HEAP_TYPE_NUM_TYPES];
 
     uint32_t m_Width;
     uint32_t m_Height;
@@ -314,6 +222,14 @@ private:
     uint32_t g_CbvSrvUavDescriptorSize;
     uint32_t g_RtvDescriptorSize;
     uint32_t g_DsvDescriptorSize;
+
+	// Copy command queue and related objects
+    ComPtr<ID3D12CommandQueue>	m_D3d12CopyCommandQueue;
+    ComPtr<ID3D12CommandAllocator> m_CopyCommandAllocator;
+    ComPtr<ID3D12GraphicsCommandList> m_CopyCommandList;
+    ComPtr<ID3D12Fence> m_CopyFence;
+    HANDLE m_CopyEvent;
+    UINT64 m_CopyFenceValue;
 };
 
 //
