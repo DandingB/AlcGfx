@@ -50,7 +50,7 @@ VertexOutput VSMain(VertexInput input)
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
 #define PRIMARY_STEPS 32 /* primary steps, affects quality the most */
-#define LIGHT_STEPS 16 /* light steps, how much steps in the light direction are taken */
+#define LIGHT_STEPS 8 /* light steps, how much steps in the light direction are taken */
 
 
 
