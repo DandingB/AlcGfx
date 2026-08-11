@@ -42,8 +42,8 @@ enum AlcFormat
 
 enum class AlcCpuAccess 
 {
-    Private,            // The data can only be accessed by the GPU
-    Shared,             // The data can be accessed by the GPU and CPU
+    Private = 0,            // The data can only be accessed by the GPU
+    Shared = 1,             // The data can be accessed by the GPU and CPU
 };
 
 enum class AlcShaderAccess

@@ -152,7 +152,7 @@ MtlTexture::MtlTexture(const AlcTextureDesc& desc, id<MTLDevice> device)
         usage |= MTLTextureUsageRenderTarget;
     
     textureDesc.usage = usage;
-    textureDesc.storageMode = s_MTLStorageModeMap[desc.access];
+    textureDesc.storageMode = s_MTLStorageModeMap[(uint32_t)(desc.access)];
 
     texture = [device newTextureWithDescriptor:textureDesc];
 
@@ -168,7 +168,7 @@ MtlTexture::~MtlTexture()
 
 MtlBuffer::MtlBuffer(const AlcBufferDesc& desc, id<MTLDevice> device)
 {
-    m_MtlBuffer = [device newBufferWithLength:desc.size options:s_MTLStorageModeMap[desc.cpu_access]];
+    m_MtlBuffer = [device newBufferWithLength:desc.size options:s_MTLStorageModeMap[(uint32_t)(desc.cpu_access)]];
 }
 
 MtlBuffer::~MtlBuffer()
