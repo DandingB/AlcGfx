@@ -39,7 +39,7 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
     };
 
     {
-        AlcShader vs1("_BUILD/shaderVS.shaderbin");
+        AlcShader vs1("_BUILD/shaders/shaderVS.shaderbin");
 
         AlcGraphicsPipelineDesc pipelineDesc = {};
         pipelineDesc.inputLayout =
@@ -58,7 +58,7 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
         m_StaticPipelineState = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
     }
     {
-        AlcShader vs1("_BUILD/shader_skinnedVS.shaderbin");
+        AlcShader vs1("_BUILD/shaders/shader_skinnedVS.shaderbin");
 
         AlcGraphicsPipelineDesc pipelineDesc = {};
         pipelineDesc.inputLayout =

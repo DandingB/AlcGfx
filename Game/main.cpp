@@ -147,8 +147,8 @@ public:
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
         {
-            AlcShader vs1("_BUILD/shader2DVS.shaderbin");
-            AlcShader ps1("_BUILD/shader2DPS.shaderbin");
+            AlcShader vs1("_BUILD/shaders/shader2DVS.shaderbin");
+            AlcShader ps1("_BUILD/shaders/shader2DPS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -182,7 +182,7 @@ public:
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
             };
 
-            AlcShader cs1("_BUILD/shadercompute.shaderbin");
+            AlcShader cs1("_BUILD/shaders/shadercompute.shaderbin");
             computePipelineState = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
         }
 
@@ -677,7 +677,7 @@ public:
 
             std::stringstream ss;
             ss << filename << " loaded. UUID: " << std::hex << uuid << "\n";
-			OutputDebugStringA(ss.str().c_str());
+			//OutputDebugStringA(ss.str().c_str());
 
         }
     }

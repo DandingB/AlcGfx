@@ -2,6 +2,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <Carbon/Carbon.h>
 #include <thread>
+#include <dirent.h>
 #include "../application/Application.h"
 
 #include "KeyCode_osx.h"

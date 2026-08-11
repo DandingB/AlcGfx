@@ -40,23 +40,23 @@ compilelib:
 	$(CXX) -c AlcEngine/input/InputManager.cpp -o ./_TEMP/InputManager.o -IAlcEngine
 	$(CXX) -c AlcEngine/input/InputComponent.cpp -o ./_TEMP/InputComponent.o -IAlcEngine
 	$(CXX) -c AlcEngine/platform/Platform_osx.mm -o ./_TEMP/Platform_osx.o -IAlcEngine
-	$(CXX) -c AlcEngine/graphics/api/Mtl.mm -o ./_TEMP/Mtl.o -IAlcEngine
+	$(CXX) -c AlcEngine/graphics/api/ApiMtl.mm -o ./_TEMP/ApiMtl.o -IAlcEngine
 	$(CXX) -c AlcEngine/graphics/Mesh.cpp -o ./_TEMP/Mesh.o -IAlcEngine
 	$(CXX) -c AlcEngine/graphics/Material.cpp -o ./_TEMP/Material.o -IAlcEngine
 	$(CXX) -c AlcEngine/resources/UUID.cpp -o ./_TEMP/UUID.o -IAlcEngine
 	$(CXX) -c AlcEngine/resources/ResourceManager.cpp -o ./_TEMP/ResourceManager.o -IAlcEngine
 	$(CXX) -c AlcEngine/system/FileSystem.cpp -o ./_TEMP/FileSystem.o -IAlcEngine
-	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/Mtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/ApiMtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o
 	
 
 compileshaders:
-	$(MAKE)  compileshader SHADER=./Game/shader_skinned OUT=shader_skinnedVS ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader_skinned OUT=shader_skinnedPS ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader OUT=shaderVS ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader OUT=shaderPS ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader2D OUT=shader2DVS ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader2D OUT=shader2DPS ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shadercompute OUT=shadercompute ENTRY=generateImage PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader_skinned.hlsl OUT=shader_skinnedVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader_skinned.hlsl OUT=shader_skinnedPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader.hlsl OUT=shaderVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader.hlsl OUT=shaderPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
 
 
 
@@ -80,13 +80,13 @@ PROFILE  ?= vs_6_0          # Shader profile, e.g. vs_6_0, ps_6_0
 OUT      ?= $(SHADER)
 
 TEMP_DIR := ./_TEMP
-BIN_DIR  := ./_BUILD
+BIN_DIR  := ./_BUILD/shaders
 
-HLSL     := $(SHADER).hlsl
+HLSL     := $(SHADER)
 SPV      := $(TEMP_DIR)/$(OUT).spv
 MSL      := $(TEMP_DIR)/$(OUT).metal
 IR       := $(TEMP_DIR)/$(OUT).ir
-METALLIB := $(BIN_DIR)/$(OUT).shaderbin
+METALLIB := $(BIN_DIR)/$(OUT)
 
 .PHONY: compileshader cleanshaders
 
