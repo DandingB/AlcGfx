@@ -346,7 +346,7 @@ bool LoadMaterial(std::string infile, AlcMaterial** out_m, AlcUUID* out_uuid, Al
         parameters[i].type = (ParamType)paramHeader.parameterType;
     }
 
-    std::string psFile = "_BUILD/" + std::string(matHeader.pixelShader);
+    std::string psFile = "_BUILD/shaders/" + std::string(matHeader.pixelShader);
     AlcShader ps(psFile);
     AlcMaterial* mat = new AlcMaterial(&ps, constantTextures, parameters, device);
 
