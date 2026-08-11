@@ -1,20 +1,3 @@
-// mgl_math.hpp — minimal 3D math for graphics (header-only)
-// Column-major matrices (OpenGL-style). Right-handed by default. CC0 / Public Domain.
-// Drop this header into your project and `#include "mgl_math.hpp"`.
-//
-// Features:
-//  - vec2, vec3, vec4 with arithmetic ops, dot/cross, normalization
-//  - mat3, mat4 with multiply, inverse, transpose
-//  - quat with slerp and to/from matrices & axis/euler
-//  - Transform helpers: translate/rotate/scale, TRS, lookAt, perspective/ortho
-//  - Safe, constexpr-where-possible, no dependencies beyond <cmath>
-//
-// Notes:
-//  - Matrices are column-major: element at (row r, column c) is m[c*4 + r].
-//  - Multiplying points uses w=1; directions use w=0 (no translation).
-//  - Angles are in radians unless explicitly named Degrees.
-//
-// ---------------------------------------------------------------
 #pragma once
 
 #include <cmath>
@@ -395,32 +378,40 @@ inline mat4 perspectiveLH(float fovyRadians, float aspect, float zNear, float zF
     return r;
 }
 
-inline mat4 orthographic(float left, float right, float bottom, float top, float zNear, float zFar) {
-    mat4 r{}; r(3,3)=1.0f;
-    r(0,0) = 2.0f / (right - left);
-    r(1,1) = 2.0f / (top - bottom);
-    r(2,2) = -2.0f / (zFar - zNear);
-    r(0,3) = - (right + left) / (right - left);
-    r(1,3) = - (top + bottom) / (top - bottom);
-    r(2,3) = - (zFar + zNear) / (zFar - zNear);
+inline mat4 orthographic(float width, float height, float zNear, float zFar) {
+    float fRange = 1.0f / (zNear - zFar);
+    mat4 r{}; 
+    r(0,0) = 2.0f / width;
+    r(1,1) = 2.0f / height;
+    r(2,2) = fRange;
+	r(2,3) = zNear * fRange;
+    r(3,3) = 1.0f;
     return r;
 }
 
 inline mat4 lookAt(const vec3& eye, const vec3& target, const vec3& up) {
     vec3 f = normalize(target - eye);
-    vec3 s = normalize(cross(f, up));
-    vec3 u = cross(s, f);
+    vec3 r = normalize(cross(f, up));
+    vec3 u = cross(r, f);
 
-    mat4 r = mat4::identity();
-    // rotation part (columns are basis vectors)
-    r(0,0) = s.x; r(1,0) = s.y; r(2,0) = s.z;
-    r(0,1) = u.x; r(1,1) = u.y; r(2,1) = u.z;
-    r(0,2) = -f.x; r(1,2) = -f.y; r(2,2) = -f.z;
-    // translation
-    r(0,3) = -dot(s, eye);
-    r(1,3) = -dot(u, eye);
-    r(2,3) =  dot(f, eye);
-    return r;
+    mat4 m = mat4::identity();
+
+    m(0, 0) = r.x;
+    m(0, 1) = r.y;
+    m(0, 2) = r.z;
+    m(0, 3) = -dot(r, eye);
+
+    m(1, 0) = u.x;
+    m(1, 1) = u.y;
+    m(1, 2) = u.z;
+    m(1, 3) = -dot(u, eye);
+
+    m(2, 0) = -f.x;
+    m(2, 1) = -f.y;
+    m(2, 2) = -f.z;
+    m(2, 3) = dot(f, eye);
+
+    return m;
 }
 
 // --------------------- quat ---------------------

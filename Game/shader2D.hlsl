@@ -396,6 +396,7 @@ float3 fresnelSchlickRoughness(float cosTheta, float3 F0, float roughness)
 Texture2D<float4> albedo : register(t0);
 Texture2D<float4> normal : register(t1);
 Texture2D<float4> world : register(t2);
+Texture2D<float> shadowMap : register(t3);
 
 SamplerState textureSampler : register(s0);
 
@@ -405,7 +406,63 @@ cbuffer data : register(b0)
     float timeofday;
     float4x4 invView;
     float4x4 invProj;
+    float4x4 lightView;
+    float4x4 lightProj;
 };
+
+
+float GetShadow(float3 position)
+{
+    // Calculate the position from the lights perspective
+    float4 lightViewPosition = float4(position, 1.0);
+    lightViewPosition = mul(lightViewPosition, lightView);
+    lightViewPosition = mul(lightViewPosition, lightProj);
+    
+    // Normalize the depth
+    lightViewPosition.z = lightViewPosition.z / lightViewPosition.w;
+    
+    // Calculate the texture coordinates for the shadow map
+    float2 projectTexCoord;
+    projectTexCoord.x = lightViewPosition.x / lightViewPosition.w / 2.0f + 0.5f;
+    projectTexCoord.y = -lightViewPosition.y / lightViewPosition.w / 2.0f + 0.5f;
+    
+    float visibility = 1.0;
+    float bias = 0.00001f;
+    
+    // Check if the texture coords are inside the texture. If not, we are outside of the shadow map
+    if ((saturate(projectTexCoord.x) == projectTexCoord.x) && (saturate(projectTexCoord.y) == projectTexCoord.y))
+    {
+        // Calculate the depth from the position to the light.
+        float lightDepthValue = (lightViewPosition.z / lightViewPosition.w);
+        
+        float3 depthValue = shadowMap.Sample(textureSampler, projectTexCoord);
+        if (lightDepthValue > depthValue.r + bias)
+        {
+            return 0.0;
+        }
+
+        //int numSamples = 8;
+        //float filterWidth = 0.005;
+        //float stepSize = 1.0 - filterWidth / (float) numSamples;
+        
+        //// Sample the shadow map in offsets. Shadow edges now appear blured
+        //for (int i = 0; i < numSamples; i++)
+        //{
+        //    for (int j = 0; j < numSamples; j++)
+        //    {
+        //        float3 depthValue = t4.Sample(s1, projectTexCoord + float2(i * stepSize, j * stepSize));
+        //        if (lightDepthValue > depthValue.r)
+        //        {
+        //            visibility -= 1.0 / (float) numSamples / (float) numSamples;
+        //        }
+        //    }
+        //}
+    }
+
+    //return 1.0;
+    return visibility;
+}
+
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
@@ -415,7 +472,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 tex = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm = normal.Sample(textureSampler, input.texcoord).xyz;
     float3 worldpos = world.Sample(textureSampler, input.texcoord).xyz;
-    
+        
     float roughness = normal.Sample(textureSampler, input.texcoord).w;
     float metallic = world.Sample(textureSampler, input.texcoord).w;
     
@@ -445,7 +502,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 
         float attenuation = 1.0;
         
-        float3 radiance = lightColor * attenuation;
+        float3 radiance = lightColor * attenuation * GetShadow(worldpos);
 
         // Cook-Torrance BRDF
         float NDF = DistributionGGX(N, H, roughness);
@@ -510,25 +567,25 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 
     
     
-    //color = calculate_scattering(
-    //    cameraPosition, // the position of the camera
-    //    raydir, // the camera vector (ray direction of this pixel)
-    //    dist, // max dist, essentially the scene depth
-    //    color, // scene color, the color of the current pixel being rendered
-    //    L, // light direction
-    //    float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
-    //    PLANET_POS, // position of the planet
-    //    PLANET_RADIUS, // radius of the planet in meters
-    //    ATMOS_RADIUS, // radius of the atmosphere in meters
-    //    RAY_BETA, // Rayleigh scattering coefficient
-    //    MIE_BETA, // Mie scattering coefficient
-    //    AMBIENT_BETA, // ambient scattering, turned off for now
-    //    MIE_DIR, // Mie preferred scattering direction
-    //    HEIGHT_RAY, // Rayleigh scale height
-    //    HEIGHT_MIE, // Mie scale height
-    //    PRIMARY_STEPS, // steps in the ray direction
-    //    LIGHT_STEPS // steps in the light direction
-    //);
+    color = calculate_scattering(
+        cameraPosition, // the position of the camera
+        raydir, // the camera vector (ray direction of this pixel)
+        dist, // max dist, essentially the scene depth
+        color, // scene color, the color of the current pixel being rendered
+        L, // light direction
+        float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
+        PLANET_POS, // position of the planet
+        PLANET_RADIUS, // radius of the planet in meters
+        ATMOS_RADIUS, // radius of the atmosphere in meters
+        RAY_BETA, // Rayleigh scattering coefficient
+        MIE_BETA, // Mie scattering coefficient
+        AMBIENT_BETA, // ambient scattering, turned off for now
+        MIE_DIR, // Mie preferred scattering direction
+        HEIGHT_RAY, // Rayleigh scale height
+        HEIGHT_MIE, // Mie scale height
+        PRIMARY_STEPS, // steps in the ray direction
+        LIGHT_STEPS // steps in the light direction
+    );
     
         
     

@@ -74,6 +74,7 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> gBuffer_Albedo;
     std::unique_ptr<AlcTexture> gBuffer_Normal;
     std::unique_ptr<AlcTexture> gBuffer_WorldPos;
+    std::unique_ptr<AlcTexture> shadowMap;
 
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
@@ -161,6 +162,7 @@ public:
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 2 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 3 },
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
             pipelineDesc.renderTargets =
@@ -188,11 +190,11 @@ public:
 
         LoadAllAssets(device.get());
 
-        fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), Shared }));
+        fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), AlcShaderAccess::Read, AlcCpuAccess::Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
-        computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, Shared}));
-
+        computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, AlcShaderAccess::Read, AlcCpuAccess::Shared }));
+        
         {
             AlcMeshSkinned* temp;
             LoadSkinnedMesh("./Game/assets/Astronaut.AlcAsset", &temp, &mesh_Astronaut, device.get());
@@ -357,8 +359,23 @@ public:
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite;
-            desc.access = Private;
+            desc.access = AlcCpuAccess::Private;
             texture2 = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+        }
+
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::D32_Float;
+            desc.width = 4096;
+            desc.height = 4096;
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::DepthStencil | AlcTextureUsage::ShaderRead;
+            desc.access = AlcCpuAccess::Private;
+            shadowMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
     }
 
@@ -381,159 +398,28 @@ public:
         alc::mat4 View = camera.GetViewMatrix();
         alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
+        alc::mat4 lightView = alc::lookAt(alc::vec3(-cos(g_TimeOfDay) * 500.f, -sin(g_TimeOfDay) * 500.f, 0), alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
+        alc::mat4 lightProj = alc::orthographic(10.f, 10.f, 0.1f, 1000.0f);
+
 
         int frame = device->BeginFrame();
 
         memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
 
         AlcCommandBuffer* cmdBuffer1 = device->BeginCommandList();
-        {
-            cmdBuffer1->TransitionResource(texture2.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
-
-            cmdBuffer1->SetComputePipeline(computePipelineState.get());
-            cmdBuffer1->BindTexture(0, texture2.get());
-            cmdBuffer1->BindBuffer(1, computeBuffer.get());
-            cmdBuffer1->Dispatch(32,32,1);
-
-            cmdBuffer1->TransitionResource(texture2.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
-        }
+		RenderPass_Compute(cmdBuffer1);
 
         AlcCommandBuffer* cmdBuffer2 = device->BeginCommandList();
-        {
-            cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
-            cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
-            cmdBuffer2->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        RenderPass_ShadowMap(cmdBuffer2, lightView, lightProj);
 
-             AlcCommandBuffer::RenderPassOptions options = 
-             {
-                 { 
-                     gBuffer_Albedo.get(),
-                     gBuffer_Normal.get(),
-                     gBuffer_WorldPos.get(),
-                 },
-                 depthBuffer.get(),
-                 true
-             };
+        AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
+		RenderPass_GBuffer(cmdBuffer3, View, Proj);
 
-            cmdBuffer2->BeginRenderPass(options);
+        AlcCommandBuffer* cmdBuffer4 = device->BeginCommandList();
+		RenderPass_PBR(cmdBuffer4, View, Proj, lightView, lightProj);
 
-
-            {
-                alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
-
-                float angleInDegrees = g_Time / 2.f * 45.f;
-                float angleInRadians = angleInDegrees * M_PI / 180.0f;
-                alc::mat4 rotationMatrix = alc::rotateY(0);
-                alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
-                alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-
-                struct TransformationData {
-                    alc::mat4 modelMatrix;
-                    alc::mat4 viewMatrix;
-                    alc::mat4 perspectiveMatrix;
-
-                    alc::mat4 bones[128];
-                } transformationData = { modelMatrix, View, Proj };
-
-                AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
-                AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
-                SetAnimation(g_Time, anim, pose);
-
-                if (g_Time > anim->DurationInSeconds())
-                    g_Time = 0;
-
-                CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
-
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
-
-                material->BindMaterial(cmdBuffer2, mesh->GetVertexType());
-
-                cmdBuffer2->BindDynamicBuffer(0, sizeof(alc::mat4) * (3 + mesh->GetSkeleton().size()), &transformationData);
-                
-                int i = 0;
-                for (AlcMeshSubset& subset : mesh->GetSubsets())
-                {
-                    AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
-                    materialInstance->BindResources(cmdBuffer2);
-
-                    cmdBuffer2->BindVertexBuffer(subset.GetVertexBuffer());
-                    cmdBuffer2->BindIndexBuffer(subset.GetIndexBuffer());
-                    cmdBuffer2->DrawIndexed(subset.GetNumIndicies());
-                    i++;
-                }
-            }
-
-            {
-                alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
-
-                float angleInDegrees = g_Time / 2.f * 45.f;
-                float angleInRadians = angleInDegrees * M_PI / 180.0f;
-                alc::mat4 rotationMatrix = alc::rotateY(0);
-                alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
-                alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-                struct TransformationData {
-                    alc::mat4 modelMatrix;
-                    alc::mat4 viewMatrix;
-                    alc::mat4 perspectiveMatrix;
-                } transformationData = { modelMatrix, View, Proj };
-
-                AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
-                AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
-
-                assert(mesh);
-
-                material->BindMaterial(cmdBuffer2, mesh->GetVertexType());
-                materialInstance->BindResources(cmdBuffer2);
-
-                cmdBuffer2->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-
-                mesh->DrawMesh(cmdBuffer2);
-            }
-
-            cmdBuffer2->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
-            cmdBuffer2->TransitionResource(gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
-            cmdBuffer2->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
-        }
-
-         AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
-         {
-             cmdBuffer3->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
-
-             AlcCommandBuffer::RenderPassOptions options = {
-                 {device->GetCurrentBackbuffer()},
-                 nullptr, 
-                 true
-             };
-             cmdBuffer3->BeginRenderPass(options);
-             cmdBuffer3->SetGraphicsPipeline(pipelineState2D.get());
-
-             cmdBuffer3->BindTexture(0, gBuffer_Albedo.get());
-             cmdBuffer3->BindTexture(1, gBuffer_Normal.get());
-             cmdBuffer3->BindTexture(2, gBuffer_WorldPos.get());
-
-             float fov2 = 90.f;
-
-             struct Data {
-                 alc::vec3 cameraPos;
-                 float _pad;
-                 alc::mat4 invView;
-                 alc::mat4 invProj;
-             //} data = { camera.GetPosition(), 0.f, View, fov2};
-             } data = { camera.GetPosition(), g_TimeOfDay, alc::transpose(alc::inverse(View)),alc::transpose(alc::inverse(Proj))};
-
-             cmdBuffer3->BindDynamicBuffer(3, sizeof(Data), &data);
-
-             cmdBuffer3->BindVertexBuffer(fullscreenQuad.get());
-             cmdBuffer3->Draw(sizeof(quad) / sizeof(Vertex2D));
-
-             cmdBuffer3->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
-         }
-
-        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2,cmdBuffer3};
-        device->SubmitFrame(cmdToSubmit, 3);
+        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1,cmdBuffer2,cmdBuffer3,cmdBuffer4};
+        device->SubmitFrame(cmdToSubmit, 4);
 
 #ifdef _WIN32
         PIXEndEvent();
@@ -549,6 +435,8 @@ public:
         {
             if (width == 0 || height == 0)
                 return;
+
+            device->WaitIdle();
 
             device->Resize(width, height);
 
@@ -568,6 +456,249 @@ public:
         AlcResourceManager::Clean();
     }
 
+    void RenderPass_Compute(AlcCommandBuffer* cmdBuffer)
+    {
+        cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+        cmdBuffer->SetComputePipeline(computePipelineState.get());
+        cmdBuffer->BindTexture(0, texture2.get());
+        cmdBuffer->BindBuffer(1, computeBuffer.get());
+        cmdBuffer->Dispatch(32, 32, 1);
+        cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
+	}
+
+    void RenderPass_ShadowMap(AlcCommandBuffer* cmdBuffer, alc::mat4& lightView, alc::mat4& lightProj)
+    {
+
+        AlcCommandBuffer::RenderPassOptions options =
+        {
+            {
+            },
+            shadowMap.get(),
+            true
+        };
+
+        cmdBuffer->BeginRenderPass(options);
+
+        {
+            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
+
+            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInRadians = angleInDegrees * M_PI / 180.0f;
+            alc::mat4 rotationMatrix = alc::rotateY(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
+            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+
+
+            struct TransformationData {
+                alc::mat4 modelMatrix;
+                alc::mat4 viewMatrix;
+                alc::mat4 perspectiveMatrix;
+
+                alc::mat4 bones[128];
+            } transformationData = { modelMatrix, (lightView), (lightProj) };
+
+            AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
+            AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
+            SetAnimation(g_Time, anim, pose);
+
+            if (g_Time > anim->DurationInSeconds())
+                g_Time = 0;
+
+            CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
+
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+
+            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+
+            cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
+
+            int i = 0;
+            for (AlcMeshSubset& subset : mesh->GetSubsets())
+            {
+                AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
+                materialInstance->BindResources(cmdBuffer);
+
+                cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
+                cmdBuffer->BindIndexBuffer(subset.GetIndexBuffer());
+                cmdBuffer->DrawIndexed(subset.GetNumIndicies());
+                i++;
+            }
+        }
+
+        {
+            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
+
+            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInRadians = angleInDegrees * M_PI / 180.0f;
+            alc::mat4 rotationMatrix = alc::rotateY(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
+            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+
+            struct TransformationData {
+                alc::mat4 modelMatrix;
+                alc::mat4 viewMatrix;
+                alc::mat4 perspectiveMatrix;
+            } transformationData = { modelMatrix, lightView, lightProj };
+
+            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
+
+            assert(mesh);
+
+            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+            materialInstance->BindResources(cmdBuffer);
+
+            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
+
+            mesh->DrawMesh(cmdBuffer);
+        }
+
+    }
+
+    void RenderPass_GBuffer(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj)
+    {
+        cmdBuffer->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(gBuffer_Normal.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+
+        AlcCommandBuffer::RenderPassOptions options =
+        {
+            {
+                gBuffer_Albedo.get(),
+                gBuffer_Normal.get(),
+                gBuffer_WorldPos.get(),
+            },
+            depthBuffer.get(),
+            true
+        };
+
+        cmdBuffer->BeginRenderPass(options);
+
+        {
+            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
+
+            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInRadians = angleInDegrees * M_PI / 180.0f;
+            alc::mat4 rotationMatrix = alc::rotateY(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
+            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+
+
+            struct TransformationData {
+                alc::mat4 modelMatrix;
+                alc::mat4 viewMatrix;
+                alc::mat4 perspectiveMatrix;
+
+                alc::mat4 bones[128];
+            } transformationData = { modelMatrix, view, proj };
+
+            AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
+            AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
+            SetAnimation(g_Time, anim, pose);
+
+            if (g_Time > anim->DurationInSeconds())
+                g_Time = 0;
+
+            CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
+
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+
+            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+
+            cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
+
+            int i = 0;
+            for (AlcMeshSubset& subset : mesh->GetSubsets())
+            {
+                AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
+                materialInstance->BindResources(cmdBuffer);
+
+                cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
+                cmdBuffer->BindIndexBuffer(subset.GetIndexBuffer());
+                cmdBuffer->DrawIndexed(subset.GetNumIndicies());
+                i++;
+            }
+        }
+
+        {
+            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
+
+            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInRadians = angleInDegrees * M_PI / 180.0f;
+            alc::mat4 rotationMatrix = alc::rotateY(0);
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
+            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
+
+            struct TransformationData {
+                alc::mat4 modelMatrix;
+                alc::mat4 viewMatrix;
+                alc::mat4 perspectiveMatrix;
+            } transformationData = { modelMatrix, view, proj };
+
+            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
+
+            assert(mesh);
+
+            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+            materialInstance->BindResources(cmdBuffer);
+
+            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
+
+            mesh->DrawMesh(cmdBuffer);
+        }
+
+        cmdBuffer->TransitionResource(gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+        cmdBuffer->TransitionResource(gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+        cmdBuffer->TransitionResource(gBuffer_WorldPos.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+    }
+
+    void RenderPass_PBR(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj, alc::mat4& lightView, alc::mat4& lightProj)
+    {
+        cmdBuffer->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
+
+        AlcCommandBuffer::RenderPassOptions options = 
+        {
+            { device->GetCurrentBackbuffer() },
+            nullptr,
+            true
+        };
+        cmdBuffer->BeginRenderPass(options);
+        cmdBuffer->SetGraphicsPipeline(pipelineState2D.get());
+
+        cmdBuffer->BindTexture(0, gBuffer_Albedo.get());
+        cmdBuffer->BindTexture(1, gBuffer_Normal.get());
+        cmdBuffer->BindTexture(2, gBuffer_WorldPos.get());
+        cmdBuffer->BindTexture(3, shadowMap.get());
+
+        float fov2 = 90.f;
+
+        struct {
+            alc::vec3 cameraPos;
+            float     timeOfDay;
+            alc::mat4 invView;
+            alc::mat4 invProj;
+            alc::mat4 lightView;
+            alc::mat4 lightProj;
+        } data = { 
+            camera.GetPosition(), 
+            g_TimeOfDay,
+            alc::transpose(alc::inverse(view)),
+            alc::transpose(alc::inverse(proj)),
+            alc::transpose(lightView),
+            alc::transpose(lightProj),
+        };
+
+        cmdBuffer->BindDynamicBuffer(4, sizeof(data), &data);
+
+        cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
+        cmdBuffer->Draw(sizeof(quad) / sizeof(Vertex2D));
+
+        cmdBuffer->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
+    }
+
     void CreateRenderTargets(uint32_t width, uint32_t height)
     {
         {
@@ -581,7 +712,7 @@ public:
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::DepthStencil;
-            desc.access = Private;
+            desc.access = AlcCpuAccess::Private;
             depthBuffer = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
         {
@@ -595,7 +726,7 @@ public:
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
-            desc.access = Private;
+            desc.access = AlcCpuAccess::Private;
             gBuffer_Albedo = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
         {
@@ -609,7 +740,7 @@ public:
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
-            desc.access = Private;
+            desc.access = AlcCpuAccess::Private;
             gBuffer_Normal = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
 
@@ -624,7 +755,7 @@ public:
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
-            desc.access = Private;
+            desc.access = AlcCpuAccess::Private;
             gBuffer_WorldPos = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
     }
