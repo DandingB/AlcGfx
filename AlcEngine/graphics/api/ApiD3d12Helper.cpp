@@ -163,12 +163,12 @@ void ConvertPixelFormat(
     }
 }
 
-D3D12_HEAP_TYPE ConvertHeapType(AlcAccess access)
+D3D12_HEAP_TYPE ConvertHeapType(AlcCpuAccess access)
 {
     switch (access)
     {
-    case Private: return D3D12_HEAP_TYPE_DEFAULT;
-    case Shared:  return D3D12_HEAP_TYPE_UPLOAD; // simple model: CPU-updated textures
+    case AlcCpuAccess::Private: return D3D12_HEAP_TYPE_DEFAULT;
+    case AlcCpuAccess::Shared:  return D3D12_HEAP_TYPE_UPLOAD; // simple model: CPU-updated textures
     default:      return D3D12_HEAP_TYPE_DEFAULT;
     }
 }

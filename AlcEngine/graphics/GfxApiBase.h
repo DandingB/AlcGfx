@@ -40,11 +40,34 @@ enum AlcFormat
     Int4 = 8,
 };
 
-enum AlcAccess 
+enum class AlcCpuAccess 
 {
     Private,            // The data can only be accessed by the GPU
     Shared,             // The data can be accessed by the GPU and CPU
 };
+
+enum class AlcShaderAccess
+{
+    Read,
+    ReadWrite,
+};
+
+enum class AlcBindingType
+{
+    Texture,
+    Buffer,
+    Sampler,
+};
+
+enum class AlcShaderStage
+{
+    Vertex = 1 << 0,
+    Pixel = 1 << 1,
+    Compute = 1 << 2,
+    Hull = 1 << 3,
+    Domain = 1 << 4,
+};
+
 
 struct AlcElement
 {
@@ -54,7 +77,8 @@ struct AlcElement
 
 typedef std::vector<AlcElement> AlcInputLayout;
 
-enum AlcTextureUsage {
+enum AlcTextureUsage 
+{
     ShaderRead =    1 << 0,
     ShaderWrite =   1 << 1,
     RenderTarget =  1 << 2,
@@ -80,7 +104,7 @@ struct AlcTextureDesc
     uint32_t        sampleCount;
     uint32_t        mipmapLevelCount;
     AlcTextureUsage usage;
-    AlcAccess       access;
+    AlcCpuAccess    access;
 };
 
 inline AlcTextureUsage operator|(AlcTextureUsage a, AlcTextureUsage b)
@@ -95,32 +119,11 @@ inline bool operator&(AlcTextureUsage a, AlcTextureUsage b)
 
 struct AlcBufferDesc
 {
-    uint32_t    size;
-    AlcAccess   access;
+    uint32_t        size;
+    AlcShaderAccess shader_access;
+    AlcCpuAccess    cpu_access;
 };
 
-enum class AlcBindingType 
-{
-    Texture,
-    Buffer,
-    Sampler,
-};
-
-enum class AlcShaderAccess
-{
-    Read,
-    ReadWrite,
-};
-
-
-enum class AlcShaderStage
-{
-    Vertex = 1 << 0,
-    Pixel = 1 << 1,
-    Compute = 1 << 2,
-    Hull = 1 << 3,
-    Domain = 1 << 4,
-};
 
 inline AlcShaderStage operator|(AlcShaderStage a, AlcShaderStage b)
 {
@@ -245,7 +248,8 @@ public:
     size_t GetBufferSize() { return m_Size; }
 
 protected:
-    size_t m_Size;
+	AlcBufferDesc m_Desc;   
+    size_t        m_Size;
 };
 
 class AlcPipelineState

@@ -67,7 +67,7 @@ void ConvertPixelFormat(
     DXGI_FORMAT& outUavFormat
 );
 
-D3D12_HEAP_TYPE ConvertHeapType(AlcAccess access);
+D3D12_HEAP_TYPE ConvertHeapType(AlcCpuAccess access);
 
 D3D12_RESOURCE_FLAGS CalcResourceFlags(const AlcTextureDesc& inDesc);
 

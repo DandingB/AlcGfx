@@ -93,26 +93,49 @@ static const D3D12_BLEND_OP s_D3d12BlendOpMap[] =
 
 D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
 {
+	assert(device);
+    assert(!(desc.cpu_access == AlcCpuAccess::Shared && desc.shader_access == AlcShaderAccess::ReadWrite) &&
+        "Shared CPU access cannot be combined with ReadWrite shader access (UAV) for buffers in this implementation");
+
+	m_Desc = desc;
+
     m_CPUPtr = nullptr;
     m_GPUPtr = 0;
-    m_Size = desc.size;
+    m_Size = m_Desc.size;
+
+    D3D12_RESOURCE_DESC mDesc = {};
+    mDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    mDesc.Alignment = 0;
+    mDesc.Width = m_Desc.size;
+    mDesc.Height = 1;
+    mDesc.DepthOrArraySize = 1;
+    mDesc.MipLevels = 1;
+    mDesc.Format = DXGI_FORMAT_UNKNOWN;
+    mDesc.SampleDesc.Count = 1;
+    mDesc.SampleDesc.Quality = 0;
+    mDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	mDesc.Flags = m_Desc.shader_access == AlcShaderAccess::ReadWrite ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
 
     dx12_check(device->CreateCommittedResource(
-        &CD3DX12_HEAP_PROPERTIES(desc.access == AlcAccess::Private ? D3D12_HEAP_TYPE_DEFAULT : D3D12_HEAP_TYPE_UPLOAD),
+        &CD3DX12_HEAP_PROPERTIES(m_Desc.cpu_access == AlcCpuAccess::Private ? D3D12_HEAP_TYPE_DEFAULT : D3D12_HEAP_TYPE_UPLOAD),
         D3D12_HEAP_FLAG_NONE,
-        &CD3DX12_RESOURCE_DESC::Buffer(desc.size),
+        &mDesc,
         D3D12_RESOURCE_STATE_GENERIC_READ,
         nullptr,
         IID_PPV_ARGS(&m_Resource)
     ));
 
     m_GPUPtr = m_Resource->GetGPUVirtualAddress();
-    m_Resource->Map(0, nullptr, &m_CPUPtr);
+
+	if (m_Desc.cpu_access != AlcCpuAccess::Private)
+        m_Resource->Map(0, nullptr, &m_CPUPtr);
 }
 
 D3d12Buffer::~D3d12Buffer()
 {
-    m_Resource->Unmap(0, nullptr);
+    if (m_Desc.cpu_access != AlcCpuAccess::Private)
+        m_Resource->Unmap(0, nullptr);
+
     m_Resource.Reset();
 }
 
@@ -176,7 +199,7 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* devi
     }
 
     // Shared (CPU-visible) textures are restricted in this implementation.
-    if (desc.access == Shared)
+    if (desc.access == AlcCpuAccess::Shared)
     {
         assert(!wantRtv && !wantDsv && !wantUav &&
             "Shared textures are upload-only in this implementation; "
@@ -790,6 +813,7 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
 D3d12PipelineState::D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, ID3D12Device* device)
 {
     m_BindingLayout = bindingLayout;
+    m_VertexStride = 0;
 
     //ComPtr<ID3DBlob> errorBuff;
     //ComPtr<ID3DBlob> computeShader;
@@ -860,7 +884,14 @@ void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
         m_D3d12CmdList->ClearDepthStencilView(d3d12DepthTexture->GetDsvCpuHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
     }
 
-    AlcTextureDesc desc = options.colorAttachment[0]->GetDesc();
+    AlcTextureDesc desc = {};
+
+    if (options.colorAttachment[0] != nullptr)
+        desc = options.colorAttachment[0]->GetDesc();
+    else if (options.depthAttachment != nullptr)
+		desc = options.depthAttachment->GetDesc();
+    else
+		assert(false && "No attachments provided for render pass");
 
     D3D12_VIEWPORT viewport;
     D3D12_RECT scissorRect;
@@ -909,7 +940,7 @@ void D3d12CommandList::SetComputePipeline(AlcPipelineState* pipelineState)
 void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData)
 {
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
-    assert(m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::Read); //Dynamic buffers can are read-only
+    assert(m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::Read); //Dynamic buffers are read-only
 
     auto heapAllococation = m_UploadBuffer->Allocate(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT, m_DeviceRef->GetDevice());
     memcpy(heapAllococation.CPU, bufferData, sizeInBytes);
@@ -1256,7 +1287,7 @@ void D3d12GraphicsDevice::CreateBackbuffers()
     backDesc.sampleCount = scDesc.SampleDesc.Count;
     backDesc.mipmapLevelCount = 1;
     backDesc.usage = RenderTarget;
-    backDesc.access = Private;
+    backDesc.access = AlcCpuAccess::Private;
 
     for (UINT i = 0; i < frameBufferCount; ++i)
     {

@@ -34,12 +34,14 @@ bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGr
         fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
 
         AlcBufferDesc vdesc = {};
-        vdesc.access = Shared;
+		vdesc.shader_access = AlcShaderAccess::Read;
+        vdesc.cpu_access = AlcCpuAccess::Shared;
         vdesc.size = sizeof(AlcVertex) * fileheader.m_VertexCount;
         AlcBuffer* vertexBuffer = device->CreateBuffer(vdesc);
 
         AlcBufferDesc idesc = {};
-        idesc.access = Shared;
+        idesc.shader_access = AlcShaderAccess::Read;
+        idesc.cpu_access = AlcCpuAccess::Shared;
         idesc.size = sizeof(uint32_t) * fileheader.m_IndexCount;
         AlcBuffer* indexBuffer = device->CreateBuffer(idesc);
 
@@ -90,12 +92,14 @@ bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* o
         fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
 
         AlcBufferDesc vdesc = {};
-        vdesc.access = Shared;
+        vdesc.shader_access = AlcShaderAccess::Read;
+        vdesc.cpu_access = AlcCpuAccess::Shared;
         vdesc.size = sizeof(AlcVertexSkinned) * fileheader.m_VertexCount;
         AlcBuffer* vertexBuffer = device->CreateBuffer(vdesc);
 
         AlcBufferDesc idesc = {};
-        idesc.access = Shared;
+        idesc.shader_access = AlcShaderAccess::Read;
+        idesc.cpu_access = AlcCpuAccess::Shared;
         idesc.size = sizeof(uint32_t) * fileheader.m_IndexCount;
         AlcBuffer* indexBuffer = device->CreateBuffer(idesc);
 
@@ -285,7 +289,7 @@ bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, 
     desc.sampleCount = 1;
     desc.mipmapLevelCount = textureHeader.mipcount;
     desc.usage = AlcTextureUsage::ShaderRead;
-    desc.access = Private;
+    desc.access = AlcCpuAccess::Private;
     *out_tex = device->CreateTexture(desc);
 
     uint8_t* ptr = data.data();

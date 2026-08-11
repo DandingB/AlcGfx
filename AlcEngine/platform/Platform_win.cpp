@@ -4,6 +4,7 @@
 #include <Windows.h>
 #include <thread>
 #include <vector>
+#include <chrono>
 
 
 namespace Platform
@@ -63,6 +64,8 @@ namespace Platform
 
 	void Run()
 	{
+		float delta = 0.0;
+		
 		MSG msg = { };
 		while (true)
 		{
@@ -74,10 +77,14 @@ namespace Platform
 				TranslateMessage(&msg);
 				DispatchMessage(&msg);
 			}
-			else
-			{
-				//Application::Get().OnUpdate();
-			}
+			//else
+			//{
+			//	std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
+			//	Application::Get().OnUpdate(delta);
+			//	std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
+			//	std::chrono::duration<float> time_span = std::chrono::duration_cast<std::chrono::duration<float>>(t2 - t1);
+			//	delta = time_span.count();
+			//}
 		}
 	}
 
