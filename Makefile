@@ -13,13 +13,13 @@ compile:
 	$(CXX) main.cpp $(LIBS) $(FLAGS) -o App.exe
 
 compileshaders:
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaderVS.shaderbin ./Game/shader.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaderPS.shaderbin ./Game/shader.hlsl
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shader_skinnedVS.shaderbin ./Game/shader_skinned.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shader_skinnedPS.shaderbin ./Game/shader_skinned.hlsl
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shader2DVS.shaderbin ./Game/shader2D.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shader2DPS.shaderbin ./Game/shader2D.hlsl
-	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shadercompute.shaderbin ./Game/shadercompute.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shaderVS.shaderbin ./Game/shader.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderPS.shaderbin ./Game/shader.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shader_skinnedVS.shaderbin ./Game/shader_skinned.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader_skinnedPS.shaderbin ./Game/shader_skinned.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shader2DVS.shaderbin ./Game/shader2D.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader2DPS.shaderbin ./Game/shader2D.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shadercompute.hlsl
 else
 
 
