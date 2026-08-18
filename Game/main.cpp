@@ -403,8 +403,8 @@ public:
 			};
 
             std::vector<uint32_t> data12 = {
-                0x000000FF, 0x00000000,
-                0x00FF0000, 0x00000000,
+                0x000000FF, 0x000000FF,
+                0x000000FF, 0x000000FF,
             };
 
             std::vector<uint32_t> data2 = {
@@ -414,8 +414,8 @@ public:
                 0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF
 			};
             std::vector<uint32_t> data22 = {
-                  0x0000FF00, 0x00000000,
-                  0x00FF0000, 0x00000000,
+                  0x0000FF00, 0x0000FF00,
+                  0x0000FF00, 0x0000FF00,
             };
 
  

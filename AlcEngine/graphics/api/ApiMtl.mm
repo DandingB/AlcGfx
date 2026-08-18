@@ -1,6 +1,7 @@
 #include "ApiMtl.h"
 #include <Metal/Metal.h>
 #include <cstdint>
+#include <cmath>
 #include <type_traits>
 
 static const MTLVertexFormat s_MTLVertexFormatMap[] = 
@@ -666,14 +667,22 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, ui
 
     for (int i = 0; i < numSubresource; i++)
     {
+        int mip = i % desc.mipmapLevelCount;
+        int slice = i / desc.mipmapLevelCount;
+        int mipReduction = pow(2,mip);
+
         AlcTextureData& subresource = data[i];
         if (subresource.pData)
         {
-            MTLRegion region = MTLRegionMake2D(0, 0, width, height);
-            [stagingTexture replaceRegion:region mipmapLevel:i withBytes:subresource.pData bytesPerRow:subresource.rowPitch];
+            MTLRegion region = MTLRegionMake2D(0, 0, width / mipReduction, height / mipReduction);
+            [stagingTexture replaceRegion:region 
+                mipmapLevel:mip 
+                slice:slice 
+                withBytes:subresource.pData 
+                bytesPerRow:subresource.rowPitch 
+                bytesPerImage:subresource.slicePitch
+            ];
         }
-        width = width / 2;
-        height = height / 2;
     }
     
 
