@@ -55,7 +55,7 @@ VertexOutput VSMain(VertexInput input)
 
 // Pixel shader --------------------------------------------------------
 
-Texture2D<float4> colorTexture : register(t0);
+Texture2DArray<float4> colorTexture : register(t0);
 Texture2D<float4> normalTexture : register(t1);
 Texture2D<float4> mapsTexture : register(t2);
 SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
@@ -69,7 +69,7 @@ struct PS_OUTPUT
 
 PS_OUTPUT PSMain(VertexOutput input)
 {
-    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
+    float4 colorSample = colorTexture.Sample(textureSampler, float3(input.texcoord * 10.f, 0.0));
     float4 normalSample = normalTexture.Sample(textureSampler, input.texcoord);
     float4 mapsSample = mapsTexture.Sample(textureSampler, input.texcoord);
     
@@ -87,7 +87,7 @@ PS_OUTPUT PSMain(VertexOutput input)
     
     PS_OUTPUT output;
     output.color = colorSample;
-    output.normal = float4(bumpedNormalW, mapsSample.x);
+    output.normal = input.normal;
     output.world = float4(input.worldpos.xyz, mapsSample.y);
     return output;
 }

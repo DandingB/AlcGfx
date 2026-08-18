@@ -76,6 +76,8 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> gBuffer_WorldPos;
     std::unique_ptr<AlcTexture> shadowMap;
 
+    std::unique_ptr<AlcTexture> testTexture;
+
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
@@ -377,6 +379,67 @@ public:
             desc.access = AlcCpuAccess::Private;
             shadowMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
         }
+
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2DArray;
+            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.width = 4;
+            desc.height = 4;
+            desc.depth = 1;
+            desc.arraySize = 2;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 2;
+            desc.usage = AlcTextureUsage::ShaderRead;
+            desc.access = AlcCpuAccess::Private;
+            testTexture = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+
+            std::vector<uint32_t> data1 = {
+                0xFF0000FF, 0xFF00FF00, 0xFFFF0000, 0xFFFFFFFF,
+                0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF,
+                0xFF0000FF, 0xFF00FF00, 0xFFFF0000, 0xFFFFFFFF,
+                0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF
+			};
+
+            std::vector<uint32_t> data12 = {
+                0x000000FF, 0x00000000,
+                0x00FF0000, 0x00000000,
+            };
+
+            std::vector<uint32_t> data2 = {
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF
+			};
+            std::vector<uint32_t> data22 = {
+                  0x0000FF00, 0x00000000,
+                  0x00FF0000, 0x00000000,
+            };
+
+ 
+            std::vector<AlcTextureData> subresources(4);
+
+            subresources[0].pData = data1.data();
+            subresources[0].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
+            subresources[0].slicePitch = subresources[0].rowPitch * 4;
+
+            subresources[1].pData = data12.data();
+            subresources[1].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 2);
+            subresources[1].slicePitch = subresources[1].rowPitch * 2;
+
+            subresources[2].pData = data2.data();
+            subresources[2].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
+            subresources[2].slicePitch = subresources[2].rowPitch * 4;
+
+            subresources[3].pData = data22.data();
+            subresources[3].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 2);
+            subresources[3].slicePitch = subresources[3].rowPitch * 2;
+
+            
+            device->CopyToTexture(testTexture.get(), subresources.data(), subresources.size());
+        }
     }
 
     void OnUpdate(float delta) override
@@ -627,7 +690,7 @@ public:
             float angleInDegrees = g_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.1, 0.1, 0.1));
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
             struct TransformationData {
@@ -644,6 +707,8 @@ public:
 
             material->BindMaterial(cmdBuffer, mesh->GetVertexType());
             materialInstance->BindResources(cmdBuffer);
+
+			cmdBuffer->BindTexture(1, testTexture.get());
 
             cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
 

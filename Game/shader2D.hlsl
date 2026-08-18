@@ -248,102 +248,32 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
     return raydir;
 }
 
-float SampleFogDensity(float3 posWS)
+struct SHCoefficients
 {
-    float FogStartHeight = 0.0;
-    float FogBaseDensity = 0.001;
-    float FogHeightFalloff = 0.2;
-    
-    float height = posWS.y - FogStartHeight;
-    // Positive falloff makes density drop with height
-    float density = FogBaseDensity * exp(-height * FogHeightFalloff);
-    // Clamp to avoid negatives or crazy high values
-    return max(density, 0.0);
-}
-
-float PhaseHG(float mu, float g)
-{
-    float g2 = g * g;
-    float denom = 1.0f + g2 - 2.0f * g * mu;
-    return (1.0f - g2) / (4.0f * PI * pow(denom, 1.5f));
-}
-
-struct FogResult
-{
-    float3 fogColor;
-    float transmittance;
+    float3 l00, l1m1, l10, l11, l2m2, l2m1, l20, l21, l22;
 };
 
-FogResult ComputeFog(float3 rayOrigin, float3 rayDir, float maxDist, float3 lightDir, float3 DirLightColor, float3 FogAlbedo)
+float3 calcIrradiance(SHCoefficients sh, float3 nor)
 {
-    const int NumSteps = 64; // tune for quality/perf
-    float stepSize = maxDist / NumSteps;
-
-    float3 L = 0.0f; // accumulated in-scattered light
-    float T = 1.0f; // transmittance from camera to sample
-
-    // Start at center of first segment (can jitter per-pixel/frame to reduce banding)
-    float t = stepSize * 0.5f;
-
-    [loop]
-    for (int i = 0; i < NumSteps; ++i)
-    {
-        float3 samplePos = rayOrigin + rayDir * t;
-
-        // Height-based density
-        float density = SampleFogDensity(samplePos);
-        if (density > 0.0f)
-        {
-            // Extinction over this segment
-            float sigma_t = density; // extinction coefficient
-            float extinction = sigma_t * stepSize; // optical depth
-
-            // Numerical safety
-            extinction = max(extinction, 0.0f);
-
-            float dT = exp(-extinction); // segment transmittance
-
-            // Lighting
-
-            // In a real impl, you'd check light visibility via shadow map here.
-            float lightVisibility = 1.0f;
-
-            // Radiance from directional light at this point
-            float3 lightRadiance = DirLightColor * lightVisibility;
-
-            // Scattering coefficient (proportional to density * albedo)
-            float3 sigma_s = density * FogAlbedo;
-
-            // Phase function: angle between view direction and light direction
-            float mu = dot(normalize(rayDir), normalize(lightDir));
-            float phase = PhaseHG(mu, 0.4);
-
-            // In-scattered radiance from this segment
-            float3 scatter = sigma_s * lightRadiance * phase * stepSize;
-
-            // Apply current transmittance (how much reaches the camera)
-            L += T * scatter;
-
-            // Update transmittance after this segment
-            T *= dT;
-
-            // Early exit if almost fully opaque
-            if (T < 1e-3f)
-            {
-                T = 0.0f;
-                break;
-            }
-        }
-
-        t += stepSize;
-    }
-
-    FogResult result;
-    result.fogColor = L;
-    result.transmittance = T;
-    return result;
+    const SHCoefficients c = sh;
+    const float c1 = 0.429043;
+    const float c2 = 0.511664;
+    const float c3 = 0.743125;
+    const float c4 = 0.886227;
+    const float c5 = 0.247708;
+    return (
+        c1 * c.l22 * (nor.x * nor.x - nor.y * nor.y) +
+        c3 * c.l20 * nor.z * nor.z +
+        c4 * c.l00 -
+        c5 * c.l20 +
+        2.0 * c1 * c.l2m2 * nor.x * nor.y +
+        2.0 * c1 * c.l21 * nor.x * nor.z +
+        2.0 * c1 * c.l2m1 * nor.y * nor.z +
+        2.0 * c2 * c.l11 * nor.x +
+        2.0 * c2 * c.l1m1 * nor.y +
+        2.0 * c2 * c.l10 * nor.z
+    );
 }
-
 
 
 float DistributionGGX(float3 N, float3 H, float roughness)
@@ -411,6 +341,12 @@ cbuffer data : register(b0)
 };
 
 
+float random(float2 seed)
+{
+    float dot_product = dot(seed, float2(12.9898, 78.233));
+    return frac(sin(dot_product) * 43758.5453);
+}
+
 float GetShadow(float3 position)
 {
     // Calculate the position from the lights perspective
@@ -433,7 +369,9 @@ float GetShadow(float3 position)
     if ((saturate(projectTexCoord.x) == projectTexCoord.x) && (saturate(projectTexCoord.y) == projectTexCoord.y))
     {
         // Calculate the depth from the position to the light.
-        float lightDepthValue = (lightViewPosition.z / lightViewPosition.w);
+        float lightDepthValue = lightViewPosition.z;
+        
+        float ran = random(projectTexCoord * timeofday);
         
         float3 depthValue = shadowMap.Sample(textureSampler, projectTexCoord);
         if (lightDepthValue > depthValue.r + bias)
@@ -450,8 +388,8 @@ float GetShadow(float3 position)
         //{
         //    for (int j = 0; j < numSamples; j++)
         //    {
-        //        float3 depthValue = t4.Sample(s1, projectTexCoord + float2(i * stepSize, j * stepSize));
-        //        if (lightDepthValue > depthValue.r)
+        //        float3 depthValue = shadowMap.Sample(textureSampler, projectTexCoord + float2(i * stepSize, j * stepSize));
+        //        if (lightDepthValue > depthValue.r + bias)
         //        {
         //            visibility -= 1.0 / (float) numSamples / (float) numSamples;
         //        }
@@ -587,14 +525,23 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         LIGHT_STEPS // steps in the light direction
     );
     
-        
     
-    //FogResult fog = ComputeFog(cameraPosition, raydir, min(1000, dist), L, float3(100, 100, 100), float3(0.678, 0.333, 0.224));
-
-    //// Combine:
-    //// scene attenuated by fog transmittance + in-scattered fog light
-    //color = color * fog.transmittance + fog.fogColor;
-
+    //SHCoefficients grace =
+    //{
+    //    float3(0.7953949, 0.4405923, 0.5459412),
+    //    float3(0.3981450, 0.3526911, 0.6097158),
+    //    float3(-0.3424573, -0.1838151, -0.2715583),
+    //    float3(-0.2944621, -0.0560606, 0.0095193),
+    //    float3(-0.1123051, -0.0513088, -0.1232869),
+    //    float3(-0.2645007, -0.2257996, -0.4785847),
+    //    float3(-0.1569444, -0.0954703, -0.1485053),
+    //    float3(0.5646247, 0.2161586, 0.1402643),
+    //    float3(0.2137442, -0.0547578, -0.3061700)
+    //};
+    
+    
+    //color = calcIrradiance(grace, N);
+    
     
     color *= exp2(2.0);
 
