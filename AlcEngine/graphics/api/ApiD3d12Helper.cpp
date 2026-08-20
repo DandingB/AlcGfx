@@ -347,7 +347,7 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
             outParameterMappings.push_back(std::move(mapping));
         }
         else
-        {
+        {   
             // Descriptor range (SRV / UAV / SAMPLER)
             D3D12_DESCRIPTOR_RANGE range = {};
             range.NumDescriptors = 1;
@@ -412,7 +412,7 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
     for (int i = 0; i < outBindingLayoutMappings.size(); i++)
     {
         for (int m = 0; m < outParameterMappings.size(); m++)
-        {
+        {                                   
             if (!outParameterMappings[m].isDescriptorTable)
             {
                 if (outParameterMappings[m].slotIndex == i)

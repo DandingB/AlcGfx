@@ -165,6 +165,7 @@ public:
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 2 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 3 },
+                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 4 },
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
             };
             pipelineDesc.renderTargets =
@@ -382,14 +383,14 @@ public:
 
         {
             AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureType2DArray;
+            desc.type = AlcTextureDesc::TextureTypeCube;
             desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
             desc.width = 4;
             desc.height = 4;
             desc.depth = 1;
-            desc.arraySize = 2;
+            desc.arraySize = 1;
             desc.sampleCount = 1;
-            desc.mipmapLevelCount = 2;
+            desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             testTexture = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
@@ -402,42 +403,71 @@ public:
                 0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF
 			};
 
-            std::vector<uint32_t> data12 = {
-                0x000000FF, 0x000000FF,
-                0x000000FF, 0x000000FF,
-            };
-
             std::vector<uint32_t> data2 = {
                 0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
                 0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
                 0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
                 0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF
 			};
-            std::vector<uint32_t> data22 = {
-                  0x0000FF00, 0x0000FF00,
-                  0x0000FF00, 0x0000FF00,
+
+            std::vector<uint32_t> data3 = {
+                0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00,
+                0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00,
+                0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00,
+                0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00
+            };
+
+            std::vector<uint32_t> data4 = {
+                0xFF0000FF, 0xFF00FF00, 0xFFFF0000, 0xFFFFFFFF,
+                0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF,
+                0xFF0000FF, 0xFF00FF00, 0xFFFF0000, 0xFFFFFFFF,
+                0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF
+            };
+
+
+            std::vector<uint32_t> data5 = {
+                0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000,
+                0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000,
+                0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000,
+                0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000
+            };
+
+            std::vector<uint32_t> data6 = {
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF,
+                0xFF0000FF, 0xFF0000FF, 0xFF0000FF, 0xFF0000FF
             };
 
  
-            std::vector<AlcTextureData> subresources(4);
+ 
+            std::vector<AlcTextureData> subresources(6);
 
             subresources[0].pData = data1.data();
             subresources[0].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
             subresources[0].slicePitch = subresources[0].rowPitch * 4;
 
-            subresources[1].pData = data12.data();
-            subresources[1].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 2);
-            subresources[1].slicePitch = subresources[1].rowPitch * 2;
-
-            subresources[2].pData = data2.data();
+            subresources[1].pData = data2.data();
+            subresources[1].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);                  
+            subresources[1].slicePitch = subresources[1].rowPitch * 4;
+ 
+            subresources[2].pData = data3.data();
             subresources[2].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
             subresources[2].slicePitch = subresources[2].rowPitch * 4;
 
-            subresources[3].pData = data22.data();
-            subresources[3].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 2);
-            subresources[3].slicePitch = subresources[3].rowPitch * 2;
+            subresources[3].pData = data4.data();
+            subresources[3].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
+            subresources[3].slicePitch = subresources[3].rowPitch * 4;
 
-            
+            subresources[4].pData = data5.data();
+            subresources[4].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
+            subresources[4].slicePitch = subresources[4].rowPitch * 4;
+
+            subresources[5].pData = data6.data();
+            subresources[5].rowPitch = BytesPerRow(AlcPixelFormat::R8G8B8A8_UNORM, 4);
+            subresources[5].slicePitch = subresources[5].rowPitch * 4;
+
+
             device->CopyToTexture(testTexture.get(), subresources.data(), subresources.size());
         }
     }
@@ -690,7 +720,7 @@ public:
             float angleInDegrees = g_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.1, 0.1, 0.1));
+            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
             alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
 
             struct TransformationData {
@@ -707,8 +737,6 @@ public:
 
             material->BindMaterial(cmdBuffer, mesh->GetVertexType());
             materialInstance->BindResources(cmdBuffer);
-
-			cmdBuffer->BindTexture(1, testTexture.get());
 
             cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
 
@@ -737,6 +765,7 @@ public:
         cmdBuffer->BindTexture(1, gBuffer_Normal.get());
         cmdBuffer->BindTexture(2, gBuffer_WorldPos.get());
         cmdBuffer->BindTexture(3, shadowMap.get());
+        cmdBuffer->BindTexture(4, testTexture.get());
 
         float fov2 = 90.f;
 
@@ -756,7 +785,7 @@ public:
             alc::transpose(lightProj),
         };
 
-        cmdBuffer->BindDynamicBuffer(4, sizeof(data), &data);
+        cmdBuffer->BindDynamicBuffer(5, sizeof(data), &data);
 
         cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(sizeof(quad) / sizeof(Vertex2D));

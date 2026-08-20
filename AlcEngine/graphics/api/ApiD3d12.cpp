@@ -945,7 +945,7 @@ void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const voi
     auto heapAllococation = m_UploadBuffer->Allocate(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT, m_DeviceRef->GetDevice());
     memcpy(heapAllococation.CPU, bufferData, sizeInBytes);
 
-    m_CBVCache[slot] = heapAllococation.GPU;
+    m_RootCache[slot] = heapAllococation.GPU;
 
     m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
 
@@ -958,7 +958,7 @@ void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
 
     D3d12Buffer* d3d12Buffer = static_cast<D3d12Buffer*>(buffer);
 
-    m_CBVCache[slot] = d3d12Buffer->GPUPtr();
+    m_RootCache[slot] = d3d12Buffer->GPUPtr();
 
     m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
 }
@@ -1059,7 +1059,7 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
         if (!mapping.isDescriptorTable)
         {
             uint32_t slot = mapping.slotIndex;
-            D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = m_CBVCache[slot];
+            D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = m_RootCache[slot];
 
             isCompute ?
                 m_D3d12CmdList->SetComputeRootConstantBufferView(iRoot, gpuAddress) :

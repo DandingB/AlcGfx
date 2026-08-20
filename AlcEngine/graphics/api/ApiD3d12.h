@@ -140,7 +140,7 @@ public:
     UINT64 lastFenceValue = 0;
     CmdListState state = CmdListState::Available;
 
-    D3D12_GPU_VIRTUAL_ADDRESS    m_CBVCache[32];
+    D3D12_GPU_VIRTUAL_ADDRESS    m_RootCache[32];
 
     ComPtr<ID3D12DescriptorHeap> m_DescriptorHeap;
     D3D12_CPU_DESCRIPTOR_HANDLE  m_DescriptorCache[32];

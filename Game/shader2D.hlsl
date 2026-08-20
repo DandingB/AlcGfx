@@ -321,12 +321,17 @@ float3 fresnelSchlickRoughness(float cosTheta, float3 F0, float roughness)
     return F0 + (max(float3(1.0 - roughness, 1.0 - roughness, 1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
-
+float random(float2 seed)
+{
+    float dot_product = dot(seed, float2(12.9898, 78.233));
+    return frac(sin(dot_product) * 43758.5453);
+}
 
 Texture2D<float4> albedo : register(t0);
 Texture2D<float4> normal : register(t1);
 Texture2D<float4> world : register(t2);
 Texture2D<float> shadowMap : register(t3);
+TextureCube<float4> cubeTexture : register(t4);
 
 SamplerState textureSampler : register(s0);
 
@@ -340,12 +345,6 @@ cbuffer data : register(b0)
     float4x4 lightProj;
 };
 
-
-float random(float2 seed)
-{
-    float dot_product = dot(seed, float2(12.9898, 78.233));
-    return frac(sin(dot_product) * 43758.5453);
-}
 
 float GetShadow(float3 position)
 {
@@ -414,7 +413,6 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float roughness = normal.Sample(textureSampler, input.texcoord).w;
     float metallic = world.Sample(textureSampler, input.texcoord).w;
     
-    
     float3 L = normalize(-lightDir);
     
     float3 raydir = GetRayDir(input.texcoord * 2.0f - 1.0f, invView, invProj);
@@ -425,6 +423,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 N = norm;
     float3 V = normalize(cameraPosition - worldpos);
     float3 R = reflect(-V, N);
+    
+    float3 cube = cubeTexture.Sample(textureSampler, N).rgb;
     
     // calculate reflectance at normal incidence; if dia-electric (like plastic) use F0 
     // of 0.04 and if it's a metal, use the albedo color as F0 (metallic workflow)    
@@ -488,7 +488,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
 
     float3 ambient = (kD * diffuse);
-    float3 color = ambient + Lo;
+    //float3 color = ambient + Lo;
+    float3 color = cube;
 
     
     
@@ -519,7 +520,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         MIE_BETA, // Mie scattering coefficient
         AMBIENT_BETA, // ambient scattering, turned off for now
         MIE_DIR, // Mie preferred scattering direction
-        HEIGHT_RAY, // Rayleigh scale height
+        HEIGHT_RAY, // Ra                           yleigh scale height
         HEIGHT_MIE, // Mie scale height
         PRIMARY_STEPS, // steps in the ray direction
         LIGHT_STEPS // steps in the light direction

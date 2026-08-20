@@ -7,7 +7,7 @@ class CCamera
     alc::vec3 position;
     alc::vec2 rotation;
 
-    float speed = 50.0;
+    float speed = 1.0;
 
 public:
     CCamera();
@@ -23,6 +23,6 @@ public:
     alc::mat4 GetViewMatrix();
     alc::vec3& GetPosition();
 
-public:
+public:                         
     InputComponent inputComponent;
 };
