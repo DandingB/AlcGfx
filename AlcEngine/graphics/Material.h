@@ -2,6 +2,7 @@
 #include "resources/ResourceManager.h"
 #include "graphics/GfxApiBase.h"
 #include "graphics/Mesh.h"
+#include "graphics/Texture2D.h"
 
 #include <variant>
 

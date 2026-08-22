@@ -254,7 +254,7 @@ bool LoadSkeleton(std::string filename, AlcSkeleton* out_skeleton, AlcUUID* out_
     return true;
 }
 
-bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, AlcGraphicsDevice* device)
+bool LoadTexture(std::string filename, AlcTexture2D** out_tex, AlcUUID* out_uuid, AlcGraphicsDevice* device)
 {
     FILE* file = fopen(filename.c_str(), "rb");
 
@@ -290,7 +290,7 @@ bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, 
     desc.mipmapLevelCount = textureHeader.mipcount;
     desc.usage = AlcTextureUsage::ShaderRead;
     desc.access = AlcCpuAccess::Private;
-    *out_tex = device->CreateTexture(desc);
+    AlcTexture* texture = device->CreateTexture(desc);
 
     uint8_t* ptr = data.data();
     uint32_t width = textureHeader.width;
@@ -304,13 +304,9 @@ bool LoadTexture(std::string filename, AlcTexture** out_tex, AlcUUID* out_uuid, 
         ptr += subresources[i].slicePitch;
     }
 
+    device->CopyToTexture(texture, subresources.data(), subresources.size());
 
-    //AlcTextureData subresources;
-    //subresources.pData = data.data();
-    //subresources.rowPitch = BytesPerRow(AlcPixelFormat::BC3_UNORM, desc.width);
-    //subresources.slicePitch = subresources.rowPitch * desc.width;
-
-    device->CopyToTexture(*out_tex, subresources.data(), subresources.size());
+	*out_tex = new AlcTexture2D(texture);
 
     return true;
 }

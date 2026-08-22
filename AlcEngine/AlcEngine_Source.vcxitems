@@ -37,7 +37,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Material.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxApiBase.h" />
-    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Texture.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Texture2D.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputComponent.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputManager.h" />

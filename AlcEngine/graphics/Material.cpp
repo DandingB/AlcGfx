@@ -103,8 +103,8 @@ void AlcMaterial::BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vert
     // Bind constant texture references
     for (AlcUUID& textureId : m_ConstantTextureReferences)
     {
-        AlcTexture* texture = (AlcTexture*)AlcResourceManager::GetResource(textureId);
-        commandList->BindTexture(bindingIndex, texture);
+        AlcTexture2D* texture = static_cast<AlcTexture2D*>(AlcResourceManager::GetResource(textureId));
+        commandList->BindTexture(bindingIndex, texture->GetTexture());
 
         bindingIndex++;
     }
@@ -135,9 +135,9 @@ void AlcMaterialInstance::BindResources(AlcCommandBuffer* commandList)
         ParamValue& value = m_ParameterValues[i];
         if (param.type == ParamType::Texture)
         {
-            AlcTexture* texture = (AlcTexture*)AlcResourceManager::GetResource(value.textureId);
+            AlcTexture2D* texture = static_cast<AlcTexture2D*>(AlcResourceManager::GetResource(value.textureId));
 
-            commandList->BindTexture(bindingIndex, texture);
+            commandList->BindTexture(bindingIndex, texture->GetTexture());
         }
         else if (param.type == ParamType::Buffer)
         {

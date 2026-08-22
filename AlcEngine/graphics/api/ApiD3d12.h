@@ -231,15 +231,3 @@ private:
     HANDLE m_CopyEvent;
     UINT64 m_CopyFenceValue;
 };
-
-//
-//inline D3d12CommandList::TableKey HashTable(D3D12_CPU_DESCRIPTOR_HANDLE* slots)
-//{
-//    uint64_t h = 1469598103934665603ull; // FNV-1a
-//    for (int i = 0; i < 32; i++) 
-//    {
-//        uint64_t v = (uint64_t)slots[i].ptr;
-//        h ^= v; h *= 1099511628211ull;
-//    }
-//    return h;
-//}

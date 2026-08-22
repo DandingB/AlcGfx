@@ -6,8 +6,6 @@
 #include <iterator>
 #include <cassert>
 
-#include "resources/ResourceManager.h"
-
 class AlcShader;
 
 enum class AlcPixelFormat
@@ -105,6 +103,14 @@ struct AlcTextureDesc
     uint32_t        mipmapLevelCount;
     AlcTextureUsage usage;
     AlcCpuAccess    access;
+};
+
+struct AlcTextureViewDesc
+{
+    AlcPixelFormat  pixelFormat;
+    uint32_t        mipLevel;
+    uint32_t        arraySlice;
+    uint32_t        arraySize;
 };
 
 inline AlcTextureUsage operator|(AlcTextureUsage a, AlcTextureUsage b)
@@ -229,7 +235,19 @@ private:
     std::vector<char> m_Bytes;
 };
 
-class AlcTexture : public AlcResource
+class AlcTextureView
+{
+public:
+    virtual ~AlcTextureView() = default;
+	AlcTextureViewDesc& GetDesc() { return m_Desc; }
+	AlcTextureDesc& GetTexDesc() { return m_TexDesc; }
+
+protected:
+	AlcTextureViewDesc m_Desc;
+	AlcTextureDesc m_TexDesc;
+};
+
+class AlcTexture
 {
 public:
     virtual ~AlcTexture() = default;

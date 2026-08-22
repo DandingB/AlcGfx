@@ -218,7 +218,7 @@ public:
 
 
         {
-            AlcTexture* temp;
+            AlcTexture2D* temp;
             LoadTexture("./Game/assets/mars_ground_diffuse.AlcAsset", &temp, &tex_Ground, device.get());
             AlcResourceManager::AddResource(tex_Ground, temp);
         }
@@ -889,7 +889,7 @@ public:
                 AlcResourceManager::AddResource(uuid, smesh);
                 break;
             case AlcFileType::TEXTURE:
-                AlcTexture* texture;
+                AlcTexture2D* texture;
                 LoadTexture(filename, &texture, &uuid, device);
                 AlcResourceManager::AddResource(uuid, texture);
                 break;

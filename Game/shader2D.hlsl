@@ -484,12 +484,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
     //const float MAX_REFLECTION_LOD = 4.0;
     //float3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
+    float3 prefilteredColor = cubeTexture.Sample(textureSampler, R).rgb;
     //float2 brdf = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
-    //float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
+    float3 specular = prefilteredColor * (F * (1.0 - roughness));
 
-    float3 ambient = (kD * diffuse);
-    //float3 color = ambient + Lo;
-    float3 color = cube;
+    float3 ambient = (kD * diffuse + specular);
+    float3 color = ambient + Lo;
 
     
     
