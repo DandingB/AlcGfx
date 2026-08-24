@@ -8,6 +8,7 @@
 #include <vector>
 #include "../GfxApiBase.h"
 
+class MtlTexture;
 
 // class MtlShader : public AlcShader
 // {
@@ -18,20 +19,6 @@
 //     MtlShader(std::wstring filepath, std::string entry, id<MTLDevice> device);
 //     ~MtlShader();
 // };
-
-
-
-class MtlTexture : public AlcTexture
-{
-public:
-    id<MTLTexture> texture;
-
-public:
-    MtlTexture();
-    MtlTexture(const AlcTextureDesc& desc, id<MTLDevice> device);
-    ~MtlTexture();
-};
-
 
 
 class MtlBuffer : public AlcBuffer
@@ -46,6 +33,29 @@ public:
     void* Data() override;
 };
 
+
+class MtlTextureView : public AlcTextureView
+{
+public:
+    id<MTLTexture> view;
+
+public:
+    MtlTextureView();
+    MtlTextureView(const AlcTextureViewDesc& desc, MtlTexture* texture, id<MTLDevice> device);
+    ~MtlTextureView();
+};
+
+
+class MtlTexture : public AlcTexture
+{
+public:
+    id<MTLTexture> texture;
+
+public:
+    MtlTexture();
+    MtlTexture(const AlcTextureDesc& desc, id<MTLDevice> device);
+    ~MtlTexture();
+};
 
 
 class MtlPipelineState : public AlcPipelineState
@@ -85,7 +95,7 @@ public:
 
     void BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData) override;
     void BindBuffer(int slot, AlcBuffer* buffer) override;
-    void BindTexture(int slot, AlcTexture* texture) override;
+    void BindTexture(int slot, AlcTextureView* texture) override;
     void BindVertexBuffer(AlcBuffer* buffer) override;
     void BindIndexBuffer(AlcBuffer* buffer) override;
     void Draw(size_t vertexCount) override;
@@ -111,11 +121,13 @@ public:
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) override;
     AlcTexture*       CreateTexture(const AlcTextureDesc& desc) override;
+    AlcTextureView*   CreateTextureView(const AlcTextureViewDesc& desc, AlcTexture* texture) override;
     
     // Function to copy data to a private texture
     void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresource) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
+    AlcTextureView* GetCurrentBackbufferView() override;
 
 
 public:
@@ -126,6 +138,7 @@ public:
     id<CAMetalDrawable> drawable;
 
     MtlTexture currentBackbuffer;
+    MtlTextureView currentBackbufferView;
 
     dispatch_semaphore_t frameBoundarySemaphore;
     uint64_t frameIndex;

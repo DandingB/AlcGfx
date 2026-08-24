@@ -47,11 +47,24 @@ static const uint8_t s_MTLVertexFormatSize[] =
 
 static const MTLTextureType s_MTLTextureTypeMap[] = 
 {
-    MTLTextureType2D,           // TextureType2D
-    MTLTextureType2DArray,      // TextureType2DArray
-    MTLTextureType2DMultisample,// TextureType2DMultisample
-    MTLTextureTypeCube,         // TextureTypeCube
-    MTLTextureType3D,           // TextureType3D
+    MTLTextureType1D,
+    MTLTextureType2D,
+    MTLTextureType3D,
+};
+
+static const MTLTextureType s_MTLTextureViewTypeMap[] = 
+{
+    MTLTextureType1D,
+    MTLTextureType2D,
+    MTLTextureType2DMultisample,
+    MTLTextureTypeCube,
+    MTLTextureType3D,
+
+    MTLTextureType1DArray,
+    MTLTextureType2DArray,
+    MTLTextureType2DMultisampleArray,
+    MTLTextureTypeCubeArray,
+
 };
 
 static const MTLTextureUsage s_MTLTextureUsageMap[] = 
@@ -124,6 +137,52 @@ NSString* WStringToNSString(std::wstring wstr)
 //     [m_MtlFunction release];
 // }
 
+MtlBuffer::MtlBuffer(const AlcBufferDesc& desc, id<MTLDevice> device)
+{
+    m_MtlBuffer = [device newBufferWithLength:desc.size options:s_MTLStorageModeMap[(uint32_t)(desc.cpu_access)]];
+}
+
+MtlBuffer::~MtlBuffer()
+{
+    [m_MtlBuffer release];
+}
+
+void* MtlBuffer::Data()
+{
+    return [m_MtlBuffer contents];
+}
+
+MtlTextureView::MtlTextureView() : view(nullptr)
+{
+}
+
+
+MtlTextureView::MtlTextureView(const AlcTextureViewDesc& desc, MtlTexture* texture, id<MTLDevice> device)
+{
+    // MTLTextureViewDescriptor* mtlDesc = [[MTLTextureViewDescriptor alloc] init];
+
+    // mtlDesc.textureType = s_MTLTextureViewTypeMap[desc.viewType];
+    // mtlDesc.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)];
+
+    // mtlDesc.levelRange = NSMakeRange(desc.baseMipLevel, desc.mipCount);
+    // mtlDesc.sliceRange = NSMakeRange(desc.baseArraylayer, desc.arraySize);
+
+    // view = [texture->texture newTextureViewWithDescriptor:(mtlDesc)];
+
+    // [mtlDesc release];
+
+    view = [texture->texture
+            newTextureViewWithPixelFormat: s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)]
+            textureType: s_MTLTextureViewTypeMap[desc.viewType]
+            levels: NSMakeRange(desc.baseMipLevel, desc.mipCount)
+            slices: NSMakeRange(desc.baseArrayLayer, desc.arraySize)];
+}
+
+MtlTextureView::~MtlTextureView()
+{
+    [view release];
+}
+
 
 MtlTexture::MtlTexture() : texture(nullptr)
 {
@@ -134,7 +193,29 @@ MtlTexture::MtlTexture(const AlcTextureDesc& desc, id<MTLDevice> device)
     m_Desc = desc;
 
     MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
-    textureDesc.textureType = s_MTLTextureTypeMap[desc.type];
+
+    switch (desc.type)
+    {
+    case AlcTextureDesc::TextureType1D:
+        if (desc.arraySize <= 1)
+            textureDesc.textureType = MTLTextureType1D;
+        else
+            textureDesc.textureType = MTLTextureType1DArray;
+        break;
+
+    case AlcTextureDesc::TextureType2D:
+        if (desc.arraySize <= 1)
+            textureDesc.textureType = MTLTextureType2D;
+        else
+            textureDesc.textureType = MTLTextureType2DArray;
+        break;
+
+    case AlcTextureDesc::TextureType3D:
+        textureDesc.textureType = MTLTextureType3D;
+        break;
+
+    }
+
     textureDesc.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)];
     textureDesc.width = desc.width;
     textureDesc.height = desc.height;
@@ -167,20 +248,6 @@ MtlTexture::~MtlTexture()
 }
 
 
-MtlBuffer::MtlBuffer(const AlcBufferDesc& desc, id<MTLDevice> device)
-{
-    m_MtlBuffer = [device newBufferWithLength:desc.size options:s_MTLStorageModeMap[(uint32_t)(desc.cpu_access)]];
-}
-
-MtlBuffer::~MtlBuffer()
-{
-    [m_MtlBuffer release];
-}
-
-void* MtlBuffer::Data()
-{
-    return [m_MtlBuffer contents];
-}
 
 
 id<MTLFunction> GetMTLFunction(AlcShader* bytecode, id<MTLDevice> device)
@@ -317,14 +384,14 @@ void MtlCommandBuffer::BeginRenderPass(RenderPassOptions& options)
 {
     for (int i = 0; i < 8; i++)
     {
-        MtlTexture* texture = static_cast<MtlTexture*>(options.colorAttachment[i]);
+        MtlTextureView* texture = static_cast<MtlTextureView*>(options.colorAttachment[i]);
         if (!texture) 
         {
             m_MtlPassDescriptor.colorAttachments[i] = nil;
             continue;
         }
 
-        m_MtlPassDescriptor.colorAttachments[i].texture = texture->texture;
+        m_MtlPassDescriptor.colorAttachments[i].texture = texture->view;
         m_MtlPassDescriptor.colorAttachments[i].loadAction = options.clear ? MTLLoadActionClear : MTLLoadActionLoad;
         m_MtlPassDescriptor.colorAttachments[i].clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
         m_MtlPassDescriptor.colorAttachments[i].storeAction = MTLStoreActionStore;
@@ -332,7 +399,7 @@ void MtlCommandBuffer::BeginRenderPass(RenderPassOptions& options)
 
     if (options.depthAttachment)
     {
-        m_MtlPassDescriptor.depthAttachment.texture = (static_cast<MtlTexture*>(options.depthAttachment))->texture;
+        m_MtlPassDescriptor.depthAttachment.texture = (static_cast<MtlTextureView*>(options.depthAttachment))->view;
         m_MtlPassDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
     }
     else 
@@ -446,29 +513,29 @@ void MtlCommandBuffer::BindBuffer(int slot, AlcBuffer* buffer)
     }
 }
 
-void MtlCommandBuffer::BindTexture(int slot, AlcTexture* texture)
+void MtlCommandBuffer::BindTexture(int slot, AlcTextureView* texture)
 {
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size() && "No such slot.");
 
-    MtlTexture* mtlTexture = static_cast<MtlTexture*>(texture);
+    MtlTextureView* mtlTexture = static_cast<MtlTextureView*>(texture);
     
     AlcBindingDesc& binding = m_CurrentPipelineState->m_BindingLayout.at(slot);
     if (binding.stages & AlcShaderStage::Vertex)
     {
         assert(m_MtlRenderCommandEncoder);
-        [m_MtlRenderCommandEncoder setVertexTexture:(mtlTexture->texture) atIndex:(binding.shaderRegister)];
+        [m_MtlRenderCommandEncoder setVertexTexture:(mtlTexture->view) atIndex:(binding.shaderRegister)];
     }
 
     if (binding.stages & AlcShaderStage::Pixel)
     {
         assert(m_MtlRenderCommandEncoder);
-        [m_MtlRenderCommandEncoder setFragmentTexture:(mtlTexture->texture) atIndex:(binding.shaderRegister)];
+        [m_MtlRenderCommandEncoder setFragmentTexture:(mtlTexture->view) atIndex:(binding.shaderRegister)];
     }
 
     if (binding.stages & AlcShaderStage::Compute)
     {
         assert(m_MtlComputeCommandEncoder);
-        [m_MtlComputeCommandEncoder setTexture:(mtlTexture->texture) atIndex:(binding.shaderRegister)];
+        [m_MtlComputeCommandEncoder setTexture:(mtlTexture->view) atIndex:(binding.shaderRegister)];
     }
 }
 
@@ -567,6 +634,7 @@ int MtlGraphicsDevice::BeginFrame()
 
     drawable = [metalLayer nextDrawable];
     currentBackbuffer.texture = [drawable texture];
+    currentBackbufferView.view = [drawable texture];
 
     return frameIndex;
 }
@@ -641,6 +709,12 @@ AlcTexture* MtlGraphicsDevice::CreateTexture(const AlcTextureDesc& desc)
     return out;
 }
 
+AlcTextureView* MtlGraphicsDevice::CreateTextureView(const AlcTextureViewDesc& desc, AlcTexture* texture)
+{
+    MtlTextureView* out = new MtlTextureView(desc, static_cast<MtlTexture*>(texture), device);
+    return out;
+}
+
 void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresource)
 {
     MtlTexture* destTexture = (MtlTexture*)dest;
@@ -649,7 +723,27 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, ui
     id<MTLTexture> stagingTexture;
 
     MTLTextureDescriptor* textureDesc = [[MTLTextureDescriptor alloc] init];
-    textureDesc.textureType = s_MTLTextureTypeMap[desc.type];
+        switch (desc.type)
+    {
+    case AlcTextureDesc::TextureType1D:
+        if (desc.arraySize <= 1)
+            textureDesc.textureType = MTLTextureType1D;
+        else
+            textureDesc.textureType = MTLTextureType1DArray;
+        break;
+
+    case AlcTextureDesc::TextureType2D:
+        if (desc.arraySize <= 1)
+            textureDesc.textureType = MTLTextureType2D;
+        else
+            textureDesc.textureType = MTLTextureType2DArray;
+        break;
+
+    case AlcTextureDesc::TextureType3D:
+        textureDesc.textureType = MTLTextureType3D;
+        break;
+
+    }
     textureDesc.pixelFormat = s_MTLPixelFormatMap[static_cast<uint32_t>(desc.pixelFormat)];
     textureDesc.width = desc.width;
     textureDesc.height = desc.height;
@@ -657,7 +751,16 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, ui
     textureDesc.arrayLength = desc.arraySize;
     textureDesc.sampleCount = desc.sampleCount;
     textureDesc.mipmapLevelCount = desc.mipmapLevelCount;
-    textureDesc.usage = s_MTLTextureUsageMap[desc.usage];
+
+    MTLTextureUsage usage = 0;
+    if (desc.usage & AlcTextureUsage::ShaderRead)
+        usage |= MTLTextureUsageShaderRead;
+    if (desc.usage & AlcTextureUsage::ShaderWrite)
+        usage |= MTLTextureUsageShaderWrite;
+    if (desc.usage & AlcTextureUsage::RenderTarget || desc.usage & AlcTextureUsage::DepthStencil)
+        usage |= MTLTextureUsageRenderTarget;
+    
+    textureDesc.usage = usage;
     textureDesc.storageMode = MTLStorageModeShared;
 
     stagingTexture = [device newTextureWithDescriptor:textureDesc];
@@ -694,11 +797,17 @@ void MtlGraphicsDevice::CopyToTexture(AlcTexture* dest, AlcTextureData* data, ui
     [bce endEncoding];
     [cb commit];
     [cb waitUntilCompleted];
+    [stagingTexture release];
 }
 
 AlcTexture* MtlGraphicsDevice::GetCurrentBackbuffer()
 {
     return &currentBackbuffer;
+}
+
+AlcTextureView* MtlGraphicsDevice::GetCurrentBackbufferView()
+{
+    return &currentBackbufferView;
 }
 
 AlcGraphicsDevice* MakeGraphicsDevice()

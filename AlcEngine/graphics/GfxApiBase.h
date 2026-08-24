@@ -250,27 +250,6 @@ private:
     std::vector<char> m_Bytes;
 };
 
-class AlcTextureView
-{
-public:
-    virtual ~AlcTextureView() = default;
-	AlcTextureViewDesc& GetDesc() { return m_Desc; }
-	AlcTextureDesc& GetTexDesc() { return m_TexDesc; }
-
-protected:
-	AlcTextureViewDesc m_Desc;
-	AlcTextureDesc m_TexDesc;
-};
-
-class AlcTexture
-{
-public:
-    virtual ~AlcTexture() = default;
-    AlcTextureDesc& GetDesc() { return m_Desc; }
-
-protected:
-    AlcTextureDesc m_Desc;
-};
 
 class AlcBuffer
 {
@@ -284,6 +263,31 @@ protected:
 	AlcBufferDesc m_Desc;   
     size_t        m_Size;
 };
+
+
+class AlcTextureView
+{
+public:
+    virtual ~AlcTextureView() = default;
+	AlcTextureViewDesc& GetDesc() { return m_Desc; }
+	AlcTextureDesc& GetTexDesc() { return m_TexDesc; }
+
+protected:
+	AlcTextureViewDesc m_Desc;
+	AlcTextureDesc m_TexDesc;
+};
+
+
+class AlcTexture
+{
+public:
+    virtual ~AlcTexture() = default;
+    AlcTextureDesc& GetDesc() { return m_Desc; }
+
+protected:
+    AlcTextureDesc m_Desc;
+};
+
 
 class AlcPipelineState
 {
@@ -315,6 +319,7 @@ public:
     virtual void TransitionResource(AlcTexture* texture, AlcResourceState before, AlcResourceState after) = 0;
 };
 
+
 class AlcGraphicsDevice 
 {
 public:
@@ -340,6 +345,7 @@ public:
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
     virtual AlcTextureView* GetCurrentBackbufferView() = 0;
 };
+
 
 static uint64_t g_CurrentFrameNumber = 0;
 
