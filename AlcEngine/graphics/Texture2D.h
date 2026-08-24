@@ -6,10 +6,16 @@
 class AlcTexture2D : public AlcResource
 {
 public:
-	AlcTexture2D(AlcTexture* texture) { m_Texture = std::unique_ptr<AlcTexture>(texture); }
+	AlcTexture2D(AlcTexture* texture, AlcTextureView* view) 
+	{ 
+		m_Texture = std::unique_ptr<AlcTexture>(texture); 
+		m_View = std::unique_ptr<AlcTextureView>(view);
+	}
 
 	AlcTexture* GetTexture() { return m_Texture.get(); }
+	AlcTextureView* GetTextureView() { return m_View.get(); }
 
 private:
 	std::unique_ptr<AlcTexture> m_Texture;
+	std::unique_ptr<AlcTextureView> m_View;
 };

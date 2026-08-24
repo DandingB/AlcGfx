@@ -19,6 +19,8 @@ using Microsoft::WRL::ComPtr;
 static const int frameBufferCount = 3;
 
 class D3d12GraphicsDevice;
+class D3d12Texture;
+
 
 class D3d12Buffer : public AlcBuffer
 {
@@ -37,17 +39,12 @@ private:
 
 };
 
-class D3d12Texture : public AlcTexture
+
+class D3d12TextureView : public AlcTextureView
 {
 public:
-    D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device);
-    D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, D3d12GraphicsDevice* device);
-    ~D3d12Texture();
-
-    // --- Getters ---
-
-    ID3D12Resource* GetResource()     const { return m_resource.Get(); }
-    D3D12_RESOURCE_STATES     GetCurrentState() const { return m_currentState; }
+    D3d12TextureView(const AlcTextureViewDesc& desc, D3d12Texture* texture, D3d12GraphicsDevice* device);
+    ~D3d12TextureView();
 
     bool                        HasSrv()         const { return !m_SrvAllocation.IsNull(); }
     D3D12_CPU_DESCRIPTOR_HANDLE GetSrvCpuHandle() const { return m_SrvAllocation.GetDescriptorHandle(); }
@@ -61,24 +58,34 @@ public:
     bool                        HasDsv()         const { return !m_DsvAllocation.IsNull(); }
     D3D12_CPU_DESCRIPTOR_HANDLE GetDsvCpuHandle() const { return m_DsvAllocation.GetDescriptorHandle(); }
 
-
 private:
-    ComPtr<ID3D12Resource>   m_resource;
-    D3D12_RESOURCE_STATES    m_currentState{ D3D12_RESOURCE_STATE_COMMON };
-
-    DXGI_FORMAT              m_resourceFormat{ DXGI_FORMAT_UNKNOWN };
-    DXGI_FORMAT              m_srvFormat{ DXGI_FORMAT_UNKNOWN };
-    DXGI_FORMAT              m_rtvFormat{ DXGI_FORMAT_UNKNOWN };
-    DXGI_FORMAT              m_dsvFormat{ DXGI_FORMAT_UNKNOWN };
-    DXGI_FORMAT              m_uavFormat{ DXGI_FORMAT_UNKNOWN };
-
     DXDescriptorAllocation	 m_SrvAllocation;
     DXDescriptorAllocation	 m_UavAllocation;
     DXDescriptorAllocation	 m_RtvAllocation;
     DXDescriptorAllocation	 m_DsvAllocation;
 
+    DXGI_FORMAT              m_SrvFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_UavFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_RtvFormat{ DXGI_FORMAT_UNKNOWN };
+    DXGI_FORMAT              m_DsvFormat{ DXGI_FORMAT_UNKNOWN };
 };
 
+
+class D3d12Texture : public AlcTexture
+{
+public:
+    D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device);
+    D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, D3d12GraphicsDevice* device);
+    ~D3d12Texture();
+
+    ID3D12Resource*         GetResource()     const { return m_Resource.Get(); }
+    D3D12_RESOURCE_STATES   GetCurrentState() const { return m_CurrentState; }
+
+private:
+    ComPtr<ID3D12Resource>   m_Resource;
+    DXGI_FORMAT              m_ResourceFormat   { DXGI_FORMAT_UNKNOWN };
+    D3D12_RESOURCE_STATES    m_CurrentState     { D3D12_RESOURCE_STATE_COMMON };
+};
 
 
 class D3d12PipelineState : public AlcPipelineState
@@ -122,7 +129,7 @@ public:
     void SetComputePipeline(AlcPipelineState* pipelineState) override;
     void BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData) override;
     void BindBuffer(int slot, AlcBuffer* buffer) override;
-    void BindTexture(int slot, AlcTexture* texture);
+    void BindTexture(int slot, AlcTextureView* texture);
     void BindVertexBuffer(AlcBuffer* buffer) override;
     void BindIndexBuffer(AlcBuffer* buffer) override;
     void Draw(size_t vertexCount) override;
@@ -178,11 +185,13 @@ public:
     AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) override;
     AlcTexture* CreateTexture(const AlcTextureDesc& desc) override;
     AlcTexture* CreateTextureFromSwapchain(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState);
+    AlcTextureView* CreateTextureView(const AlcTextureViewDesc& desc, AlcTexture* texture) override;
     AlcBuffer* CreateBuffer(const AlcBufferDesc& desc) override;
 
     void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresources) override;
 
     AlcTexture* GetCurrentBackbuffer() override;
+    AlcTextureView* GetCurrentBackbufferView() override;
 
     inline ID3D12Device5* GetDevice() { return m_D3d12Device.Get(); }
     inline uint32_t GetCbvSrvUavDescriptorSize() { return g_CbvSrvUavDescriptorSize; }
@@ -208,6 +217,7 @@ private:
     uint64_t m_FenceValues[frameBufferCount];
 
     std::unique_ptr<AlcTexture> m_Backbuffers[frameBufferCount];
+    std::unique_ptr<AlcTextureView> m_BackbufferViews[frameBufferCount];
 
     uint8_t m_FrameIndex;
 

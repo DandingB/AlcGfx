@@ -71,9 +71,12 @@ D3D12_HEAP_TYPE ConvertHeapType(AlcCpuAccess access);
 
 D3D12_RESOURCE_FLAGS CalcResourceFlags(const AlcTextureDesc& inDesc);
 
-void FillResourceDesc(const AlcTextureDesc& inDesc, DXGI_FORMAT resourceFormat, D3D12_RESOURCE_FLAGS resourceFlags, D3D12_RESOURCE_DESC& outDesc);
-
 D3D12_RESOURCE_STATES CalcInitialState(const AlcTextureDesc& inDesc, bool hasUav, bool hasRtv, bool hasDsv, D3D12_HEAP_TYPE heapType);
+
+void FillSrvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_SHADER_RESOURCE_VIEW_DESC& outSrvDesc);
+void FillUavDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_UNORDERED_ACCESS_VIEW_DESC& outUavDesc);
+void FillRtvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_RENDER_TARGET_VIEW_DESC& outRtvDesc);
+void FillDsvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_DEPTH_STENCIL_VIEW_DESC& outDsvDesc);
 
 D3D12_SHADER_VISIBILITY MapVisibility(AlcShaderStage stages);
 

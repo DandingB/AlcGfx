@@ -140,30 +140,20 @@ D3d12Buffer::~D3d12Buffer()
 }
 
 
-D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device)
+D3d12TextureView::D3d12TextureView(const AlcTextureViewDesc& desc, D3d12Texture* texture, D3d12GraphicsDevice* device)
 {
-    m_currentState = D3D12_RESOURCE_STATE_COMMON;
-
     assert(device);
-    m_Desc = desc;
+    assert(texture);
 
-    assert(desc.width > 0);
-    assert(desc.height > 0);
-    assert(desc.mipmapLevelCount >= 1);
+	AlcTextureDesc& texDesc = texture->GetDesc();
 
-    // Some basic sanity for types:
-    if (desc.type == AlcTextureDesc::TextureType3D)
+	m_TexDesc = texDesc;
+
+    if (desc.viewType == AlcTextureViewDesc::TextureViewTypeCube)
     {
-        assert(desc.depth > 0);
-        assert(desc.sampleCount <= 1 && "3D textures cannot be multisampled");
-    }
-    if (desc.type == AlcTextureDesc::TextureTypeCube)
-    {
-        assert(desc.width == desc.height && "Cube textures must be square");
-        assert(desc.sampleCount <= 1 && "Cube MSAA not supported in this implementation");
-    }
+        assert(texDesc.arraySize >= 6 && texDesc.arraySize % 6 == 0);
+	}
 
-    // Convert pixel format to DXGI formats (resource + views).
     DXGI_FORMAT resourceFmt = DXGI_FORMAT_UNKNOWN;
     DXGI_FORMAT srvFmt = DXGI_FORMAT_UNKNOWN;
     DXGI_FORMAT rtvFmt = DXGI_FORMAT_UNKNOWN;
@@ -172,51 +162,130 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* devi
 
     ConvertPixelFormat(desc.pixelFormat, resourceFmt, srvFmt, rtvFmt, dsvFmt, uavFmt);
 
-    m_resourceFormat = resourceFmt;
-    m_srvFormat = srvFmt;
-    m_rtvFormat = rtvFmt;
-    m_dsvFormat = dsvFmt;
-    m_uavFormat = uavFmt;
-
-    // Usage bits
-    const uint32_t usage = static_cast<uint32_t>(desc.usage);
+    const uint32_t usage = static_cast<uint32_t>(texDesc.usage);
     const bool wantSrv = (usage & ShaderRead) != 0 && srvFmt != DXGI_FORMAT_UNKNOWN;
     const bool wantUav = (usage & ShaderWrite) != 0 && uavFmt != DXGI_FORMAT_UNKNOWN;
     const bool wantRtv = (usage & RenderTarget) != 0 && rtvFmt != DXGI_FORMAT_UNKNOWN;
     const bool wantDsv = (usage & DepthStencil) != 0 && dsvFmt != DXGI_FORMAT_UNKNOWN;
 
-    // Basic validation: depth textures should use D32_Float + DepthStencil usage.
+    if (wantSrv)
+    {
+        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+        srvDesc.Format = srvFmt;
+        srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+		FillSrvDesc(desc, texDesc, srvDesc);
+
+        m_SrvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
+
+        device->GetDevice()->CreateShaderResourceView(texture->GetResource(), &srvDesc, m_SrvAllocation.GetDescriptorHandle());
+    }
+
+    if (wantUav)
+    {
+        assert(texDesc.sampleCount <= 1 && "UAVs are not supported on MSAA textures");
+
+        D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
+        uavDesc.Format = uavFmt;
+		FillUavDesc(desc, texDesc, uavDesc);
+
+        m_UavAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
+
+        device->GetDevice()->CreateUnorderedAccessView(texture->GetResource(), nullptr, &uavDesc, m_UavAllocation.GetDescriptorHandle());
+    }
+
+    if (wantRtv)
+    {
+        D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = {};
+        rtvDesc.Format = rtvFmt;
+		FillRtvDesc(desc, texDesc, rtvDesc);
+
+        m_RtvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
+
+        device->GetDevice()->CreateRenderTargetView(texture->GetResource(), &rtvDesc, m_RtvAllocation.GetDescriptorHandle());
+    }
+
     if (wantDsv)
     {
-        assert(desc.pixelFormat == AlcPixelFormat::D32_Float && "DepthStencil usage requires D32_Float in this implementation");
-    }
+        D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+        dsvDesc.Format = dsvFmt;
+        dsvDesc.Flags = D3D12_DSV_FLAG_NONE;
+		FillDsvDesc(desc, texDesc, dsvDesc);
 
-    // For simplicity, no "render target depth" combo in this sample.
-    if (wantDsv)
+        m_DsvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_DSV)->Allocate();
+
+        device->GetDevice()->CreateDepthStencilView(texture->GetResource(), &dsvDesc, m_DsvAllocation.GetDescriptorHandle());
+    }
+}
+
+D3d12TextureView::~D3d12TextureView()
+{
+}
+
+
+D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* device)
+{
+    m_CurrentState = D3D12_RESOURCE_STATE_COMMON;
+    m_Desc = desc;
+
+    assert(device);
+    assert(desc.width > 0);
+    assert(desc.height > 0);
+    assert(desc.mipmapLevelCount >= 1);
+
+    DXGI_FORMAT resourceFmt = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT srvFmt = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT rtvFmt = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT dsvFmt = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT uavFmt = DXGI_FORMAT_UNKNOWN;
+
+    ConvertPixelFormat(desc.pixelFormat, resourceFmt, srvFmt, rtvFmt, dsvFmt, uavFmt);
+
+	m_ResourceFormat = resourceFmt;
+
+    D3D12_RESOURCE_DESC texDesc = {};
+    switch (desc.type)
     {
-        assert(!wantRtv && "DepthStencil + RenderTarget combination not supported on same resource in this implementation");
-        assert(!wantUav && "DepthStencil + ShaderWrite (UAV) not supported in this implementation");
+    case AlcTextureDesc::TextureType1D:
+        texDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE1D;
+        break;
+    case AlcTextureDesc::TextureType2D:
+        texDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        break;
+    case AlcTextureDesc::TextureType3D:
+        texDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+        break;
     }
+    texDesc.Alignment = 0;
+    texDesc.Width = desc.width;
+    texDesc.Height = desc.height;
+    texDesc.MipLevels = static_cast<UINT16>(desc.mipmapLevelCount);
+    texDesc.Format = resourceFmt;
+    texDesc.SampleDesc.Quality = 0;
+    texDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+    texDesc.Flags = CalcResourceFlags(desc);
 
-    // Shared (CPU-visible) textures are restricted in this implementation.
-    if (desc.access == AlcCpuAccess::Shared)
+    if (texDesc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D)
     {
-        assert(!wantRtv && !wantDsv && !wantUav &&
-            "Shared textures are upload-only in this implementation; "
-            "don't use them as RT/DS/UAV.");
+        texDesc.DepthOrArraySize = static_cast<UINT16>(desc.depth);
+        texDesc.SampleDesc.Count = 1;
+    }
+    else
+    {
+        texDesc.DepthOrArraySize = static_cast<UINT16>(desc.arraySize);
+        texDesc.SampleDesc.Count = static_cast<UINT>(desc.sampleCount);
     }
 
-    D3D12_RESOURCE_FLAGS resourceFlags = CalcResourceFlags(desc);
-    D3D12_HEAP_TYPE heapType = ConvertHeapType(desc.access);
+    // Heap props
+    D3D12_HEAP_PROPERTIES heapProps{};
+    heapProps.Type = ConvertHeapType(desc.access);
+    heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
+    heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
+    heapProps.CreationNodeMask = 1;
+    heapProps.VisibleNodeMask = 1;
 
-    // Describe the resource
-    D3D12_RESOURCE_DESC texDesc{};
-    FillResourceDesc(desc, resourceFmt, resourceFlags, texDesc);
-
-    // Optional clear value for RT/DS
     D3D12_CLEAR_VALUE clearValue{};
-    const bool isRT = (resourceFlags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) != 0;
-    const bool isDS = (resourceFlags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) != 0;
+    const bool isRT = (texDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) != 0;
+    const bool isDS = (texDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) != 0;
     const D3D12_CLEAR_VALUE* pClearValue = nullptr;
 
     if (isRT && rtvFmt != DXGI_FORMAT_UNKNOWN)
@@ -236,306 +305,15 @@ D3d12Texture::D3d12Texture(const AlcTextureDesc& desc, D3d12GraphicsDevice* devi
         pClearValue = &clearValue;
     }
 
-    // Heap props
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = heapType;
-    heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
-    heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
-    heapProps.CreationNodeMask = 1;
-    heapProps.VisibleNodeMask = 1;
-
-    D3D12_RESOURCE_STATES initialState =
-        CalcInitialState(desc, wantUav, wantRtv, wantDsv, heapType);
-
     dx12_check(device->GetDevice()->CreateCommittedResource(
         &heapProps,
         D3D12_HEAP_FLAG_NONE,
         &texDesc,
-        initialState,
+        D3D12_RESOURCE_STATE_COMMON,
         pClearValue,
-        IID_PPV_ARGS(&m_resource)
+        IID_PPV_ARGS(&m_Resource)
     ));
 
-    m_currentState = initialState;
-
-    // -------------------------------------------------------------------------
-    // SRV / UAV heap + views
-    // -------------------------------------------------------------------------
-    if (wantSrv || wantUav)
-    {
-        // --- SRV ---
-        if (wantSrv)
-        {
-			m_SrvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
-
-            D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-            srvDesc.Format = srvFmt;
-            srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-
-            switch (desc.type)
-            {
-            case AlcTextureDesc::TextureType2D:
-                srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-                srvDesc.Texture2D.MostDetailedMip = 0;
-                srvDesc.Texture2D.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                srvDesc.Texture2D.PlaneSlice = 0;
-                srvDesc.Texture2D.ResourceMinLODClamp = 0.0f;
-                break;
-
-            case AlcTextureDesc::TextureType2DArray:
-                srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-                srvDesc.Texture2DArray.MostDetailedMip = 0;
-                srvDesc.Texture2DArray.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                srvDesc.Texture2DArray.FirstArraySlice = 0;
-                srvDesc.Texture2DArray.ArraySize = static_cast<UINT>(desc.arraySize);
-                srvDesc.Texture2DArray.PlaneSlice = 0;
-                srvDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
-                break;
-
-            case AlcTextureDesc::TextureType2DMultisample:
-                if (desc.arraySize > 1)
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
-                    srvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                    srvDesc.Texture2DMSArray.ArraySize = static_cast<UINT>(desc.arraySize);
-                }
-                else
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
-                }
-                break;
-
-            case AlcTextureDesc::TextureTypeCube:
-                if (desc.arraySize > 1)
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
-                    srvDesc.TextureCubeArray.MostDetailedMip = 0;
-                    srvDesc.TextureCubeArray.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                    srvDesc.TextureCubeArray.First2DArrayFace = 0;
-                    srvDesc.TextureCubeArray.NumCubes = static_cast<UINT>(desc.arraySize);
-                    srvDesc.TextureCubeArray.ResourceMinLODClamp = 0.0f;
-                }
-                else
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-                    srvDesc.TextureCube.MostDetailedMip = 0;
-                    srvDesc.TextureCube.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                    srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
-                }
-                break;
-
-            case AlcTextureDesc::TextureType3D:
-                srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-                srvDesc.Texture3D.MostDetailedMip = 0;
-                srvDesc.Texture3D.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                srvDesc.Texture3D.ResourceMinLODClamp = 0.0f;
-                break;
-
-            default:
-                break;
-            }
-
-            device->GetDevice()->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_SrvAllocation.GetDescriptorHandle());
-        }
-
-        // --- UAV ---
-        if (wantUav)
-        {
-            assert(desc.sampleCount <= 1 && "UAVs are not supported on MSAA textures");
-
-            m_UavAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
-
-            D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
-            uavDesc.Format = uavFmt;
-
-            switch (desc.type)
-            {
-            case AlcTextureDesc::TextureType2D:
-                uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-                uavDesc.Texture2D.MipSlice = 0;
-                uavDesc.Texture2D.PlaneSlice = 0;
-                break;
-
-            case AlcTextureDesc::TextureType2DArray:
-                uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
-                uavDesc.Texture2DArray.MipSlice = 0;
-                uavDesc.Texture2DArray.FirstArraySlice = 0;
-                uavDesc.Texture2DArray.ArraySize = static_cast<UINT>(desc.arraySize);
-                uavDesc.Texture2DArray.PlaneSlice = 0;
-                break;
-
-            case AlcTextureDesc::TextureTypeCube:
-                // RWTexture2DArray in HLSL, since RWTextureCube isn't a thing.
-                uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
-                uavDesc.Texture2DArray.MipSlice = 0;
-                uavDesc.Texture2DArray.FirstArraySlice = 0;
-                uavDesc.Texture2DArray.ArraySize = static_cast<UINT>(desc.arraySize * 6);
-                uavDesc.Texture2DArray.PlaneSlice = 0;
-                break;
-
-            case AlcTextureDesc::TextureType3D:
-                uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
-                uavDesc.Texture3D.MipSlice = 0;
-                uavDesc.Texture3D.FirstWSlice = 0;
-                uavDesc.Texture3D.WSize = static_cast<UINT>(desc.depth);
-                break;
-
-            default:
-                // No UAV for MSAA or unsupported types.
-                break;
-            }
-
-            device->GetDevice()->CreateUnorderedAccessView(m_resource.Get(), nullptr, &uavDesc, m_UavAllocation.GetDescriptorHandle());
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // RTV
-    // -------------------------------------------------------------------------
-    if (wantRtv)
-    {
-		m_RtvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
-
-        D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-        rtvDesc.Format = rtvFmt;
-
-        switch (desc.type)
-        {
-        case AlcTextureDesc::TextureType2D:
-            if (desc.sampleCount > 1)
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
-            }
-            else
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-                rtvDesc.Texture2D.MipSlice = 0;
-                rtvDesc.Texture2D.PlaneSlice = 0;
-            }
-            break;
-
-        case AlcTextureDesc::TextureType2DArray:
-            if (desc.sampleCount > 1)
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY;
-                rtvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                rtvDesc.Texture2DMSArray.ArraySize = static_cast<UINT>(desc.arraySize);
-            }
-            else
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
-                rtvDesc.Texture2DArray.MipSlice = 0;
-                rtvDesc.Texture2DArray.FirstArraySlice = 0;
-                rtvDesc.Texture2DArray.ArraySize = static_cast<UINT>(desc.arraySize);
-                rtvDesc.Texture2DArray.PlaneSlice = 0;
-            }
-            break;
-
-        case AlcTextureDesc::TextureType2DMultisample:
-            if (desc.arraySize > 1)
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY;
-                rtvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                rtvDesc.Texture2DMSArray.ArraySize = static_cast<UINT>(desc.arraySize);
-            }
-            else
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
-            }
-            break;
-
-        case AlcTextureDesc::TextureTypeCube:
-            // As 2D array (6 faces per cube).
-            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
-            rtvDesc.Texture2DArray.MipSlice = 0;
-            rtvDesc.Texture2DArray.FirstArraySlice = 0;
-            rtvDesc.Texture2DArray.ArraySize = static_cast<UINT>(desc.arraySize * 6);
-            rtvDesc.Texture2DArray.PlaneSlice = 0;
-            break;
-
-        case AlcTextureDesc::TextureType3D:
-            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE3D;
-            rtvDesc.Texture3D.MipSlice = 0;
-            rtvDesc.Texture3D.FirstWSlice = 0;
-            rtvDesc.Texture3D.WSize = static_cast<UINT>(desc.depth);
-            break;
-
-        default:
-            break;
-        }
-
-        device->GetDevice()->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_RtvAllocation.GetDescriptorHandle());
-    }
-
-    // -------------------------------------------------------------------------
-    // DSV
-    // -------------------------------------------------------------------------
-    if (wantDsv)
-    {
-        m_DsvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_DSV)->Allocate();
-
-        D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
-        dsvDesc.Format = dsvFmt;
-        dsvDesc.Flags = D3D12_DSV_FLAG_NONE;
-
-        switch (desc.type)
-        {
-        case AlcTextureDesc::TextureType2D:
-            if (desc.sampleCount > 1)
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMS;
-            }
-            else
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-                dsvDesc.Texture2D.MipSlice = 0;
-            }
-            break;
-
-        case AlcTextureDesc::TextureType2DArray:
-        case AlcTextureDesc::TextureTypeCube: // as 2D array of faces
-            if (desc.sampleCount > 1)
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMSARRAY;
-                dsvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                dsvDesc.Texture2DMSArray.ArraySize =
-                    static_cast<UINT>(desc.type == AlcTextureDesc::TextureTypeCube
-                        ? desc.arraySize * 6
-                        : desc.arraySize);
-            }
-            else
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
-                dsvDesc.Texture2DArray.MipSlice = 0;
-                dsvDesc.Texture2DArray.FirstArraySlice = 0;
-                dsvDesc.Texture2DArray.ArraySize =
-                    static_cast<UINT>(desc.type == AlcTextureDesc::TextureTypeCube
-                        ? desc.arraySize * 6
-                        : desc.arraySize);
-            }
-            break;
-
-        case AlcTextureDesc::TextureType2DMultisample:
-            if (desc.arraySize > 1)
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMSARRAY;
-                dsvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                dsvDesc.Texture2DMSArray.ArraySize = static_cast<UINT>(desc.arraySize);
-            }
-            else
-            {
-                dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMS;
-            }
-            break;
-
-        default:
-            // No 3D DSVs.
-            assert(false && "DSV only supported for 2D/2DArray/2DMS/Cube");
-            break;
-        }
-
-        device->GetDevice()->CreateDepthStencilView(m_resource.Get(), &dsvDesc, m_DsvAllocation.GetDescriptorHandle());
-    }
 }
 
 D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDesc& desc, D3D12_RESOURCE_STATES initialState, D3d12GraphicsDevice* device)
@@ -545,147 +323,15 @@ D3d12Texture::D3d12Texture(ID3D12Resource* existingResource, const AlcTextureDes
 
     m_Desc = desc;
 
-    // Swapchain is always 2D in this implementation.
-    assert(desc.type == AlcTextureDesc::TextureType2D ||
-        desc.type == AlcTextureDesc::TextureType2DMultisample);
-
     // Get actual resource description from DXGI.
     D3D12_RESOURCE_DESC nativeDesc = existingResource->GetDesc();
-
-    // Basic sanity (you can relax these if you want).
-    assert(nativeDesc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D);
-    assert(desc.width == 0 || desc.width == nativeDesc.Width);
-    assert(desc.height == 0 || desc.height == nativeDesc.Height);
 
     const UINT nativeSampleCount = nativeDesc.SampleDesc.Count;
     const UINT nativeArraySize = nativeDesc.DepthOrArraySize;
 
-    // Store COM pointer (we don't "own" the swapchain itself, but
-    // it's fine to hold a ref to the buffer resource).
-    m_resource = existingResource;
-    m_currentState = initialState;
-
-    // Swapchain buffer format is fixed & typed.
-    // We just treat it as both RTV and SRV format (if ShaderRead is set).
-    m_resourceFormat = nativeDesc.Format;
-    m_rtvFormat = nativeDesc.Format;
-    m_dsvFormat = DXGI_FORMAT_UNKNOWN;
-    m_uavFormat = DXGI_FORMAT_UNKNOWN;
-    m_srvFormat = DXGI_FORMAT_UNKNOWN; // maybe set below
-
-    const uint32_t usage = static_cast<uint32_t>(desc.usage);
-    const bool wantSrv = (usage & ShaderRead) != 0;
-    const bool wantRtv = (usage & RenderTarget) != 0;
-
-    // No UAV / DSV on swapchain.
-    const bool wantUav = false;
-    const bool wantDsv = false;
-
-    assert(wantRtv && "Swapchain backbuffer should have RenderTarget usage");
-
-    if (wantSrv)
-        m_srvFormat = nativeDesc.Format;   // must match typed resource
-
-    // ---------------------------------------------------------------------
-    // SRV / UAV heap + SRV (if ShaderRead)
-    // ---------------------------------------------------------------------
-    if (wantSrv || wantUav)
-    {
-        UINT index = 0;
-
-        if (wantSrv)
-        {
-			m_SrvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)->Allocate();
-
-            D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-            srvDesc.Format = m_srvFormat;
-            srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-
-            if (nativeSampleCount > 1)
-            {
-                if (nativeArraySize > 1)
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
-                    srvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                    srvDesc.Texture2DMSArray.ArraySize = nativeArraySize;
-                }
-                else
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
-                }
-            }
-            else
-            {
-                if (nativeArraySize > 1)
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-                    srvDesc.Texture2DArray.MostDetailedMip = 0;
-                    srvDesc.Texture2DArray.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                    srvDesc.Texture2DArray.FirstArraySlice = 0;
-                    srvDesc.Texture2DArray.ArraySize = nativeArraySize;
-                    srvDesc.Texture2DArray.PlaneSlice = 0;
-                    srvDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
-                }
-                else
-                {
-                    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-                    srvDesc.Texture2D.MostDetailedMip = 0;
-                    srvDesc.Texture2D.MipLevels = static_cast<UINT>(desc.mipmapLevelCount);
-                    srvDesc.Texture2D.PlaneSlice = 0;
-                    srvDesc.Texture2D.ResourceMinLODClamp = 0.0f;
-                }
-            }
-
-            device->GetDevice()->CreateShaderResourceView(m_resource.Get(), &srvDesc, m_SrvAllocation.GetDescriptorHandle());
-            ++index;
-        }
-    }
-
-    // ---------------------------------------------------------------------
-    // RTV heap + RTV (for rendering)
-    // ---------------------------------------------------------------------
-    if (wantRtv)
-    {
-		m_RtvAllocation = device->GetDescriptorAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
-
-        D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-        rtvDesc.Format = m_rtvFormat;
-
-        if (nativeSampleCount > 1)
-        {
-            if (nativeArraySize > 1)
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY;
-                rtvDesc.Texture2DMSArray.FirstArraySlice = 0;
-                rtvDesc.Texture2DMSArray.ArraySize = nativeArraySize;
-            }
-            else
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
-            }
-        }
-        else
-        {
-            if (nativeArraySize > 1)
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
-                rtvDesc.Texture2DArray.MipSlice = 0;
-                rtvDesc.Texture2DArray.FirstArraySlice = 0;
-                rtvDesc.Texture2DArray.ArraySize = nativeArraySize;
-                rtvDesc.Texture2DArray.PlaneSlice = 0;
-            }
-            else
-            {
-                rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-                rtvDesc.Texture2D.MipSlice = 0;
-                rtvDesc.Texture2D.PlaneSlice = 0;
-            }
-        }
-
-        device->GetDevice()->CreateRenderTargetView(m_resource.Get(), &rtvDesc, m_RtvAllocation.GetDescriptorHandle());
-    }
-
-    // No DSV for swapchain
+    m_Resource = existingResource;
+    m_CurrentState = initialState;
+    m_ResourceFormat = nativeDesc.Format;
 }
 
 D3d12Texture::~D3d12Texture()
@@ -866,30 +512,30 @@ void D3d12CommandList::BeginRenderPass(RenderPassOptions& options)
     {
         if (options.colorAttachment[i] == nullptr) break;
 
-        D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(options.colorAttachment[i]);
+        D3d12TextureView* d3d12TextureView = static_cast<D3d12TextureView*>(options.colorAttachment[i]);
 
         if (options.clear)
-            m_D3d12CmdList->ClearRenderTargetView(d3d12Texture->GetRtvCpuHandle(), clearColor, 0, nullptr);
+            m_D3d12CmdList->ClearRenderTargetView(d3d12TextureView->GetRtvCpuHandle(), clearColor, 0, nullptr);
 
-        handles[i] = d3d12Texture->GetRtvCpuHandle();
+        handles[i] = d3d12TextureView->GetRtvCpuHandle();
         numTargets++;
     }
 
-    D3d12Texture* d3d12DepthTexture = static_cast<D3d12Texture*>(options.depthAttachment);
+    D3d12TextureView* d3d12DepthTextureView = static_cast<D3d12TextureView*>(options.depthAttachment);
 
-    m_D3d12CmdList->OMSetRenderTargets(numTargets, handles, FALSE, d3d12DepthTexture ? &d3d12DepthTexture->GetDsvCpuHandle() : nullptr);
+    m_D3d12CmdList->OMSetRenderTargets(numTargets, handles, FALSE, d3d12DepthTextureView ? &d3d12DepthTextureView->GetDsvCpuHandle() : nullptr);
 
     if (options.depthAttachment)
     {
-        m_D3d12CmdList->ClearDepthStencilView(d3d12DepthTexture->GetDsvCpuHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+        m_D3d12CmdList->ClearDepthStencilView(d3d12DepthTextureView->GetDsvCpuHandle(), D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
     }
 
     AlcTextureDesc desc = {};
 
     if (options.colorAttachment[0] != nullptr)
-        desc = options.colorAttachment[0]->GetDesc();
+        desc = options.colorAttachment[0]->GetTexDesc();
     else if (options.depthAttachment != nullptr)
-		desc = options.depthAttachment->GetDesc();
+		desc = options.depthAttachment->GetTexDesc();
     else
 		assert(false && "No attachments provided for render pass");
 
@@ -963,16 +609,16 @@ void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
     m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
 }
 
-void D3d12CommandList::BindTexture(int slot, AlcTexture* texture)
+void D3d12CommandList::BindTexture(int slot, AlcTextureView* texture)
 {
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
 
-    D3d12Texture* d3d12Texture = static_cast<D3d12Texture*>(texture);
+    D3d12TextureView* d3d12TextureView = static_cast<D3d12TextureView*>(texture);
 
     if (m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::ReadWrite)
-        m_DescriptorCache[slot] = d3d12Texture->GetUavCpuHandle();
+        m_DescriptorCache[slot] = d3d12TextureView->GetUavCpuHandle();
     else
-        m_DescriptorCache[slot] = d3d12Texture->GetSrvCpuHandle();
+        m_DescriptorCache[slot] = d3d12TextureView->GetSrvCpuHandle();
 
     m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
 
@@ -1230,7 +876,16 @@ void D3d12GraphicsDevice::CreateBackbuffers()
         HRESULT hr = m_D3d12SwapChain->GetBuffer(i, IID_PPV_ARGS(&buffer));
         assert(SUCCEEDED(hr));
 
+		AlcTextureViewDesc viewDesc = {};
+        viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+        viewDesc.pixelFormat = backDesc.pixelFormat;
+        viewDesc.baseMipLevel = 0;
+        viewDesc.mipCount = 1;
+        viewDesc.baseArrayLayer = 0;
+        viewDesc.arraySize = 1;
+
         m_Backbuffers[i] = std::unique_ptr<AlcTexture>(CreateTextureFromSwapchain(buffer.Get(), backDesc, D3D12_RESOURCE_STATE_PRESENT));
+        m_BackbufferViews[i] = std::unique_ptr<AlcTextureView>(CreateTextureView(viewDesc, m_Backbuffers[i].get()));
     }
 }
 
@@ -1377,6 +1032,12 @@ AlcTexture* D3d12GraphicsDevice::CreateTextureFromSwapchain(ID3D12Resource* exis
     return texture;
 }
 
+AlcTextureView* D3d12GraphicsDevice::CreateTextureView(const AlcTextureViewDesc& desc, AlcTexture* texture)
+{
+    D3d12TextureView* textureView = new D3d12TextureView(desc, static_cast<D3d12Texture*>(texture), this);
+    return textureView;
+}
+
 AlcBuffer* D3d12GraphicsDevice::CreateBuffer(const AlcBufferDesc& desc)
 {
     D3d12Buffer* buffer = new D3d12Buffer(desc, m_D3d12Device.Get());
@@ -1478,7 +1139,13 @@ AlcTexture* D3d12GraphicsDevice::GetCurrentBackbuffer()
     return m_Backbuffers[m_FrameIndex].get();
 }
 
+AlcTextureView* D3d12GraphicsDevice::GetCurrentBackbufferView()
+{
+    return m_BackbufferViews[m_FrameIndex].get();
+}
+
 AlcGraphicsDevice* MakeGraphicsDevice()
 {
     return new D3d12GraphicsDevice;
 }
+

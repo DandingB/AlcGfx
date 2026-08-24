@@ -75,8 +75,15 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> gBuffer_Normal;
     std::unique_ptr<AlcTexture> gBuffer_WorldPos;
     std::unique_ptr<AlcTexture> shadowMap;
+    std::unique_ptr<AlcTexture> cubeMap;
 
-    std::unique_ptr<AlcTexture> testTexture;
+    std::unique_ptr<AlcTextureView> depthBufferView;
+    std::unique_ptr<AlcTextureView> gBuffer_AlbedoView;
+    std::unique_ptr<AlcTextureView> gBuffer_NormalView;
+    std::unique_ptr<AlcTextureView> gBuffer_WorldPosView;
+    std::unique_ptr<AlcTextureView> shadowMapView;
+    std::unique_ptr<AlcTextureView> cubeMapView;
+    std::unique_ptr<AlcTextureView> cubeMapViewFront;
 
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
@@ -84,6 +91,7 @@ class GameApp : public Application
     std::unique_ptr<AlcPipelineState> computePipelineState;
     std::unique_ptr<AlcBuffer>  computeBuffer;
     std::unique_ptr<AlcTexture> texture2;
+    std::unique_ptr<AlcTextureView> texture2View;
 
     AlcUUID m_Standard;
     AlcUUID mi_MarsGround;
@@ -364,6 +372,15 @@ public:
             desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite;
             desc.access = AlcCpuAccess::Private;
             texture2 = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            texture2View = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, texture2.get()));
         }
 
         {
@@ -379,21 +396,30 @@ public:
             desc.usage = AlcTextureUsage::DepthStencil | AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             shadowMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::D32_Float;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            shadowMapView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, shadowMap.get()));
         }
 
         {
             AlcTextureDesc desc;
-            desc.type = AlcTextureDesc::TextureTypeCube;
+            desc.type = AlcTextureDesc::TextureType2D;
             desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
             desc.width = 4;
             desc.height = 4;
             desc.depth = 1;
-            desc.arraySize = 1;
+            desc.arraySize = 6;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::ShaderRead;
+            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite;
             desc.access = AlcCpuAccess::Private;
-            testTexture = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+            cubeMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
 
             std::vector<uint32_t> data1 = {
@@ -468,7 +494,25 @@ public:
             subresources[5].slicePitch = subresources[5].rowPitch * 4;
 
 
-            device->CopyToTexture(testTexture.get(), subresources.data(), subresources.size());
+            device->CopyToTexture(cubeMap.get(), subresources.data(), subresources.size());
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewTypeCube;
+            viewDesc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 6;
+            cubeMapView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, cubeMap.get()));
+
+            AlcTextureViewDesc viewDesc2;
+            viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc2.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            viewDesc2.baseMipLevel = 0;
+            viewDesc2.mipCount = 1;
+            viewDesc2.baseArrayLayer = 4;
+            viewDesc2.arraySize = 1;
+            cubeMapViewFront = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, cubeMap.get()));
         }
     }
 
@@ -553,9 +597,9 @@ public:
     {
         cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
         cmdBuffer->SetComputePipeline(computePipelineState.get());
-        cmdBuffer->BindTexture(0, texture2.get());
+        cmdBuffer->BindTexture(0, cubeMapViewFront.get());
         cmdBuffer->BindBuffer(1, computeBuffer.get());
-        cmdBuffer->Dispatch(32, 32, 1);
+        cmdBuffer->Dispatch(4, 4, 1);
         cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
 	}
 
@@ -566,7 +610,7 @@ public:
         {
             {
             },
-            shadowMap.get(),
+            shadowMapView.get(),
             true
         };
 
@@ -658,11 +702,11 @@ public:
         AlcCommandBuffer::RenderPassOptions options =
         {
             {
-                gBuffer_Albedo.get(),
-                gBuffer_Normal.get(),
-                gBuffer_WorldPos.get(),
+                gBuffer_AlbedoView.get(),
+                gBuffer_NormalView.get(),
+                gBuffer_WorldPosView.get(),
             },
-            depthBuffer.get(),
+            depthBufferView.get(),
             true
         };
 
@@ -754,18 +798,18 @@ public:
 
         AlcCommandBuffer::RenderPassOptions options = 
         {
-            { device->GetCurrentBackbuffer() },
+            { device->GetCurrentBackbufferView() },
             nullptr,
             true
         };
         cmdBuffer->BeginRenderPass(options);
         cmdBuffer->SetGraphicsPipeline(pipelineState2D.get());
 
-        cmdBuffer->BindTexture(0, gBuffer_Albedo.get());
-        cmdBuffer->BindTexture(1, gBuffer_Normal.get());
-        cmdBuffer->BindTexture(2, gBuffer_WorldPos.get());
-        cmdBuffer->BindTexture(3, shadowMap.get());
-        cmdBuffer->BindTexture(4, testTexture.get());
+        cmdBuffer->BindTexture(0, gBuffer_AlbedoView.get());
+        cmdBuffer->BindTexture(1, gBuffer_NormalView.get());
+        cmdBuffer->BindTexture(2, gBuffer_WorldPosView.get());
+        cmdBuffer->BindTexture(3, shadowMapView.get());
+        cmdBuffer->BindTexture(4, cubeMapView.get());
 
         float fov2 = 90.f;
 
@@ -808,6 +852,15 @@ public:
             desc.usage = AlcTextureUsage::DepthStencil;
             desc.access = AlcCpuAccess::Private;
             depthBuffer = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+			AlcTextureViewDesc viewDesc;
+			viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+			viewDesc.pixelFormat = AlcPixelFormat::D32_Float;
+            viewDesc.baseMipLevel = 0;
+			viewDesc.mipCount = 1;
+			viewDesc.baseArrayLayer = 0;
+			viewDesc.arraySize = 1;
+			depthBufferView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, depthBuffer.get()));
         }
         {
             AlcTextureDesc desc;
@@ -822,6 +875,15 @@ public:
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             gBuffer_Albedo = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            gBuffer_AlbedoView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, gBuffer_Albedo.get()));
         }
         {
             AlcTextureDesc desc;
@@ -836,6 +898,15 @@ public:
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             gBuffer_Normal = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            gBuffer_NormalView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, gBuffer_Normal.get()));
         }
 
         {
@@ -851,6 +922,15 @@ public:
             desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             gBuffer_WorldPos = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            gBuffer_WorldPosView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, gBuffer_WorldPos.get()));
         }
     }
 

@@ -199,63 +199,6 @@ D3D12_RESOURCE_FLAGS CalcResourceFlags(const AlcTextureDesc& inDesc)
     return flags;
 }
 
-void FillResourceDesc(
-    const AlcTextureDesc& inDesc,
-    DXGI_FORMAT resourceFormat,
-    D3D12_RESOURCE_FLAGS resourceFlags,
-    D3D12_RESOURCE_DESC& outDesc)
-{
-    outDesc = {};
-    outDesc.Dimension = (inDesc.type == AlcTextureDesc::TextureType3D)
-        ? D3D12_RESOURCE_DIMENSION_TEXTURE3D
-        : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    outDesc.Alignment = 0;
-    outDesc.Width = inDesc.width;
-    outDesc.Height = inDesc.height;
-    outDesc.MipLevels = static_cast<UINT16>(inDesc.mipmapLevelCount);
-    outDesc.Format = resourceFormat;
-    outDesc.SampleDesc.Quality = 0;
-    outDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-    outDesc.Flags = resourceFlags;
-
-    if (outDesc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D)
-    {
-        outDesc.DepthOrArraySize = static_cast<UINT16>(inDesc.depth);
-        outDesc.SampleDesc.Count = 1;
-    }
-    else
-    {
-        // 2D variants
-        switch (inDesc.type)
-        {
-        case AlcTextureDesc::TextureType2D:
-            outDesc.DepthOrArraySize = 1;
-            outDesc.SampleDesc.Count = 1;
-            break;
-
-        case AlcTextureDesc::TextureType2DArray:
-            outDesc.DepthOrArraySize = static_cast<UINT16>(inDesc.arraySize);
-            outDesc.SampleDesc.Count = 1;
-            break;
-
-        case AlcTextureDesc::TextureType2DMultisample:
-            outDesc.DepthOrArraySize = static_cast<UINT16>(inDesc.arraySize == 0 ? 1u : inDesc.arraySize);
-            outDesc.SampleDesc.Count = (inDesc.sampleCount == 0 ? 1u : inDesc.sampleCount);
-            break;
-
-        case AlcTextureDesc::TextureTypeCube:
-            // arraySize is number of cubes; each cube has 6 faces.
-            outDesc.DepthOrArraySize = static_cast<UINT16>(inDesc.arraySize * 6u);
-            outDesc.SampleDesc.Count = 1;
-            break;
-
-        default:
-            outDesc.DepthOrArraySize = 1;
-            outDesc.SampleDesc.Count = 1;
-            break;
-        }
-    }
-}
 
 D3D12_RESOURCE_STATES CalcInitialState(
     const AlcTextureDesc& inDesc,
@@ -286,6 +229,376 @@ D3D12_RESOURCE_STATES CalcInitialState(
         D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
     return D3D12_RESOURCE_STATE_COMMON;
+}
+
+void FillSrvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_SHADER_RESOURCE_VIEW_DESC& srvDesc)
+{
+    switch (viewDesc.viewType)
+    {
+    case AlcTextureViewDesc::TextureViewType1D:
+        if (texDesc.arraySize <= 1)
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
+            srvDesc.Texture1D.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.Texture1D.MipLevels = viewDesc.mipCount;
+            srvDesc.Texture1D.ResourceMinLODClamp = 0.0f;
+        }
+        else
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1DARRAY;
+            srvDesc.Texture1DArray.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.Texture1DArray.MipLevels = viewDesc.mipCount;
+            srvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            srvDesc.Texture1DArray.ArraySize = 1;
+            srvDesc.Texture1DArray.ResourceMinLODClamp = 0.0f;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2D:
+        if (texDesc.arraySize <= 1)
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+            srvDesc.Texture2D.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.Texture2D.MipLevels = viewDesc.mipCount;
+            srvDesc.Texture2D.PlaneSlice = 0;
+            srvDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+        }
+        else
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+            srvDesc.Texture2DArray.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.Texture2DArray.MipLevels = viewDesc.mipCount;
+            srvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            srvDesc.Texture2DArray.ArraySize = 1;
+            srvDesc.Texture2DArray.PlaneSlice = 0;
+            srvDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2DMultisample:
+        if (texDesc.arraySize <= 1)
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
+        }
+        else
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
+            srvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            srvDesc.Texture2DMSArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewTypeCube:
+		assert(texDesc.arraySize % 6 == 0);
+        if (texDesc.arraySize == 6)
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+            srvDesc.TextureCube.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.TextureCube.MipLevels = viewDesc.mipCount;
+            srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
+        }
+        else
+        {
+            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
+            srvDesc.TextureCubeArray.MostDetailedMip = viewDesc.baseMipLevel;
+            srvDesc.TextureCubeArray.MipLevels = viewDesc.mipCount;
+            srvDesc.TextureCubeArray.First2DArrayFace = viewDesc.baseArrayLayer;
+            srvDesc.TextureCubeArray.NumCubes = 1;
+            srvDesc.TextureCubeArray.ResourceMinLODClamp = 0.0f;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType3D:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+        srvDesc.Texture3D.MostDetailedMip = viewDesc.baseMipLevel;
+        srvDesc.Texture3D.MipLevels = viewDesc.mipCount;
+        srvDesc.Texture3D.ResourceMinLODClamp = 0.0f;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType1DArray:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1DARRAY;
+        srvDesc.Texture1DArray.MostDetailedMip = viewDesc.baseMipLevel;
+        srvDesc.Texture1DArray.MipLevels = viewDesc.mipCount;
+        srvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        srvDesc.Texture1DArray.ArraySize = viewDesc.arraySize;
+        srvDesc.Texture1DArray.ResourceMinLODClamp = 0.0f;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DArray:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+        srvDesc.Texture2DArray.MostDetailedMip = viewDesc.baseMipLevel;
+        srvDesc.Texture2DArray.MipLevels = viewDesc.mipCount;
+        srvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        srvDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        srvDesc.Texture2DArray.PlaneSlice = 0;
+        srvDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DMultisampleArray:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
+        srvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        srvDesc.Texture2DMSArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewTypeCubeArray:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
+        srvDesc.TextureCubeArray.MostDetailedMip = viewDesc.baseMipLevel;
+        srvDesc.TextureCubeArray.MipLevels = viewDesc.mipCount;
+        srvDesc.TextureCubeArray.First2DArrayFace = viewDesc.baseArrayLayer;
+        srvDesc.TextureCubeArray.NumCubes = viewDesc.arraySize / 6;
+        srvDesc.TextureCubeArray.ResourceMinLODClamp = 0.0f;
+        break;
+    }
+}
+
+void FillUavDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_UNORDERED_ACCESS_VIEW_DESC& uavDesc)
+{
+    switch (viewDesc.viewType)
+    {
+    case AlcTextureViewDesc::TextureViewType1D:
+        if (texDesc.arraySize <= 1)
+        {
+            uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1D;
+            uavDesc.Texture1D.MipSlice = viewDesc.baseMipLevel;
+        }
+        else
+        {
+            uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1DARRAY;
+            uavDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+            uavDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            uavDesc.Texture1DArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2D:
+        if (texDesc.arraySize <= 1)
+        {
+            uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+            uavDesc.Texture2D.MipSlice = viewDesc.baseMipLevel;
+            uavDesc.Texture2D.PlaneSlice = 0;
+        }
+        else
+        {
+            uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+            uavDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+            uavDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            uavDesc.Texture2DArray.ArraySize = 1;
+            uavDesc.Texture2DArray.PlaneSlice = 0;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewTypeCube:
+        // RWTexture2DArray in HLSL, since RWTextureCube isn't a thing.
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+        uavDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        uavDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        uavDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        uavDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType3D:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+        uavDesc.Texture3D.MipSlice = viewDesc.baseMipLevel;
+        uavDesc.Texture3D.FirstWSlice = viewDesc.baseArrayLayer;
+        uavDesc.Texture3D.WSize = viewDesc.arraySize;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType1DArray:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE1DARRAY;
+        uavDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+        uavDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        uavDesc.Texture1DArray.ArraySize = viewDesc.arraySize;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2DArray:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+        uavDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        uavDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        uavDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        uavDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+    case AlcTextureViewDesc::TextureViewTypeCubeArray:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+        uavDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        uavDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        uavDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        uavDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+    default:
+        // No UAV for MSAA or unsupported types.
+        break;
+    }
+}
+
+void FillRtvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_RENDER_TARGET_VIEW_DESC& rtvDesc)
+{
+    switch (viewDesc.viewType)
+    {
+    case AlcTextureViewDesc::TextureViewType1D:
+        if (texDesc.arraySize <= 1)
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1D;
+            rtvDesc.Texture1D.MipSlice = viewDesc.baseMipLevel;
+        }
+        else
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1DARRAY;
+            rtvDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+            rtvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            rtvDesc.Texture1DArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2D:
+        if (texDesc.arraySize <= 1)
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+            rtvDesc.Texture2D.MipSlice = viewDesc.baseMipLevel;
+            rtvDesc.Texture2D.PlaneSlice = 0;
+        }
+        else
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+            rtvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+            rtvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            rtvDesc.Texture2DArray.ArraySize = 1;
+            rtvDesc.Texture2DArray.PlaneSlice = 0;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2DMultisample:
+        if (texDesc.arraySize <= 1)
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
+        }
+        else
+        {
+            rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY;
+            rtvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            rtvDesc.Texture2DMSArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewTypeCube:
+        // As 2D array(6 faces per cube).
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+        rtvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        rtvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture2DArray.ArraySize = 6;
+        rtvDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType3D:
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE3D;
+        rtvDesc.Texture3D.MipSlice = viewDesc.baseMipLevel;
+        rtvDesc.Texture3D.FirstWSlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture3D.WSize = viewDesc.arraySize;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType1DArray:
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1DARRAY;
+        rtvDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+        rtvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture1DArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DArray:
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+        rtvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        rtvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DMultisampleArray:
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMSARRAY;
+        rtvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture2DMSArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewTypeCubeArray:
+        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+        rtvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        rtvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        rtvDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        rtvDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+    }
+}
+
+void FillDsvDesc(const AlcTextureViewDesc& viewDesc, const AlcTextureDesc& texDesc, D3D12_DEPTH_STENCIL_VIEW_DESC& dsvDesc)
+{
+    switch (viewDesc.viewType)
+    {
+    case AlcTextureViewDesc::TextureViewType1D:
+        if (texDesc.arraySize <= 1)
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE1D;
+            dsvDesc.Texture1D.MipSlice = viewDesc.baseMipLevel;
+        }
+        else
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE1DARRAY;
+            dsvDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+            dsvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            dsvDesc.Texture1DArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2D:
+        if (texDesc.arraySize <= 1)
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+            dsvDesc.Texture2D.MipSlice = viewDesc.baseMipLevel;
+        }
+        else
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+            dsvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+            dsvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            dsvDesc.Texture2DArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewType2DMultisample:
+        if (texDesc.arraySize <= 1)
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMS;
+        }
+        else
+        {
+            dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMSARRAY;
+            dsvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+            dsvDesc.Texture2DMSArray.ArraySize = 1;
+        }
+        break;
+
+    case AlcTextureViewDesc::TextureViewTypeCube:
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+        dsvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        dsvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        dsvDesc.Texture2DArray.ArraySize = 6;
+        break;
+
+    case AlcTextureViewDesc::TextureViewType1DArray:
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE1DARRAY;
+        dsvDesc.Texture1DArray.MipSlice = viewDesc.baseMipLevel;
+        dsvDesc.Texture1DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        dsvDesc.Texture1DArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DArray:
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+        dsvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        dsvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        dsvDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewType2DMultisampleArray:
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DMSARRAY;
+        dsvDesc.Texture2DMSArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        dsvDesc.Texture2DMSArray.ArraySize = viewDesc.arraySize;
+        break;
+    case AlcTextureViewDesc::TextureViewTypeCubeArray:
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+        dsvDesc.Texture2DArray.MipSlice = viewDesc.baseMipLevel;
+        dsvDesc.Texture2DArray.FirstArraySlice = viewDesc.baseArrayLayer;
+        dsvDesc.Texture2DArray.ArraySize = viewDesc.arraySize;
+        break;
+    }
 }
 
 

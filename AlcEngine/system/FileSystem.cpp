@@ -306,7 +306,17 @@ bool LoadTexture(std::string filename, AlcTexture2D** out_tex, AlcUUID* out_uuid
 
     device->CopyToTexture(texture, subresources.data(), subresources.size());
 
-	*out_tex = new AlcTexture2D(texture);
+    AlcTextureViewDesc viewDesc = {};
+	viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+	viewDesc.pixelFormat = format;
+	viewDesc.baseMipLevel = 0;
+	viewDesc.mipCount = textureHeader.mipcount;
+	viewDesc.baseArrayLayer = 0;
+	viewDesc.arraySize = textureHeader.arraysize;
+
+	AlcTextureView* view = device->CreateTextureView(viewDesc, texture);
+
+	*out_tex = new AlcTexture2D(texture, view);
 
     return true;
 }

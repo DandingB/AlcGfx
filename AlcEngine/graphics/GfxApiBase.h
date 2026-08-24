@@ -86,10 +86,8 @@ enum AlcTextureUsage
 struct AlcTextureDesc
 {
     enum TextureType {
+        TextureType1D,
         TextureType2D,
-        TextureType2DArray,
-        TextureType2DMultisample,
-        TextureTypeCube,
         TextureType3D,
     };
     
@@ -107,9 +105,26 @@ struct AlcTextureDesc
 
 struct AlcTextureViewDesc
 {
+    enum ViewType {
+        TextureViewType1D,
+        TextureViewType2D,
+        TextureViewType2DMultisample,
+        TextureViewTypeCube,
+        TextureViewType3D,
+
+        TextureViewType1DArray,
+        TextureViewType2DArray,
+        TextureViewType2DMultisampleArray,
+        TextureViewTypeCubeArray,
+    };
+
+    ViewType        viewType;
     AlcPixelFormat  pixelFormat;
-    uint32_t        mipLevel;
-    uint32_t        arraySlice;
+
+    uint32_t        baseMipLevel;
+    uint32_t        mipCount;
+
+	uint32_t        baseArrayLayer;
     uint32_t        arraySize;
 };
 
@@ -280,8 +295,8 @@ class AlcCommandBuffer
 {
 public:
     struct RenderPassOptions {
-        AlcTexture* colorAttachment[8];
-        AlcTexture* depthAttachment;
+        AlcTextureView* colorAttachment[8];
+        AlcTextureView* depthAttachment;
         bool        clear;
     };
 
@@ -291,7 +306,7 @@ public:
     virtual void SetComputePipeline(AlcPipelineState* state) = 0;
     virtual void BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData) = 0;
     virtual void BindBuffer(int slot, AlcBuffer* buffer) = 0;
-    virtual void BindTexture(int slot, AlcTexture* texture) = 0;
+    virtual void BindTexture(int slot, AlcTextureView* texture) = 0;
     virtual void BindVertexBuffer(AlcBuffer* buffer) = 0;
     virtual void BindIndexBuffer(AlcBuffer* buffer) = 0;
     virtual void Draw(size_t vertexCount) = 0;
@@ -317,11 +332,13 @@ public:
     virtual AlcPipelineState* CreateComputePipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader) = 0;
     virtual AlcBuffer*        CreateBuffer(const AlcBufferDesc& desc) = 0;
     virtual AlcTexture*       CreateTexture(const AlcTextureDesc& desc) = 0;
+    virtual AlcTextureView*   CreateTextureView(const AlcTextureViewDesc& desc, AlcTexture* texture) = 0;
 
     // Function to copy data to a private texture
     virtual void CopyToTexture(AlcTexture* dest, AlcTextureData* data, uint32_t numSubresources) = 0;
 
     virtual AlcTexture* GetCurrentBackbuffer() = 0;
+    virtual AlcTextureView* GetCurrentBackbufferView() = 0;
 };
 
 static uint64_t g_CurrentFrameNumber = 0;
