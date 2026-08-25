@@ -66,6 +66,9 @@ public:
 
     uint32_t m_MtlVertexBufferIndex;
 
+    MTLCullMode m_CullMode;
+    MTLWinding  m_Winding;
+
 public:
     MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDevice> device);
     MtlPipelineState(AlcBindingLayout bindingLayout, AlcShader* computeShader, id<MTLDevice> device);

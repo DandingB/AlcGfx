@@ -104,6 +104,18 @@ static const MTLBlendOperation s_MTLBlendOpMap[] =
 	MTLBlendOperationMax,
 };
 
+static const MTLCullMode s_MTLCullModeMap[] =
+{
+    MTLCullModeNone,
+    MTLCullModeFront,
+	MTLCullModeBack,
+};
+
+static const MTLWinding s_MTLWindingMap[] =
+{
+    MTLWindingClockwise,
+    MTLWindingCounterClockwise,
+};
 
 static const uint8_t kMaxInflightBuffers = 3;
 
@@ -355,6 +367,9 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
 
     pipelineDescriptor.vertexDescriptor = vertexDescriptor;
 
+    m_CullMode = s_MTLCullModeMap[static_cast<uint32_t>(desc.cullMode)];
+    m_Winding = s_MTLWindingMap[static_cast<uint32_t>(desc.windingOrder)];
+
     m_MtlRenderPipelineState = [device newRenderPipelineStateWithDescriptor:pipelineDescriptor error:&error];
     if (!m_MtlRenderPipelineState) {
         NSLog(@"Failed to create render pipeline state: %@", error.localizedDescription);
@@ -436,8 +451,8 @@ void MtlCommandBuffer::SetGraphicsPipeline(AlcPipelineState* state)
     [m_MtlRenderCommandEncoder setDepthStencilState: depthStencilState];
     [m_MtlRenderCommandEncoder setVertexSamplerState:sampler atIndex:0];
     [m_MtlRenderCommandEncoder setFragmentSamplerState:sampler atIndex:0];
-    [m_MtlRenderCommandEncoder setCullMode:(MTLCullModeBack)];
-    [m_MtlRenderCommandEncoder setFrontFacingWinding:(MTLWindingCounterClockwise)];
+    [m_MtlRenderCommandEncoder setCullMode:(m_CurrentPipelineState->m_CullMode)];
+    [m_MtlRenderCommandEncoder setFrontFacingWinding:(m_CurrentPipelineState->m_Winding)];
 }
 
 void MtlCommandBuffer::SetComputePipeline(AlcPipelineState* state)
