@@ -636,6 +636,7 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
     outRanges.reserve(bindingLayout.size());
     outParameterMappings.clear();
 
+    //      Visibility,                        
     std::map<uint32_t, std::pair<std::vector<D3D12_DESCRIPTOR_RANGE>, std::vector<uint32_t>>> rangesByVisibility;
 
     for (uint32_t bindingIndex = 0; bindingIndex < static_cast<uint32_t>(bindingLayout.size()); ++bindingIndex)

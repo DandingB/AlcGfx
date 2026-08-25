@@ -32,10 +32,9 @@ public:
     D3D12_GPU_VIRTUAL_ADDRESS GPUPtr() { return m_GPUPtr; }
 
 private:
-    ComPtr<ID3D12Resource> m_Resource;
-
-    D3D12_GPU_VIRTUAL_ADDRESS m_GPUPtr;
-    void* m_CPUPtr;
+    ComPtr<ID3D12Resource>     m_Resource;
+    D3D12_GPU_VIRTUAL_ADDRESS  m_GPUPtr;
+    void*                      m_CPUPtr;
 
 };
 

@@ -51,6 +51,8 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
         };
         pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargets = renderTargets;
+        pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
+        pipelineDesc.cullMode = AlcCullMode::Back;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
         pipelineDesc.pixelShader = pixelShader;
@@ -72,6 +74,8 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
         };
         pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargets = renderTargets;
+        pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
+        pipelineDesc.cullMode = AlcCullMode::Back;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
         pipelineDesc.pixelShader = pixelShader;

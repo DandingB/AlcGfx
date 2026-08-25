@@ -90,6 +90,13 @@ static const D3D12_BLEND_OP s_D3d12BlendOpMap[] =
 	D3D12_BLEND_OP_MAX,
 };
 
+static const D3D12_CULL_MODE s_D3d12CullModeMap[] =
+{
+    D3D12_CULL_MODE_NONE,
+    D3D12_CULL_MODE_FRONT,
+	D3D12_CULL_MODE_BACK,
+};
+
 
 D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
 {
@@ -341,6 +348,9 @@ D3d12Texture::~D3d12Texture()
 
 D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D12Device* device)
 {
+	assert(device);
+	assert(desc.renderTargets.size() <= 8);
+
     m_BindingLayout = desc.bindingLayout;
     m_VertexStride = 0;
 
@@ -409,6 +419,18 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     inputLayoutDesc.NumElements = (UINT)inputElements.size();
     inputLayoutDesc.pInputElementDescs = inputElements.data();
 
+	D3D12_RASTERIZER_DESC rasterizerDesc = {};
+    rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
+    rasterizerDesc.CullMode = s_D3d12CullModeMap[static_cast<uint32_t>(desc.cullMode)];
+	rasterizerDesc.FrontCounterClockwise = (desc.windingOrder == AlcFrontFace::CounterClockwise) ? TRUE : FALSE;
+    rasterizerDesc.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
+    rasterizerDesc.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
+    rasterizerDesc.SlopeScaledDepthBias = D3D12_DEFAULT_SLOPE_SCALED_DEPTH_BIAS;
+    rasterizerDesc.DepthClipEnable = TRUE;
+    rasterizerDesc.MultisampleEnable = FALSE;
+    rasterizerDesc.AntialiasedLineEnable = FALSE;
+    rasterizerDesc.ForcedSampleCount = 0;
+    rasterizerDesc.ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
     psoDesc.InputLayout = inputLayoutDesc;
@@ -420,13 +442,14 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     psoDesc.SampleDesc = { 1, 0 };
     psoDesc.SampleMask = 0xffffffff;
-    psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+    psoDesc.RasterizerState = rasterizerDesc;
     //psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
 	psoDesc.BlendState.IndependentBlendEnable = FALSE;
 	psoDesc.BlendState.AlphaToCoverageEnable = FALSE;
 
     if (desc.depthStencil)
     {
+		// TODO: Allow depth stencil state and format to be specified in the pipeline state desc.
         psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
         psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
     }

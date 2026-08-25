@@ -180,6 +180,8 @@ public:
             {
                 { AlcPixelFormat::R8G8B8A8_UNORM, false }
             };
+			pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
+			pipelineDesc.cullMode = AlcCullMode::Back;
             pipelineDesc.depthStencil = false;
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;

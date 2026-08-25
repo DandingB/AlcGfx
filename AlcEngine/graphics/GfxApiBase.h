@@ -209,6 +209,19 @@ enum class AlcBlendOp
     Max,
 };
 
+enum class AlcFrontFace
+{
+    Clockwise,
+    CounterClockwise,
+};
+
+enum class AlcCullMode
+{
+    None,
+    Front,
+    Back,
+};
+
 struct AlcRenderTargetDesc
 {
     AlcPixelFormat format;
@@ -225,13 +238,15 @@ typedef std::vector<AlcRenderTargetDesc> AlcRenderTargets;
 
 struct AlcGraphicsPipelineDesc
 {
-    AlcInputLayout inputLayout;
+    AlcInputLayout   inputLayout;
     AlcBindingLayout bindingLayout;
+	AlcFrontFace     windingOrder;
+	AlcCullMode      cullMode;
     AlcRenderTargets renderTargets;
-    bool depthStencil;
+    bool             depthStencil;
 
-    AlcShader* vertexShader;
-    AlcShader* pixelShader;
+    AlcShader*       vertexShader;
+    AlcShader*       pixelShader;
 };
 
 class AlcShader
