@@ -9,8 +9,15 @@ void addOneToBuffer(uint3 DTid : SV_DispatchThreadID)
     data1[gid] = data1[gid] + 1.0;
 }
 
+struct SHCoefficients
+{
+    float4 l00, l1m1, l10, l11, l2m2, l2m1, l20, l21, l22;
+};
 
-RWTexture2D<float4>   colorTexture : register(u0);
+
+RWTexture2D<float4>                colorTexture : register(u0);
+RWStructuredBuffer<SHCoefficients> shCoefficients : register(u1);
+
 cbuffer data : register(b0)
 {
     float time;
@@ -43,4 +50,16 @@ void generateImage(uint3 DTid : SV_DispatchThreadID)
 
     // RWTexture2D write
     colorTexture[gid] = color;
+    
+    
+    shCoefficients[0].l00 = float4(0.7953949, 0.4405923, 0.5459412, 0);
+    shCoefficients[0].l1m1 = float4(0.3981450, 0.3526911, 0.6097158, 0);
+    shCoefficients[0].l10 = float4(-0.3424573, -0.1838151, -0.2715583, 0);
+    shCoefficients[0].l11 = float4(-0.2944621, -0.0560606, 0.0095193, 0);
+    shCoefficients[0].l2m2 = float4(-0.1123051, -0.0513088, -0.1232869, 0);
+    shCoefficients[0].l2m1 = float4(-0.2645007, -0.2257996, -0.4785847, 0);
+    shCoefficients[0].l20 = float4(-0.1569444, -0.0954703, -0.1485053, 0);
+    shCoefficients[0].l21 = float4(0.5646247, 0.2161586, 0.1402643, 0);
+    shCoefficients[0].l22 = float4(0.2137442, -0.0547578, -0.3061700, 0);
+
 }

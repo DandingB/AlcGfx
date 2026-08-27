@@ -90,6 +90,7 @@ class GameApp : public Application
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
     std::unique_ptr<AlcBuffer>  computeBuffer;
+    std::unique_ptr<AlcBuffer>  computeWriteBuffer;
     std::unique_ptr<AlcTexture> texture2;
     std::unique_ptr<AlcTextureView> texture2View;
 
@@ -175,6 +176,7 @@ public:
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 3 },
                 { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 4 },
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
             };
             pipelineDesc.renderTargets =
             {
@@ -195,6 +197,7 @@ public:
             {
                 { AlcBindingType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
                 { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Buffer, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 1 },
             };
 
             AlcShader cs1("_BUILD/shaders/shadercompute.shaderbin");
@@ -207,6 +210,7 @@ public:
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
         computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, AlcShaderAccess::Read, AlcCpuAccess::Shared }));
+        computeWriteBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)* 36, AlcShaderAccess::ReadWrite, AlcCpuAccess::Private }));
         
         {
             AlcMeshSkinned* temp;
@@ -601,6 +605,7 @@ public:
         cmdBuffer->SetComputePipeline(computePipelineState.get());
         cmdBuffer->BindTexture(0, cubeMapViewFront.get());
         cmdBuffer->BindBuffer(1, computeBuffer.get());
+        cmdBuffer->BindBuffer(2, computeWriteBuffer.get());
         cmdBuffer->Dispatch(4, 4, 1);
         cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
 	}
@@ -832,6 +837,7 @@ public:
         };
 
         cmdBuffer->BindDynamicBuffer(5, sizeof(data), &data);
+        cmdBuffer->BindBuffer(6, computeWriteBuffer.get());
 
         cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(sizeof(quad) / sizeof(Vertex2D));

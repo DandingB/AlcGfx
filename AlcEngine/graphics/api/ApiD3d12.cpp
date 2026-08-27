@@ -728,11 +728,21 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
         if (!mapping.isDescriptorTable)
         {
             uint32_t slot = mapping.slotIndex;
+			AlcBindingDesc bindingDesc = m_CurrentPipelineState->m_BindingLayout[slot];
             D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = m_RootCache[slot];
 
-            isCompute ?
-                m_D3d12CmdList->SetComputeRootConstantBufferView(iRoot, gpuAddress) :
-                m_D3d12CmdList->SetGraphicsRootConstantBufferView(iRoot, gpuAddress);
+            if (bindingDesc.access == AlcShaderAccess::Read)
+            {
+                isCompute ?
+                    m_D3d12CmdList->SetComputeRootConstantBufferView(iRoot, gpuAddress) :
+                    m_D3d12CmdList->SetGraphicsRootConstantBufferView(iRoot, gpuAddress);
+            }
+            else if (bindingDesc.access == AlcShaderAccess::ReadWrite)
+            {
+                isCompute ?
+                    m_D3d12CmdList->SetComputeRootUnorderedAccessView(iRoot, gpuAddress) :
+                    m_D3d12CmdList->SetGraphicsRootUnorderedAccessView(iRoot, gpuAddress);
+			}
         }
         else
         {

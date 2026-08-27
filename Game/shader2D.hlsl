@@ -250,7 +250,7 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
 
 struct SHCoefficients
 {
-    float3 l00, l1m1, l10, l11, l2m2, l2m1, l20, l21, l22;
+    float4 l00, l1m1, l10, l11, l2m2, l2m1, l20, l21, l22;
 };
 
 float3 calcIrradiance(SHCoefficients sh, float3 nor)
@@ -261,7 +261,8 @@ float3 calcIrradiance(SHCoefficients sh, float3 nor)
     const float c3 = 0.743125;
     const float c4 = 0.886227;
     const float c5 = 0.247708;
-    return (
+    return (float3)
+    (
         c1 * c.l22 * (nor.x * nor.x - nor.y * nor.y) +
         c3 * c.l20 * nor.z * nor.z +
         c4 * c.l00 -
@@ -344,6 +345,13 @@ cbuffer data : register(b0)
     float4x4 lightView;
     float4x4 lightProj;
 };
+
+
+cbuffer h : register(b1)
+{
+    SHCoefficients coef;
+};
+
 
 
 float GetShadow(float3 position)
@@ -540,6 +548,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    float3(0.2137442, -0.0547578, -0.3061700)
     //};
     
+    //SHCoefficients grace = coef;
     
     //color = calcIrradiance(grace, N);
     

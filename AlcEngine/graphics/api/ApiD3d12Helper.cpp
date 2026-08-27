@@ -644,10 +644,10 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
         const AlcBindingDesc& b = bindingLayout[bindingIndex];
 
         // CBV: read-only Buffer => top-level CBV root parameter
-        if (b.type == AlcBindingType::Buffer && b.access == AlcShaderAccess::Read)
+        if (b.type == AlcBindingType::Buffer)
         {
             D3D12_ROOT_PARAMETER rp = {};
-            rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+            rp.ParameterType = (b.access == AlcShaderAccess::Read) ? D3D12_ROOT_PARAMETER_TYPE_CBV : D3D12_ROOT_PARAMETER_TYPE_UAV;
             rp.Descriptor.RegisterSpace = 0;
             rp.Descriptor.ShaderRegister = b.shaderRegister;
             rp.ShaderVisibility = MapVisibility(b.stages);
@@ -679,10 +679,6 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
             else if (b.type == AlcBindingType::Sampler)
             {
                 range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
-            }
-            else // Buffer + ReadWrite
-            {
-                range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
             }
 
             const D3D12_SHADER_VISIBILITY vis = MapVisibility(b.stages);
