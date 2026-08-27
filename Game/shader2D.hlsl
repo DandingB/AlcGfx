@@ -548,9 +548,9 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    float3(0.2137442, -0.0547578, -0.3061700)
     //};
     
-    //SHCoefficients grace = coef;
+    SHCoefficients grace = coef;
     
-    //color = calcIrradiance(grace, N);
+    color = calcIrradiance(grace, N);
     
     
     color *= exp2(2.0);

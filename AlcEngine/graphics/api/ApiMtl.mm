@@ -151,7 +151,12 @@ NSString* WStringToNSString(std::wstring wstr)
 
 MtlBuffer::MtlBuffer(const AlcBufferDesc& desc, id<MTLDevice> device)
 {
-    m_MtlBuffer = [device newBufferWithLength:desc.size options:s_MTLStorageModeMap[(uint32_t)(desc.cpu_access)]];
+    MTLResourceOptions options = 
+        (desc.cpu_access == AlcCpuAccess::Private) ? 
+            MTLResourceStorageModePrivate : 
+            MTLResourceStorageModeShared;
+
+    m_MtlBuffer = [device newBufferWithLength:desc.size options:options];
 }
 
 MtlBuffer::~MtlBuffer()
