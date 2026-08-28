@@ -44,12 +44,6 @@ enum class AlcCpuAccess
     Shared = 1,             // The data can be accessed by the GPU and CPU
 };
 
-enum class AlcShaderAccess
-{
-    Read,
-    ReadWrite,
-};
-
 enum class AlcBindingType
 {
     Texture,
@@ -77,10 +71,10 @@ typedef std::vector<AlcElement> AlcInputLayout;
 
 enum AlcTextureUsage 
 {
-    ShaderRead =    1 << 0,
-    ShaderWrite =   1 << 1,
-    RenderTarget =  1 << 2,
-    DepthStencil =  1 << 3,
+    ShaderRead   = 1 << 0,
+    ShaderWrite  = 1 << 1,
+    RenderTarget = 1 << 2,
+    DepthStencil = 1 << 3,
 };
 
 struct AlcTextureDesc
@@ -128,38 +122,33 @@ struct AlcTextureViewDesc
     uint32_t        arraySize;
 };
 
-inline AlcTextureUsage operator|(AlcTextureUsage a, AlcTextureUsage b)
-{
-    return static_cast<AlcTextureUsage>(static_cast<int>(a) | static_cast<int>(b));
-}
 
-inline bool operator&(AlcTextureUsage a, AlcTextureUsage b)
+
+enum class AlcBufferUsage
 {
-    return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
-}
+	ShaderRead  = 1 << 0,
+	ShaderWrite = 1 << 1,
+	Uniform     = 1 << 2,
+};
 
 struct AlcBufferDesc
 {
     uint32_t        size;
-    AlcShaderAccess shader_access;
+	AlcBufferUsage  usage;
     AlcCpuAccess    cpu_access;
 };
 
-
-inline AlcShaderStage operator|(AlcShaderStage a, AlcShaderStage b)
+enum class AlcBindingUsage
 {
-    return static_cast<AlcShaderStage>(static_cast<int>(a) | static_cast<int>(b));
-}
-
-inline bool operator&(AlcShaderStage a, AlcShaderStage b)
-{
-    return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
-}
+    ShaderRead,
+    ShaderWrite,
+    Uniform,
+};
 
 struct AlcBindingDesc
 {
     AlcBindingType    type;
-    AlcShaderAccess   access;
+	AlcBindingUsage   usage;
     AlcShaderStage    stages;
     uint32_t          shaderRegister;
 };
@@ -396,4 +385,25 @@ inline size_t BytesPerRow(AlcPixelFormat fmt, uint32_t width)
     default:
         throw std::invalid_argument("Unknown pixel format");
     }
+}
+
+
+inline AlcShaderStage operator|(AlcShaderStage a, AlcShaderStage b)
+{
+    return static_cast<AlcShaderStage>(static_cast<int>(a) | static_cast<int>(b));
+}
+
+inline bool operator&(AlcShaderStage a, AlcShaderStage b)
+{
+    return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
+}
+
+inline AlcTextureUsage operator|(AlcTextureUsage a, AlcTextureUsage b)
+{
+    return static_cast<AlcTextureUsage>(static_cast<int>(a) | static_cast<int>(b));
+}
+
+inline bool operator&(AlcTextureUsage a, AlcTextureUsage b)
+{
+    return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
 }

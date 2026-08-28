@@ -347,10 +347,12 @@ cbuffer data : register(b0)
 };
 
 
-cbuffer h : register(b1)
-{
-    SHCoefficients coef;
-};
+StructuredBuffer<SHCoefficients> shCoefficients : register(t5);
+
+//cbuffer h : register(b1)
+//{
+//    SHCoefficients coef;
+//};
 
 
 
@@ -548,7 +550,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    float3(0.2137442, -0.0547578, -0.3061700)
     //};
     
-    SHCoefficients grace = coef;
+    SHCoefficients grace = shCoefficients[0];
     
     color = calcIrradiance(grace, N);
     

@@ -34,13 +34,13 @@ bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGr
         fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
 
         AlcBufferDesc vdesc = {};
-		vdesc.shader_access = AlcShaderAccess::Read;
+		vdesc.usage = AlcBufferUsage::ShaderRead;
         vdesc.cpu_access = AlcCpuAccess::Shared;
         vdesc.size = sizeof(AlcVertex) * fileheader.m_VertexCount;
         AlcBuffer* vertexBuffer = device->CreateBuffer(vdesc);
 
         AlcBufferDesc idesc = {};
-        idesc.shader_access = AlcShaderAccess::Read;
+        idesc.usage = AlcBufferUsage::ShaderRead;
         idesc.cpu_access = AlcCpuAccess::Shared;
         idesc.size = sizeof(uint32_t) * fileheader.m_IndexCount;
         AlcBuffer* indexBuffer = device->CreateBuffer(idesc);
@@ -92,13 +92,13 @@ bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* o
         fread(indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount, 1, file);
 
         AlcBufferDesc vdesc = {};
-        vdesc.shader_access = AlcShaderAccess::Read;
+        vdesc.usage = AlcBufferUsage::ShaderRead;
         vdesc.cpu_access = AlcCpuAccess::Shared;
         vdesc.size = sizeof(AlcVertexSkinned) * fileheader.m_VertexCount;
         AlcBuffer* vertexBuffer = device->CreateBuffer(vdesc);
 
         AlcBufferDesc idesc = {};
-        idesc.shader_access = AlcShaderAccess::Read;
+        idesc.usage = AlcBufferUsage::ShaderRead;
         idesc.cpu_access = AlcCpuAccess::Shared;
         idesc.size = sizeof(uint32_t) * fileheader.m_IndexCount;
         AlcBuffer* indexBuffer = device->CreateBuffer(idesc);

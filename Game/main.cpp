@@ -170,13 +170,13 @@ public:
             };
             pipelineDesc.bindingLayout =
             {
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 2 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 3 },
-                { AlcBindingType::Texture, AlcShaderAccess::Read, AlcShaderStage::Pixel, 4 },
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Pixel, 1 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 1 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 2 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 3 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 4 },
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 5 },
             };
             pipelineDesc.renderTargets =
             {
@@ -195,9 +195,9 @@ public:
         {
             AlcBindingLayout computeBindingLayout =
             {
-                { AlcBindingType::Texture, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 0 },
-                { AlcBindingType::Buffer, AlcShaderAccess::Read, AlcShaderStage::Compute, 0 },
-                { AlcBindingType::Buffer, AlcShaderAccess::ReadWrite, AlcShaderStage::Compute, 1 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Buffer, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 1 },
             };
 
             AlcShader cs1("_BUILD/shaders/shadercompute.shaderbin");
@@ -206,11 +206,11 @@ public:
 
         LoadAllAssets(device.get());
 
-        fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), AlcShaderAccess::Read, AlcCpuAccess::Shared }));
+        fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), AlcBufferUsage::ShaderRead, AlcCpuAccess::Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
 
-        computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, AlcShaderAccess::Read, AlcCpuAccess::Shared }));
-        computeWriteBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)* 36, AlcShaderAccess::ReadWrite, AlcCpuAccess::Private }));
+        computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, AlcBufferUsage::ShaderRead, AlcCpuAccess::Shared }));
+        computeWriteBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)* 36, AlcBufferUsage::ShaderWrite, AlcCpuAccess::Private }));
         
         {
             AlcMeshSkinned* temp;

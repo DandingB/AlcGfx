@@ -647,7 +647,12 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
         if (b.type == AlcBindingType::Buffer)
         {
             D3D12_ROOT_PARAMETER rp = {};
-            rp.ParameterType = (b.access == AlcShaderAccess::Read) ? D3D12_ROOT_PARAMETER_TYPE_CBV : D3D12_ROOT_PARAMETER_TYPE_UAV;
+            switch (b.usage)
+            {
+            case AlcBindingUsage::Uniform: rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; break;
+            case AlcBindingUsage::ShaderRead: rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV; break;
+            case AlcBindingUsage::ShaderWrite: rp.ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV; break;
+            }
             rp.Descriptor.RegisterSpace = 0;
             rp.Descriptor.ShaderRegister = b.shaderRegister;
             rp.ShaderVisibility = MapVisibility(b.stages);
@@ -671,7 +676,7 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
 
             if (b.type == AlcBindingType::Texture)
             {
-                if (b.access == AlcShaderAccess::Read)
+                if (b.usage == AlcBindingUsage::ShaderRead)
                     range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
                 else
                     range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;

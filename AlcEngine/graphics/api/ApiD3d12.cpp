@@ -101,8 +101,8 @@ static const D3D12_CULL_MODE s_D3d12CullModeMap[] =
 D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
 {
 	assert(device);
-    assert(!(desc.cpu_access == AlcCpuAccess::Shared && desc.shader_access == AlcShaderAccess::ReadWrite) &&
-        "Shared CPU access cannot be combined with ReadWrite shader access (UAV) for buffers in this implementation");
+    assert(!(desc.cpu_access == AlcCpuAccess::Shared && desc.usage == AlcBufferUsage::ShaderWrite) &&
+        "Shared CPU access cannot be combined with Write shader access (UAV) for buffers in this implementation");
 
 	m_Desc = desc;
 
@@ -121,7 +121,7 @@ D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
     mDesc.SampleDesc.Count = 1;
     mDesc.SampleDesc.Quality = 0;
     mDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	mDesc.Flags = m_Desc.shader_access == AlcShaderAccess::ReadWrite ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
+	mDesc.Flags = m_Desc.usage == AlcBufferUsage::ShaderWrite ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
 
     dx12_check(device->CreateCommittedResource(
         &CD3DX12_HEAP_PROPERTIES(m_Desc.cpu_access == AlcCpuAccess::Private ? D3D12_HEAP_TYPE_DEFAULT : D3D12_HEAP_TYPE_UPLOAD),
@@ -609,7 +609,7 @@ void D3d12CommandList::SetComputePipeline(AlcPipelineState* pipelineState)
 void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData)
 {
     assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
-    assert(m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::Read); //Dynamic buffers are read-only
+    assert(m_CurrentPipelineState->m_BindingLayout[slot].usage == AlcBindingUsage::Uniform); //Dynamic buffers are uniform only
 
     auto heapAllococation = m_UploadBuffer->Allocate(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT, m_DeviceRef->GetDevice());
     memcpy(heapAllococation.CPU, bufferData, sizeInBytes);
@@ -638,7 +638,7 @@ void D3d12CommandList::BindTexture(int slot, AlcTextureView* texture)
 
     D3d12TextureView* d3d12TextureView = static_cast<D3d12TextureView*>(texture);
 
-    if (m_CurrentPipelineState->m_BindingLayout[slot].access == AlcShaderAccess::ReadWrite)
+    if (m_CurrentPipelineState->m_BindingLayout[slot].usage == AlcBindingUsage::ShaderWrite)
         m_DescriptorCache[slot] = d3d12TextureView->GetUavCpuHandle();
     else
         m_DescriptorCache[slot] = d3d12TextureView->GetSrvCpuHandle();
@@ -731,18 +731,25 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
 			AlcBindingDesc bindingDesc = m_CurrentPipelineState->m_BindingLayout[slot];
             D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = m_RootCache[slot];
 
-            if (bindingDesc.access == AlcShaderAccess::Read)
+            if (bindingDesc.usage == AlcBindingUsage::Uniform)
             {
                 isCompute ?
                     m_D3d12CmdList->SetComputeRootConstantBufferView(iRoot, gpuAddress) :
                     m_D3d12CmdList->SetGraphicsRootConstantBufferView(iRoot, gpuAddress);
             }
-            else if (bindingDesc.access == AlcShaderAccess::ReadWrite)
+            else if (bindingDesc.usage == AlcBindingUsage::ShaderRead)
+            {
+                isCompute ?
+                    m_D3d12CmdList->SetComputeRootShaderResourceView(iRoot, gpuAddress) :
+                    m_D3d12CmdList->SetGraphicsRootShaderResourceView(iRoot, gpuAddress);
+			}
+            else if (bindingDesc.usage == AlcBindingUsage::ShaderWrite)
             {
                 isCompute ?
                     m_D3d12CmdList->SetComputeRootUnorderedAccessView(iRoot, gpuAddress) :
                     m_D3d12CmdList->SetGraphicsRootUnorderedAccessView(iRoot, gpuAddress);
-			}
+            }
+
         }
         else
         {
