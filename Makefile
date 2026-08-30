@@ -21,6 +21,8 @@ compileshaders:
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader2DPS.shaderbin ./Game/shader2D.hlsl
 	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shaderCubeVS.shaderbin ./Game/shaderCube.hlsl
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderCubePS.shaderbin ./Game/shaderCube.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/irradiance_convolutionVS.shaderbin ./Game/irradiance_convolution.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/irradiance_convolutionPS.shaderbin ./Game/irradiance_convolution.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shadercompute.hlsl
 else
 
