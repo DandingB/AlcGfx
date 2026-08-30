@@ -352,6 +352,7 @@ Texture2D<float4> normal : register(t1);
 Texture2D<float4> world : register(t2);
 Texture2D<float> shadowMap : register(t3);
 TextureCube<float4> cubeTexture : register(t4);
+TextureCube<float4> cubeTextureIrr : register(t5);
 
 SamplerState textureSampler : register(s0);
 
@@ -366,7 +367,7 @@ cbuffer data : register(b0)
 };
 
 
-StructuredBuffer<SHCoefficients> shCoefficients : register(t5);
+StructuredBuffer<SHCoefficients> shCoefficients : register(t6);
 
 //cbuffer h : register(b1)
 //{
@@ -506,11 +507,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 kD = 1.0 - kS;
     kD *= 1.0 - metallic;
     
-    SHCoefficients grace = shCoefficients[0];
+   
     
-    //float3 irradiance = cube.Sample(s1, N).rgb;
+    float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb * 0.05;
+    //SHCoefficients grace = shCoefficients[0];
     //float3 irradiance = calcIrradiance(grace, N) * NDotL;
-    float3 irradiance = float3(0.2, 0.2, 0.2) * NDotL;
+    //float3 irradiance = float3(0.2, 0.2, 0.2) * NDotL;
     float3 diffuse = irradiance * tex.xyz;
     
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
@@ -519,8 +521,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 prefilteredColor = cubeTexture.Sample(textureSampler, R).rgb;
     //float2 brdf = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
     float3 specular = prefilteredColor * (F * (1.0 - roughness));
-
-    float3 ambient = (kD * diffuse + specular);
+    float3 ambient = (kD * diffuse);
     float3 color = ambient + Lo;
 
     

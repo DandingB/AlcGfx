@@ -76,6 +76,7 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> gBuffer_WorldPos;
     std::unique_ptr<AlcTexture> shadowMap;
     std::unique_ptr<AlcTexture> cubeMap;
+    std::unique_ptr<AlcTexture> cubeMapIrradiance;
 
     std::unique_ptr<AlcTextureView> depthBufferView;
     std::unique_ptr<AlcTextureView> gBuffer_AlbedoView;
@@ -84,9 +85,12 @@ class GameApp : public Application
     std::unique_ptr<AlcTextureView> shadowMapView;
     std::unique_ptr<AlcTextureView> cubeMapView;
     std::unique_ptr<AlcTextureView> cubeMapViewRT[6];
+    std::unique_ptr<AlcTextureView> cubeMapIrradianceView;
+    std::unique_ptr<AlcTextureView> cubeMapIrradianceViewRT[6];
 
     std::unique_ptr<AlcPipelineState> pipelineState2D;
     std::unique_ptr<AlcPipelineState> pipelineState2DCube;
+    std::unique_ptr<AlcPipelineState> ps2DIrradanceConv;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
@@ -110,6 +114,7 @@ class GameApp : public Application
 
     MeshComponent meshComponent;
 
+    alc::mat4 cubemapViewMatrices[6];
 
     CCamera camera;
     InputComponent inputComponent;
@@ -177,8 +182,9 @@ public:
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 2 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 3 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 4 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 5 },
                 { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 5 },
+                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 6 },
             };
             pipelineDesc.renderTargets =
             {
@@ -221,8 +227,33 @@ public:
             pipelineState2DCube = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
+		// Irradiance convolution pipeline state
+        {
+            AlcShader vs1("_BUILD/shaders/irradiance_convolutionVS.shaderbin");
+            AlcShader ps1("_BUILD/shaders/irradiance_convolutionPS.shaderbin");
+
+            AlcGraphicsPipelineDesc pipelineDesc = {};
+            pipelineDesc.inputLayout = {};
+            pipelineDesc.bindingLayout =
+            {
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
+            };
+            pipelineDesc.renderTargets =
+            {
+                { AlcPixelFormat::R16G16B16A16_Float, false }
+            };
+            pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
+            pipelineDesc.cullMode = AlcCullMode::Back;
+            pipelineDesc.depthStencil = false;
+            pipelineDesc.vertexShader = &vs1;
+            pipelineDesc.pixelShader = &ps1;
+
+            ps2DIrradanceConv = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+        }
 
 
+        
         {
             AlcBindingLayout computeBindingLayout =
             {
@@ -480,6 +511,50 @@ public:
                 cubeMapViewRT[i] = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, cubeMap.get()));
 			}
         }
+
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            desc.width = 32;
+            desc.height = 32;
+            desc.depth = 1;
+            desc.arraySize = 6;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::RenderTarget;
+            desc.access = AlcCpuAccess::Private;
+            cubeMapIrradiance = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewTypeCube;
+            viewDesc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 6;
+            cubeMapIrradianceView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, cubeMapIrradiance.get()));
+
+            for (int i = 0; i < 6; i++)
+            {
+                AlcTextureViewDesc viewDesc2;
+                viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2D;
+                viewDesc2.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+                viewDesc2.baseMipLevel = 0;
+                viewDesc2.mipCount = 1;
+                viewDesc2.baseArrayLayer = i;
+                viewDesc2.arraySize = 1;
+                cubeMapIrradianceViewRT[i] = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, cubeMapIrradiance.get()));
+            }
+        }
+
+        cubemapViewMatrices[0] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(1, 0, 0), alc::vec3(0, 1, 0));
+        cubemapViewMatrices[1] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(-1, 0, 0), alc::vec3(0, 1, 0));
+        cubemapViewMatrices[2] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 1, 0), alc::vec3(0, 0, 1));
+        cubemapViewMatrices[3] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, -1, 0), alc::vec3(0, 0, -1));
+        cubemapViewMatrices[4] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, -1), alc::vec3(0, 1, 0));
+        cubemapViewMatrices[5] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, 1), alc::vec3(0, 1, 0));
     }
 
     void OnUpdate(float delta) override
@@ -576,22 +651,12 @@ public:
     void RenderPass_Cubemap(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj)
     {
         cmdBuffer->TransitionResource(cubeMap.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(cubeMapIrradiance.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
 		alc::mat4 projMatrix = alc::perspective(90.f * (M_PI / 180.0f), 1.f, 0.1f, 100000.0f);
 
         for (int i = 0; i < 6; i++)
         {
-			alc::mat4 viewMatrix = alc::mat4::identity();
-
-            switch (i)
-            {
-            case 0: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(1, 0, 0), alc::vec3(0, 1, 0)); break;
-			case 1: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(-1, 0, 0), alc::vec3(0, 1, 0)); break;
-            case 2: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 1, 0), alc::vec3(0, 0, 1)); break;
-            case 3: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, -1, 0), alc::vec3(0, 0, 1)); break;
-            case 4: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, -1), alc::vec3(0, 1, 0)); break;
-			case 5: viewMatrix = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, 1), alc::vec3(0, 1, 0)); break;
-            }
 
 
             AlcCommandBuffer::RenderPassOptions options =
@@ -612,14 +677,44 @@ public:
             } transformationData = { 
                 alc::vec3({ 0, 0, 0 }), 
                 g_TimeOfDay, 
-				alc::inverse(viewMatrix),
+				alc::inverse(cubemapViewMatrices[i]),
                 alc::inverse(projMatrix),
             };
             cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
             cmdBuffer->Draw(3);
 		}
 
+
+
+        for (int i = 0; i < 6; i++)
+        {
+
+
+            AlcCommandBuffer::RenderPassOptions options =
+            {
+                {
+                    cubeMapIrradianceViewRT[i].get(),
+                },
+                nullptr,
+                true
+            };
+            cmdBuffer->BeginRenderPass(options);
+            cmdBuffer->SetGraphicsPipeline(ps2DIrradanceConv.get());
+            struct TransformationData {
+                alc::mat4 invView;
+                alc::mat4 invProj;
+            } transformationData = {
+                alc::inverse(cubemapViewMatrices[i]),
+                alc::inverse(projMatrix),
+            };
+            cmdBuffer->BindTexture(0, cubeMapView.get());
+            cmdBuffer->BindDynamicBuffer(1, sizeof(transformationData), &transformationData);
+            cmdBuffer->Draw(3);
+        }
+
+
 		cmdBuffer->TransitionResource(cubeMap.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+		cmdBuffer->TransitionResource(cubeMapIrradiance.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
 	}
 
     void RenderPass_ShadowMap(AlcCommandBuffer* cmdBuffer, alc::mat4& lightView, alc::mat4& lightProj)
@@ -829,6 +924,7 @@ public:
         cmdBuffer->BindTexture(2, gBuffer_WorldPosView.get());
         cmdBuffer->BindTexture(3, shadowMapView.get());
         cmdBuffer->BindTexture(4, cubeMapView.get());
+        cmdBuffer->BindTexture(5, cubeMapIrradianceView.get());
 
         float fov2 = 90.f;
 
@@ -848,8 +944,8 @@ public:
             lightProj,
         };
 
-        cmdBuffer->BindDynamicBuffer(5, sizeof(data), &data);
-        cmdBuffer->BindBuffer(6, computeWriteBuffer.get());
+        cmdBuffer->BindDynamicBuffer(6, sizeof(data), &data);
+        cmdBuffer->BindBuffer(7, computeWriteBuffer.get());
 
         //cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(3);
