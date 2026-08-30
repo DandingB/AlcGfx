@@ -516,8 +516,8 @@ public:
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
             desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
-            desc.width = 32;
-            desc.height = 32;
+            desc.width = 16;
+            desc.height = 16;
             desc.depth = 1;
             desc.arraySize = 6;
             desc.sampleCount = 1;

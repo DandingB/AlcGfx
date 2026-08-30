@@ -62,6 +62,8 @@ compileshaders:
 	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubeVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/irradiance_convolution.hlsl OUT=irradiance_convolutionVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/irradiance_convolution.hlsl OUT=irradiance_convolutionPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
 
 
