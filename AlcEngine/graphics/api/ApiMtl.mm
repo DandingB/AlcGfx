@@ -402,6 +402,12 @@ MtlCommandBuffer::MtlCommandBuffer()
 
 void MtlCommandBuffer::BeginRenderPass(RenderPassOptions& options)
 {
+    if (m_MtlRenderCommandEncoder)
+    {
+        [m_MtlRenderCommandEncoder endEncoding];
+        m_MtlRenderCommandEncoder = nil;
+    }
+
     for (int i = 0; i < 8; i++)
     {
         MtlTextureView* texture = static_cast<MtlTextureView*>(options.colorAttachment[i]);
