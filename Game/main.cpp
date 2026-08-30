@@ -165,8 +165,8 @@ public:
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
             {
-                { "POSITION", Float2 },
-                { "TEXCOORD", Float2 },
+  /*              { "POSITION", Float2 },
+                { "TEXCOORD", Float2 },*/
             };
             pipelineDesc.bindingLayout =
             {
@@ -547,7 +547,7 @@ public:
 
         int frame = device->BeginFrame();
 
-        memcpy(computeBuffer->Data(), &g_Time, sizeof(float));
+        memcpy(computeBuffer->Data(), &g_TimeOfDay, sizeof(float));
 
         AlcCommandBuffer* cmdBuffer1 = device->BeginCommandList();
 		RenderPass_Compute(cmdBuffer1);
@@ -830,17 +830,17 @@ public:
         } data = { 
             camera.GetPosition(), 
             g_TimeOfDay,
-            alc::transpose(alc::inverse(view)),
-            alc::transpose(alc::inverse(proj)),
-            alc::transpose(lightView),
-            alc::transpose(lightProj),
+            alc::inverse(view),
+            alc::inverse(proj),
+            lightView,
+            lightProj,
         };
 
         cmdBuffer->BindDynamicBuffer(5, sizeof(data), &data);
         cmdBuffer->BindBuffer(6, computeWriteBuffer.get());
 
-        cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
-        cmdBuffer->Draw(sizeof(quad) / sizeof(Vertex2D));
+        //cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
+        cmdBuffer->Draw(3);
 
         cmdBuffer->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
     }

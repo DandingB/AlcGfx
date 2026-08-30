@@ -121,7 +121,9 @@ D3d12Buffer::D3d12Buffer(const AlcBufferDesc& desc, ID3D12Device* device)
     mDesc.SampleDesc.Count = 1;
     mDesc.SampleDesc.Quality = 0;
     mDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	mDesc.Flags = m_Desc.usage == AlcBufferUsage::ShaderWrite ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
+	mDesc.Flags = (m_Desc.usage & AlcBufferUsage::ShaderWrite) ? 
+        D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : 
+        D3D12_RESOURCE_FLAG_NONE;
 
     dx12_check(device->CreateCommittedResource(
         &CD3DX12_HEAP_PROPERTIES(m_Desc.cpu_access == AlcCpuAccess::Private ? D3D12_HEAP_TYPE_DEFAULT : D3D12_HEAP_TYPE_UPLOAD),

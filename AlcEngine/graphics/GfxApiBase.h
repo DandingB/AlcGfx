@@ -407,3 +407,13 @@ inline bool operator&(AlcTextureUsage a, AlcTextureUsage b)
 {
     return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
 }
+
+inline AlcBufferUsage operator|(AlcBufferUsage a, AlcBufferUsage b)
+{
+    return static_cast<AlcBufferUsage>(static_cast<int>(a) | static_cast<int>(b));
+}
+
+inline bool operator&(AlcBufferUsage a, AlcBufferUsage b)
+{
+    return static_cast<bool>(static_cast<int>(a) & static_cast<int>(b));
+}

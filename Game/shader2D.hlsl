@@ -17,12 +17,31 @@ struct VertexOutput
 
 // Vertex shader -------------------------------------------------------
 
-VertexOutput VSMain(VertexInput input)
+VertexOutput VSMain(uint vertexID : SV_VertexID)
 {
     VertexOutput output;
+    
+    float2 pos[3] =
+    {
+        float2(-1.0, -1.0),
+        float2(3.0, -1.0),
+        float2(-1.0, 3.0),
+        
+    };
 
-    output.position = float4(input.position, 0.0, 1.0);
-    output.texcoord = input.texcoord;
+    float2 uv[3] =
+    {
+        float2(0.0, 1.0),
+        float2(2.0, 1.0),
+        float2(0.0, -1.0),
+        
+    };
+
+    //output.position = float4(input.position, 0.0, 1.0);
+    //output.texcoord = input.texcoord;
+    
+    output.position = float4(pos[vertexID], 0.0, 1.0);
+    output.texcoord = uv[vertexID];
 
     return output;
 }
@@ -37,16 +56,16 @@ VertexOutput VSMain(VertexInput input)
 #define PLANET_RADIUS      3389e3
 #define ATMOS_RADIUS       3485e3   // ~96km
 // scattering coeffs
-#define RAY_BETA float3(2.2e-6, 3.5e-6, 4.6e-6) /* rayleigh, affects the color of the sky */
-#define MIE_BETA float3(3.2e-5, 2.8e-5, 2.2e-5) /* mie, affects the color of the blob around the sun */
+#define RAY_BETA float3(5.5e-6, 13.0e-6, 22.4e-6) /* rayleigh, affects the color of the sky */
+#define MIE_BETA float3(21e-6,21e-6,21e-6) /* mie, affects the color of the blob around the sun */
 #define AMBIENT_BETA float3(0.0,0.0,0.0) /* ambient, affects the scattering color when there is no lighting from the sun */
-#define ABSORPTION_BETA float3(4.2e-5, 2.4e-5, 0.9e-5) /* what color gets absorbed by the atmosphere (Due to things like ozone) */
-#define MIE_DIR 0.9 /* mie scattering direction, or how big the blob around the sun is */
+#define ABSORPTION_BETA float3(2.04e-5, 4.97e-5, 1.95e-6) /* what color gets absorbed by the atmosphere (Due to things like ozone) */
+#define MIE_DIR 0.7 /* mie scattering direction, or how big the blob around the sun is */
 // and the heights (how far to go up before the scattering has no effect)
-#define HEIGHT_RAY 9e3 /* rayleigh height */
-#define HEIGHT_MIE 4e3 /* and mie */
-#define HEIGHT_ABSORPTION 17e3 /* at what height the absorption is at it's maximum */
-#define ABSORPTION_FALLOFF 5e3 /* how much the absorption decreases the further away it gets from the maximum height */
+#define HEIGHT_RAY 8e3 /* rayleigh height */
+#define HEIGHT_MIE 1.2e3 /* and mie */
+#define HEIGHT_ABSORPTION 30e3 /* at what height the absorption is at it's maximum */
+#define ABSORPTION_FALLOFF 4e3 /* how much the absorption decreases the further away it gets from the maximum height */
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
 #define PRIMARY_STEPS 32 /* primary steps, affects quality the most */
@@ -233,9 +252,9 @@ float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
 float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
 {
     ndc.y = -ndc.y;
-    
+
     // Go from NDC to view space (camera at origin)
-    float4 viewPos = mul(float4(ndc, 1.0f, 1.0f), invProj);
+    float4 viewPos = mul(invProj, float4(ndc, 1.0f, 1.0f));
     viewPos /= viewPos.w;
 
     // View-space direction from camera
@@ -243,8 +262,8 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
 
     // Rotate into world space using invView's rotation (ignore translation)
     float3x3 rotWorld = (float3x3) invView;
-    float3 raydir = normalize(mul(dirView, rotWorld));
-    
+    float3 raydir = normalize(mul(rotWorld, dirView));
+
     return raydir;
 }
 
@@ -360,8 +379,8 @@ float GetShadow(float3 position)
 {
     // Calculate the position from the lights perspective
     float4 lightViewPosition = float4(position, 1.0);
-    lightViewPosition = mul(lightViewPosition, lightView);
-    lightViewPosition = mul(lightViewPosition, lightProj);
+    lightViewPosition = mul(lightView, lightViewPosition);
+    lightViewPosition = mul(lightProj, lightViewPosition);
     
     // Normalize the depth
     lightViewPosition.z = lightViewPosition.z / lightViewPosition.w;
@@ -487,8 +506,10 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 kD = 1.0 - kS;
     kD *= 1.0 - metallic;
     
+    SHCoefficients grace = shCoefficients[0];
+    
     //float3 irradiance = cube.Sample(s1, N).rgb;
-    float3 irradiance = float3(0.05, 0.05, 0.05) * NDotL;
+    float3 irradiance = calcIrradiance(grace, N) * NDotL;
     float3 diffuse = irradiance * tex.xyz;
     
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
@@ -550,9 +571,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    float3(0.2137442, -0.0547578, -0.3061700)
     //};
     
-    SHCoefficients grace = shCoefficients[0];
-    
-    color = calcIrradiance(grace, N);
+
     
     
     color *= exp2(2.0);
