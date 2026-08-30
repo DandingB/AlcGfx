@@ -19,6 +19,8 @@ compileshaders:
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader_skinnedPS.shaderbin ./Game/shader_skinned.hlsl
 	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shader2DVS.shaderbin ./Game/shader2D.hlsl
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader2DPS.shaderbin ./Game/shader2D.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shaderCubeVS.shaderbin ./Game/shaderCube.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderCubePS.shaderbin ./Game/shaderCube.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shadercompute.hlsl
 else
 
@@ -56,6 +58,8 @@ compileshaders:
 	$(MAKE)  compileshader SHADER=./Game/shader.hlsl OUT=shaderPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubeVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
 
 

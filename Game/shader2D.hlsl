@@ -509,7 +509,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     SHCoefficients grace = shCoefficients[0];
     
     //float3 irradiance = cube.Sample(s1, N).rgb;
-    float3 irradiance = calcIrradiance(grace, N) * NDotL;
+    //float3 irradiance = calcIrradiance(grace, N) * NDotL;
+    float3 irradiance = float3(0.2, 0.2, 0.2) * NDotL;
     float3 diffuse = irradiance * tex.xyz;
     
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
