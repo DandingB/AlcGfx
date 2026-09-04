@@ -26,6 +26,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)resources\ResourceManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)resources\UUID.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)system\FileSystem.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)world\Scene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)animation\Animation.h" />
@@ -50,6 +51,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)resources\UUID.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)system\FileSystem.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)system\FileTypes.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)world\Scene.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Mesh.cpp" />

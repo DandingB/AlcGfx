@@ -509,7 +509,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
    
     
-    float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb * 0.05;
+    float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb * 0.2;
     //SHCoefficients grace = shCoefficients[0];
     //float3 irradiance = calcIrradiance(grace, N) * NDotL;
     //float3 irradiance = float3(0.2, 0.2, 0.2) * NDotL;

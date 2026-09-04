@@ -866,7 +866,7 @@ int main()
     //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
-    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\ground.FBX", "./Game/assets/ground.AlcAsset");
+    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\Sphere.FBX", "./Game/assets/Sphere.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 

@@ -575,16 +575,76 @@ inline vec3 right() { return {1,0,0}; }
 inline vec3 up()    { return {0,1,0}; }
 inline vec3 forward(){ return {0,0,-1}; }
 
-// --------------------- Example usage ---------------------
-//
-//   using namespace mgl;
-//   mat4 P = perspective(radians(60.0f), width/height, 0.1f, 100.0f);
-//   mat4 V = lookAt({0,1,3}, {0,0,0}, {0,1,0});
-//   mat4 M = TRS({0,0,0}, quat::from_axis_angle({0,1,0}, 1.0f), {1,1,1});
-//   mat4 MVP = P * V * M;
-//   vec4 clip = MVP * vec4{pos, 1.0f};
-//
-//   // Transform a direction (ignores translation):
-//   vec3 nWorld = normalize(transform_dir(M, nLocal));
+
+struct AABB 
+{
+    vec3 min;
+    vec3 max;
+
+    AABB() : min(FLT_MAX, FLT_MAX, FLT_MAX), max(-FLT_MAX, -FLT_MAX, -FLT_MAX) {}
+    AABB(const vec3& min_, const vec3& max_) : min(min_), max(max_) {}
+
+    static AABB FromCenterExtents(const vec3& c, const vec3& e) { return AABB(c - e, c + e); }
+
+    vec3 Center() const { return (min + max) * 0.5f; }
+    vec3 Extents() const { return (max - min) * 0.5f; }
+
+    bool IsValid() const { return min.x <= max.x && min.y <= max.y && min.z <= max.z; }
+
+    bool Intersects(const AABB& b) const 
+    {
+        return min.x <= b.max.x && max.x >= b.min.x &&
+            min.y <= b.max.y && max.y >= b.min.y &&
+            min.z <= b.max.z && max.z >= b.min.z;
+    }
+
+    bool Contains(const AABB& b) const {
+        return b.min.x >= min.x && b.max.x <= max.x &&
+            b.min.y >= min.y && b.max.y <= max.y &&
+            b.min.z >= min.z && b.max.z <= max.z;
+    }
+
+    void ExpandToInclude(const AABB& b) {
+        min.x = std::min(min.x, b.min.x); min.y = std::min(min.y, b.min.y); min.z = std::min(min.z, b.min.z);
+        max.x = std::max(max.x, b.max.x); max.y = std::max(max.y, b.max.y); max.z = std::max(max.z, b.max.z);
+    }
+};
+
+
+
+struct Plane 
+{
+    vec3 normal;
+    float d;
+
+    float Distance(const vec3& p) const { return dot(normal, p) + d; }
+};
+
+
+// Conservative AABB-vs-frustum test. Plane normals must point inward.
+class Frustum 
+{
+public:
+    enum PlaneIndex { Left = 0, Right, Bottom, Top, Near, Far, Count };
+
+    Frustum() {}
+
+    void SetPlane(PlaneIndex i, const Plane& p) { planes_[i] = p; }
+
+    bool Intersects(const AABB& box) const {
+        for (int i = 0; i < Count; ++i) {
+            const Plane& p = planes_[i];
+            vec3 positive(
+                p.normal.x >= 0 ? box.max.x : box.min.x,
+                p.normal.y >= 0 ? box.max.y : box.min.y,
+                p.normal.z >= 0 ? box.max.z : box.min.z);
+            if (p.Distance(positive) < 0.0f) return false;
+        }
+        return true;
+    }
+
+private:
+    Plane planes_[Count];
+};
 
 } // namespace mgl

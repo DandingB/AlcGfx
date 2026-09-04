@@ -58,8 +58,8 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
 #define ABSORPTION_FALLOFF 4e3 /* how much the absorption decreases the further away it gets from the maximum height */
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
-#define PRIMARY_STEPS 32 /* primary steps, affects quality the most */
-#define LIGHT_STEPS 8 /* light steps, how much steps in the light direction are taken */
+#define PRIMARY_STEPS 16 /* primary steps, affects quality the most */
+#define LIGHT_STEPS 4 /* light steps, how much steps in the light direction are taken */
 
 
 
@@ -277,7 +277,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     {
         float3 groundNormal = float3(0, 1, 0);
         float NDotL = dot(groundNormal, L);
-        color = float3(0.4, 0.4, 0.3) * NDotL;
+        color = float3(0.4, 0.4, 0.3) * NDotL * 0.5;
     }
     
 
