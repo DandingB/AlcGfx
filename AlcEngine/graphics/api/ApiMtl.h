@@ -137,8 +137,11 @@ public:
     id<MTLDevice> device;
     id<MTLCommandQueue> commandQueue;
 
+    NSWindow* window;
+    NSView* view;
     CAMetalLayer* metalLayer;
     id<CAMetalDrawable> drawable;
+
 
     MtlTexture currentBackbuffer;
     MtlTextureView currentBackbufferView;

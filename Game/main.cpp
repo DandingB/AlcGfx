@@ -1169,7 +1169,7 @@ public:
 
             std::stringstream ss;
             ss << filename << " loaded. UUID: " << std::hex << uuid << "\n";
-			OutputDebugStringA(ss.str().c_str());
+			//OutputDebugStringA(ss.str().c_str());
 
         }
     }

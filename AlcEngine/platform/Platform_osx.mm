@@ -175,6 +175,11 @@ namespace Platform
         y = deltaY;
     }
 
+    void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
+	{
+		// g_KeyCallback = callback;
+	}
+
     std::vector<std::string> GetDirectoryFiles(std::string dir)
 	{
 		std::vector<std::string> filenames;

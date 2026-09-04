@@ -4,6 +4,11 @@
 #include <cmath>
 #include <type_traits>
 
+#define IMGUI_IMPL
+#include "imgui/imgui.h"
+#include "imgui/backends/imgui_impl_osx.h"
+#include "imgui/backends/imgui_impl_metal.h"
+
 static const MTLVertexFormat s_MTLVertexFormatMap[] = 
 {
     MTLVertexFormatInvalid, 
@@ -605,8 +610,10 @@ MtlGraphicsDevice::MtlGraphicsDevice()
 
 void MtlGraphicsDevice::Initialize(void* platformWindow)
 {
+    window = (NSWindow*)platformWindow;
+    view = window.contentView;
+
     NSError* error;
-    NSWindow* window = (NSWindow*)platformWindow;
     NSRect frame = [window.contentView frame];
     float scale = [window backingScaleFactor];
 
@@ -641,6 +648,11 @@ void MtlGraphicsDevice::Initialize(void* platformWindow)
 
     frameBoundarySemaphore = dispatch_semaphore_create(kMaxInflightBuffers);
     frameIndex = 0;
+
+#ifdef IMGUI_IMPL
+    ImGui_ImplOSX_Init(view);
+    ImGui_ImplMetal_Init(device);
+#endif
 }
 
 void MtlGraphicsDevice::Resize(unsigned int width, unsigned int height)
@@ -662,6 +674,18 @@ int MtlGraphicsDevice::BeginFrame()
     currentBackbuffer.texture = [drawable texture];
     currentBackbufferView.view = [drawable texture];
 
+#ifdef IMGUI_IMPL
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)drawable.texture.width, (float)drawable.texture.height);
+
+    //MTLRenderPassDescriptor* passDescriptor = [MTLRenderPassDescriptor new];
+    MTLRenderPassDescriptor* passDescriptor = [[MTLRenderPassDescriptor alloc] init];
+    passDescriptor.colorAttachments[0].texture = currentBackbuffer.texture;
+    passDescriptor.colorAttachments[0].loadAction = MTLLoadActionLoad;
+    ImGui_ImplMetal_NewFrame(passDescriptor);
+    ImGui_ImplOSX_NewFrame(view);
+#endif
+
     return frameIndex;
 }
 
@@ -676,6 +700,12 @@ void MtlGraphicsDevice::SubmitFrame(AlcCommandBuffer** commands, size_t count)
         
         if (renderEncoder)
         {
+#ifdef IMGUI_IMPL
+            if (i == count - 1)
+            {
+                ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), commandBuffer, renderEncoder);
+            }
+#endif
             [renderEncoder endEncoding];
             renderEncoder = nil;
         }

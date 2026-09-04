@@ -28,7 +28,7 @@ else
 
 
 CXX = g++ -std=gnu++14
-FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework MetalKit -framework System -framework QuartzCore -framework Carbon
+FRAMEWORKS = -framework Cocoa -framework AppKit -framework Metal -framework MetalKit -framework System -framework QuartzCore -framework Carbon -framework GameController
 
 default: compile
 
@@ -50,7 +50,16 @@ compilelib:
 	$(CXX) -c AlcEngine/resources/UUID.cpp -o ./_TEMP/UUID.o -IAlcEngine
 	$(CXX) -c AlcEngine/resources/ResourceManager.cpp -o ./_TEMP/ResourceManager.o -IAlcEngine
 	$(CXX) -c AlcEngine/system/FileSystem.cpp -o ./_TEMP/FileSystem.o -IAlcEngine
-	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/ApiMtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o
+
+	$(CXX) -c AlcEngine/imgui/imgui_demo.cpp -o ./_TEMP/imgui_demo.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/imgui_draw.cpp -o ./_TEMP/imgui_draw.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/imgui_tables.cpp -o ./_TEMP/imgui_tables.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/imgui_widgets.cpp -o ./_TEMP/imgui_widgets.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/imgui.cpp -o ./_TEMP/imgui.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/backends/imgui_impl_metal.mm -o ./_TEMP/imgui_impl_metal.o -IAlcEngine
+	$(CXX) -c AlcEngine/imgui/backends/imgui_impl_osx.mm -o ./_TEMP/imgui_impl_osx.o -IAlcEngine
+
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/ApiMtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o ./_TEMP/imgui_demo.o ./_TEMP/imgui_draw.o ./_TEMP/imgui_tables.o ./_TEMP/imgui_widgets.o ./_TEMP/imgui.o ./_TEMP/imgui_impl_metal.o ./_TEMP/imgui_impl_osx.o
 	
 
 compileshaders:

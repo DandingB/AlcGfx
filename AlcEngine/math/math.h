@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <algorithm>
+#include <cfloat>
 
 namespace alc {
 
