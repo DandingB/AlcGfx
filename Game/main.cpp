@@ -6,6 +6,9 @@
 #include "math/math.h"
 #include "system/FileSystem.h"
 
+#define IMGUI_IMPL
+#include "imgui/imgui.h"
+
 #define M_PI 3.14159f
 
 #include "Camera.h"
@@ -133,10 +136,23 @@ public:
 
     void Initialize() override
     {
+#ifdef IMGUI_IMPL
+        IMGUI_CHECKVERSION();
+
+        ImGui::CreateContext();
+
+        ImGuiIO& io = ImGui::GetIO();
+
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        //io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+#endif
+
         device = std::unique_ptr<AlcGraphicsDevice>(MakeGraphicsDevice());
 
         device->Initialize(Platform::GetPlatformWindow());
 
+        InputManager::Get().m_ActionMappings.AddMapping("Jump", InputCode::Space);
+        
         InputManager::Get().m_AxisMappings.AddAxisMapping("MoveForward");
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::W, 1.0);
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::S, -1.0);
@@ -207,6 +223,8 @@ public:
 
         InputManager::Get().Update(delta);
 
+        
+
         //pose[15].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
 
         float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
@@ -222,6 +240,8 @@ public:
 
 
         int frame = device->BeginFrame();
+
+        RenderImGui();
 
         memcpy(computeBuffer->Data(), &g_TimeOfDay, sizeof(float));
 
@@ -1082,6 +1102,18 @@ public:
         cubemapViewMatrices[3] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, -1, 0), alc::vec3(0, 0, -1));
         cubemapViewMatrices[4] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, -1), alc::vec3(0, 1, 0));
         cubemapViewMatrices[5] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(0, 0, 1), alc::vec3(0, 1, 0));
+    }
+
+    void RenderImGui()
+    {
+        ImGui::NewFrame();
+
+        ImGui::Begin("Settings");
+        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+        ImGui::SliderFloat("Time of Day", &g_TimeOfDay, 0.0f, 24.0f);
+        ImGui::End();
+
+        ImGui::Render();
     }
 
     void LoadAllAssets(AlcGraphicsDevice* device)

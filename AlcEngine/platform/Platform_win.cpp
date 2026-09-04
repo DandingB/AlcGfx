@@ -4,7 +4,11 @@
 #include <Windows.h>
 #include <thread>
 #include <vector>
+#include <functional>
 #include <chrono>
+
+#include "imgui/imgui.h"
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 
 namespace Platform
@@ -14,6 +18,7 @@ namespace Platform
 	static uint32_t g_Height = 0;
 	static float g_MouseDeltaX = 0.f;
 	static float g_MouseDeltaY = 0.f;
+	static std::function<void(KeyState, InputCode)> g_KeyCallback;
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
@@ -112,6 +117,11 @@ namespace Platform
 		g_MouseDeltaY = 0;
 	}
 
+	void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
+	{
+		g_KeyCallback = callback;
+	}
+
 	std::vector<std::string> GetDirectoryFiles(std::string dir)
 	{
 		std::vector<std::string> filenames;
@@ -134,6 +144,9 @@ namespace Platform
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
+		if (ImGui_ImplWin32_WndProcHandler(hwnd, uMsg, wParam, lParam))
+			return true;
+
 		switch (uMsg)
 		{
 		case WM_CLOSE:
@@ -150,6 +163,19 @@ namespace Platform
 
 			Application::Get().Resize(g_Width, g_Height);
 
+			break;
+		}
+		case WM_KEYDOWN:
+		{
+			if ((HIWORD(lParam) & KF_REPEAT) == 0)
+			{
+				g_KeyCallback(KeyState::KEY_PRESSED, fromWinVk((int32_t)wParam));
+			}
+			break;
+		}
+		case WM_KEYUP:
+		{
+			g_KeyCallback(KeyState::KEY_RELEASED, fromWinVk((int32_t)wParam));
 			break;
 		}
 		case WM_INPUT:

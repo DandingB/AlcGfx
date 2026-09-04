@@ -20,6 +20,13 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\api\ApiD3d12Helper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Material.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_dx12.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_win32.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\imgui.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\imgui_demo.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\imgui_draw.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\imgui_tables.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)imgui\imgui_widgets.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputComponent.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)input\InputManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)platform\Platform_win.cpp" />
@@ -39,6 +46,17 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Mesh.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\GfxApiBase.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)graphics\Texture2D.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_dx12.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_metal.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_metal4.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_osx.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_win32.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imconfig.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imgui.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imgui_internal.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imstb_rectpack.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imstb_textedit.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)imgui\imstb_truetype.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputBinding.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputComponent.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)input\InputManager.h" />
@@ -55,5 +73,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)graphics\Mesh.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_metal.mm" />
+    <None Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_metal4.mm" />
+    <None Include="$(MSBuildThisFileDirectory)imgui\backends\imgui_impl_osx.mm" />
   </ItemGroup>
 </Project>

@@ -210,3 +210,9 @@ enum class InputCode
 
     Count // Not a key: just a sentinel for sizing arrays, etc.
 };
+
+enum class KeyState
+{
+    KEY_PRESSED,
+    KEY_RELEASED
+};

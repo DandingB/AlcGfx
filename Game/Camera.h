@@ -20,6 +20,8 @@ public:
     void MoveForward(float value);
     void MoveLeftRight(float value);
 
+	void Jump();
+
     alc::mat4 GetViewMatrix();
     alc::vec3& GetPosition();
 

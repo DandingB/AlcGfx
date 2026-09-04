@@ -9,10 +9,20 @@
 
 #include <pix3.h>
 
+#define IMGUI_IMPL
+
+#ifdef IMGUI_IMPL
+#include "imgui/imgui.h"
+#include "imgui/backends/imgui_impl_win32.h"
+#include "imgui/backends/imgui_impl_dx12.h"
+#endif
+
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
 #pragma comment(lib, "dxguid.lib")
+
+
 
 
 static const DXGI_FORMAT s_D3d12PixelFormatMap[] =
@@ -894,6 +904,28 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     }
 
 
+
+#ifdef IMGUI_IMPL
+    ImGui_ImplWin32_Init(hWnd);
+
+    static ComPtr<ID3D12DescriptorHeap> g_pd3dSrvDescHeap;
+
+    D3D12_DESCRIPTOR_HEAP_DESC desc = {};
+    desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+    desc.NumDescriptors = 1;
+    desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+    m_D3d12Device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&g_pd3dSrvDescHeap));
+
+    ImGui_ImplDX12_InitInfo info{};
+    info.Device = m_D3d12Device.Get();
+    info.CommandQueue = m_D3d12CommandQueue.Get();
+    info.NumFramesInFlight = frameBufferCount;
+    info.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+	info.LegacySingleSrvCpuDescriptor = g_pd3dSrvDescHeap.Get()->GetCPUDescriptorHandleForHeapStart();
+    info.LegacySingleSrvGpuDescriptor = g_pd3dSrvDescHeap.Get()->GetGPUDescriptorHandleForHeapStart();
+    ImGui_ImplDX12_Init(&info);
+#endif
+
 }
 
 void D3d12GraphicsDevice::CreateBackbuffers()
@@ -945,6 +977,11 @@ int D3d12GraphicsDevice::BeginFrame()
 
     m_FenceValues[m_FrameIndex] = ++g_CurrentFrameNumber;
 
+#ifdef IMGUI_IMPL
+    ImGui_ImplDX12_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+#endif
+
     return m_FrameIndex;
 }
 
@@ -959,6 +996,14 @@ void D3d12GraphicsDevice::SubmitFrame(AlcCommandBuffer** commandLists, size_t co
         for (int i = 0; i < count; i++)
         {
             D3d12CommandList* pooled = static_cast<D3d12CommandList*>(commandLists[i]);
+
+#ifdef IMGUI_IMPL
+			if (i == count - 1) // Only render ImGui on the last command list
+                ImGui_ImplDX12_RenderDrawData(
+                    ImGui::GetDrawData(),
+                    pooled->m_D3d12CmdList.Get()
+                );
+#endif
 
             // Should be Recording right now
             pooled->m_D3d12CmdList->Close();

@@ -2,11 +2,7 @@
 #include <functional>
 #include <string>
 
-enum class KeyState
-{
-	KEY_PRESSED,
-	KEY_RELEASED
-};
+#include "platform/KeyCode.h"
 
 struct ActionBinding
 {

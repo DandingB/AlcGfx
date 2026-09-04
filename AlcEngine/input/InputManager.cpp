@@ -24,6 +24,9 @@ float MouseInputScale(float value)
 InputManager::InputManager()
 	:m_MouseX(0.f), m_MouseY(0.f)//, m_Xconnected(false)
 {
+	Platform::SetKeyCallback(std::bind(&InputManager::KeyCallback, 
+		this, std::placeholders::_1, std::placeholders::_2));
+
 	// XInputGetState(0, &m_Xstate);
 }
 

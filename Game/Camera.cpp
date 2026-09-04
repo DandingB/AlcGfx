@@ -36,6 +36,8 @@ CCamera::~CCamera()
 
 void CCamera::SetupInput()
 {
+    inputComponent.BindAction("Jump", KeyState::KEY_PRESSED, std::bind(&CCamera::Jump, this));
+
     inputComponent.BindAxis("MoveForward", std::bind(&CCamera::MoveForward, this, std::placeholders::_1));
     inputComponent.BindAxis("MoveLeftRight", std::bind(&CCamera::MoveLeftRight, this, std::placeholders::_1));
     inputComponent.BindAxis("LookX", std::bind(&CCamera::LookLeftRight, this, std::placeholders::_1));
@@ -65,6 +67,11 @@ void CCamera::MoveLeftRight(float value)
 {
     position.x += cosf(rotation.x) * value * speed;
     position.z -= sinf(rotation.x) * value * speed;
+}
+
+void CCamera::Jump()
+{
+	position.y += 1.0f;
 }
 
 alc::mat4 CCamera::GetViewMatrix()

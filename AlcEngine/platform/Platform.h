@@ -3,6 +3,7 @@
 #include "KeyCode.h"
 
 #include <vector>
+#include <functional>
 
 namespace Platform
 {
@@ -16,6 +17,7 @@ namespace Platform
 
     bool IsKeyPressed(InputCode keyCode);
     void GetMouseDelta(float& x, float& y);
+	void SetKeyCallback(std::function<void(KeyState, InputCode)> callback);
 
     std::vector<std::string> GetDirectoryFiles(std::string dir);
 }
