@@ -206,3 +206,8 @@ namespace Platform
 		return filenames;
 	}
 }
+
+int main(int argc, const char *argv[])
+{
+    return alc_main();
+}

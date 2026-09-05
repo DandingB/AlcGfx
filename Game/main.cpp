@@ -1176,7 +1176,7 @@ public:
     }
 };
 
-int main(int argc, char** argv) 
+int alc_main() 
 {
     GameApp app;
     Application::Run(app);

@@ -24,4 +24,6 @@ public:
 
     static void Run(Application& app);
     static Application& Get();
-}; 
+};
+
+int alc_main();

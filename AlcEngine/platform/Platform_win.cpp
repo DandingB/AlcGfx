@@ -238,3 +238,8 @@ namespace Platform
 	}
 
 }
+
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR pCmdLine, int nCmdShow)
+{
+	return alc_main();
+}
