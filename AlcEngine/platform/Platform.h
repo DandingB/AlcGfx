@@ -15,6 +15,8 @@ namespace Platform
     uint32_t GetScreenWidth();
     uint32_t GetScreenHeight();
 
+	void ShowCursor(bool show);
+
     bool IsKeyPressed(InputCode keyCode);
     void GetMouseDelta(float& x, float& y);
 	void SetKeyCallback(std::function<void(KeyState, InputCode)> callback);

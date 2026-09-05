@@ -9,11 +9,16 @@ class CCamera
 
     float speed = 1.0;
 
+	bool grabCamera = false;
+
 public:
     CCamera();
     ~CCamera();
 
     void SetupInput();
+
+	void GrabCamera();
+	void FreeCamera();
 
     void LookUpDown(float value);
     void LookLeftRight(float value);

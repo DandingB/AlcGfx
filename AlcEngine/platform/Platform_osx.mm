@@ -159,6 +159,14 @@ namespace Platform
         return (uint32_t)height;
     }
 
+	void ShowCursor(bool show)
+	{
+        if (show)
+            [NSCursor unhide];
+        else
+            [NSCursor hide];
+	}
+
     bool IsKeyPressed(InputCode keyCode)
     {
         uint16_t osxKeyCode = toMacInputCode(keyCode);

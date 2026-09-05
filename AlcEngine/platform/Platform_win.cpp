@@ -7,6 +7,7 @@
 #include <functional>
 #include <chrono>
 
+#define IMGUI_IMPL
 #include "imgui/imgui.h"
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -103,6 +104,11 @@ namespace Platform
 		return g_Height;
 	}
 
+	void ShowCursor(bool show)
+	{
+		::ShowCursor(show);
+	}
+
 	bool IsKeyPressed(InputCode keyCode)
 	{
 		return GetAsyncKeyState(toWinVk(keyCode));
@@ -144,8 +150,10 @@ namespace Platform
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
+#ifdef IMGUI_IMPL
 		if (ImGui_ImplWin32_WndProcHandler(hwnd, uMsg, wParam, lParam))
 			return true;
+#endif
 
 		switch (uMsg)
 		{
@@ -176,6 +184,26 @@ namespace Platform
 		case WM_KEYUP:
 		{
 			g_KeyCallback(KeyState::KEY_RELEASED, fromWinVk((int32_t)wParam));
+			break;
+		}
+		case WM_LBUTTONDOWN:
+		{
+			g_KeyCallback(KeyState::KEY_PRESSED, InputCode::MouseButtonLeft);
+			break;
+		}
+		case WM_LBUTTONUP:
+		{
+			g_KeyCallback(KeyState::KEY_RELEASED, InputCode::MouseButtonLeft);
+			break;
+		}
+		case WM_RBUTTONDOWN:
+		{
+			g_KeyCallback(KeyState::KEY_PRESSED, InputCode::MouseButtonRight);
+			break;
+		}
+		case WM_RBUTTONUP:
+		{
+			g_KeyCallback(KeyState::KEY_RELEASED, InputCode::MouseButtonRight);
 			break;
 		}
 		case WM_INPUT:

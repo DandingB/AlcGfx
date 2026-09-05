@@ -1,4 +1,6 @@
 #include "Camera.h"
+#include "platform/Platform.h"
+
 #include <functional>
 
 inline alc::vec3 forward_from_rotation(const alc::vec2& rotation)
@@ -37,6 +39,8 @@ CCamera::~CCamera()
 void CCamera::SetupInput()
 {
     inputComponent.BindAction("Jump", KeyState::KEY_PRESSED, std::bind(&CCamera::Jump, this));
+    inputComponent.BindAction("GrabCamera", KeyState::KEY_PRESSED, std::bind(&CCamera::GrabCamera, this));
+    inputComponent.BindAction("GrabCamera", KeyState::KEY_RELEASED, std::bind(&CCamera::FreeCamera, this));
 
     inputComponent.BindAxis("MoveForward", std::bind(&CCamera::MoveForward, this, std::placeholders::_1));
     inputComponent.BindAxis("MoveLeftRight", std::bind(&CCamera::MoveLeftRight, this, std::placeholders::_1));
@@ -45,14 +49,28 @@ void CCamera::SetupInput()
 
 }
 
+void CCamera::GrabCamera()
+{
+	grabCamera = true;
+	Platform::ShowCursor(false);
+}
+
+void CCamera::FreeCamera()
+{
+	grabCamera = false;
+    Platform::ShowCursor(true);
+}
+
 void CCamera::LookUpDown(float value)
 {  
-    rotation.y -= value * 0.008f;
+    if (grabCamera)
+        rotation.y -= value * 0.008f;
 }
 
 void CCamera::LookLeftRight(float value)
 {   
-    rotation.x -= value * 0.008f;
+    if (grabCamera)
+        rotation.x -= value * 0.008f;
 }
 
 

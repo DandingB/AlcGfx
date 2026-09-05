@@ -152,6 +152,7 @@ public:
         device->Initialize(Platform::GetPlatformWindow());
 
         InputManager::Get().m_ActionMappings.AddMapping("Jump", InputCode::Space);
+        InputManager::Get().m_ActionMappings.AddMapping("GrabCamera", InputCode::MouseButtonRight);
         
         InputManager::Get().m_AxisMappings.AddAxisMapping("MoveForward");
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::W, 1.0);

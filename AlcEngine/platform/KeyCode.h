@@ -208,6 +208,10 @@ enum class InputCode
     MouseDeltaX,
     MouseDeltaY,
 
+    MouseButtonLeft,
+	MouseButtonRight,
+	MouseButtonMiddle,
+
     Count // Not a key: just a sentinel for sizing arrays, etc.
 };
 
