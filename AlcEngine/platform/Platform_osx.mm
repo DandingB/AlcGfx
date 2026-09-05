@@ -9,18 +9,9 @@
 
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
-{
-    bool terminated;
-}
 + (AppDelegate*) sharedDelegate;
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender;
-- (bool)applicationHasTerminated;
 @end
-
-@interface WindowDelegate : NSObject <NSWindowDelegate>
--(void)windowWillClose:(NSNotification *)notification;
-@end
-
 
 @implementation AppDelegate 
 + (AppDelegate*) sharedDelegate
@@ -30,13 +21,13 @@
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
-    terminated = true;
-    return NSTerminateCancel;
+    return NSTerminateNow;
 }
-- (bool)applicationHasTerminated
-{
-    return terminated;
-}
+@end
+
+
+@interface WindowDelegate : NSObject <NSWindowDelegate>
+-(void)windowWillClose:(NSNotification *)notification;
 @end
 
 @implementation WindowDelegate
@@ -60,6 +51,17 @@ namespace Platform
 {
     NSWindow* g_Window = nullptr;
     id appDelegate;
+
+    std::function<void(KeyState, InputCode)>& GetKeyCallback()
+    {
+        static std::function<void(KeyState, InputCode)> callback;
+        return callback;
+    }
+
+    void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
+	{
+        GetKeyCallback() = std::move(callback);
+	}
 
     void* GetPlatformWindow()
     {
@@ -103,44 +105,64 @@ namespace Platform
         [g_Window setDelegate: [WindowDelegate new]];
 
         [g_Window makeKeyAndOrderFront: NSApp];
+
+        [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskScrollWheel 
+            | NSEventMaskRightMouseDown | NSEventMaskRightMouseUp 
+            | NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp) handler:^NSEvent* (NSEvent* event) 
+        {
+            NSEventType eventType = [event type];
+            switch (eventType)
+            {
+                case NSEventTypeLeftMouseDown:
+                {
+                    GetKeyCallback()(KeyState::KEY_PRESSED, InputCode::MouseButtonLeft);
+                    break;
+                }
+                case NSEventTypeLeftMouseUp:
+                {
+                    GetKeyCallback()(KeyState::KEY_RELEASED, InputCode::MouseButtonLeft);
+                    break;
+                }
+                case NSEventTypeRightMouseDown:
+                {
+                    GetKeyCallback()(KeyState::KEY_PRESSED, InputCode::MouseButtonRight);
+                    break;
+                }
+                case NSEventTypeRightMouseUp:
+                {
+                    GetKeyCallback()(KeyState::KEY_RELEASED, InputCode::MouseButtonRight);
+                    break;
+                }
+                case NSEventTypeScrollWheel:
+                {
+                    printf("Scroll Wheel\n");
+                    break;
+                }
+                case NSEventTypeKeyDown:
+                {        
+                    uint16_t keyCode = [event keyCode];
+                    InputCode inputCode = fromMacKeyCode((uint16_t)keyCode);
+                    GetKeyCallback()(KeyState::KEY_PRESSED, inputCode);
+                    break;
+                }
+                case NSEventTypeKeyUp:
+                {
+                    uint16_t keyCode = [event keyCode];
+                    InputCode inputCode = fromMacKeyCode((uint16_t)keyCode);
+                    GetKeyCallback()(KeyState::KEY_RELEASED, inputCode);
+                    break;
+                }
+                default:
+                    break;
+            }
+            return event;
+        }];
     }
 
     void Run()
     {
-        while (![appDelegate applicationHasTerminated]) 
-        {
-            @autoreleasepool 
-            {
-                NSEvent* event =    [NSApp 
-                                    nextEventMatchingMask: NSEventMaskAny
-                                    untilDate: [NSDate distantFuture]
-                                    inMode: NSDefaultRunLoopMode
-                                    dequeue: YES];
-                if (event) 
-                {
-                    NSEventType eventType = [event type];
-                    switch (eventType)
-                    {
-                        case NSEventTypeKeyDown:
-                        {
-                            printf("Down\n");
-                            break;
-                        }
-                        case NSEventTypeKeyUp:
-                        {
-                            printf("Up\n");
-                            break;
-                        }
-                        default:
-                            break;
-                    }
-
-                    [NSApp sendEvent:event];
-                }
-                [NSApp updateWindows];
-            }
-
-        }
+        [NSApp activateIgnoringOtherApps:YES];
+        [NSApp run];
     }
 
     uint32_t GetScreenWidth()
@@ -182,11 +204,6 @@ namespace Platform
         x = deltaX;
         y = deltaY;
     }
-
-    void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
-	{
-		// g_KeyCallback = callback;
-	}
 
     std::vector<std::string> GetDirectoryFiles(std::string dir)
 	{
