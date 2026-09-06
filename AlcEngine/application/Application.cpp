@@ -28,6 +28,7 @@ void Application::GameLoop()
 
         if (m_ShouldResize)
         {
+            std::lock_guard<std::mutex> guard(m_ResizeMutex);
             OnResize(m_Width, m_Height);
             m_ShouldResize = false;
         }
@@ -35,6 +36,7 @@ void Application::GameLoop()
         {
             OnUpdate(delta);
         }
+
         std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
 
         std::chrono::duration<float> time_span = std::chrono::duration_cast<std::chrono::duration<float>>(t2 - t1);
@@ -45,9 +47,11 @@ void Application::GameLoop()
 
 void Application::Resize(uint32_t width, uint32_t height)
 {
+    std::lock_guard<std::mutex> guard(m_ResizeMutex);
     m_ShouldResize = true;
     m_Width = width;
     m_Height = height;
+	printf("Resizing to %d x %d\n", width, height);
 }
 
 void Application::Run(Application& app)

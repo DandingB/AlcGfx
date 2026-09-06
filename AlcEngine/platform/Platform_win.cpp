@@ -19,9 +19,19 @@ namespace Platform
 	static uint32_t g_Height = 0;
 	static float g_MouseDeltaX = 0.f;
 	static float g_MouseDeltaY = 0.f;
-	static std::function<void(KeyState, InputCode)> g_KeyCallback;
 
 	LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+
+	std::function<void(KeyState, InputCode)>& GetKeyCallback()
+	{
+		static std::function<void(KeyState, InputCode)> callback;
+		return callback;
+	}
+
+	void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
+	{
+		GetKeyCallback() = std::move(callback);
+	}
 
 	void* GetPlatformWindow()
 	{
@@ -66,6 +76,11 @@ namespace Platform
 		RegisterRawInputDevices(rid, 1, sizeof(rid[0]));
 
 		ShowWindow(g_hWnd, true);
+
+		AllocConsole();
+		if (!freopen("CONOUT$", "w", stdout))
+			MessageBoxA(NULL, "Failed to redirect stdout to console", "Error", MB_OK | MB_ICONERROR);
+
 	}
 
 	void Run()
@@ -73,24 +88,10 @@ namespace Platform
 		float delta = 0.0;
 		
 		MSG msg = { };
-		while (true)
+		while (GetMessage(&msg, NULL, 0, 0) > 0)
 		{
-			if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
-			{
-				if (msg.message == WM_QUIT)
-					break;
-
-				TranslateMessage(&msg);
-				DispatchMessage(&msg);
-			}
-			//else
-			//{
-			//	std::chrono::high_resolution_clock::time_point t1 = std::chrono::high_resolution_clock::now();
-			//	Application::Get().OnUpdate(delta);
-			//	std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
-			//	std::chrono::duration<float> time_span = std::chrono::duration_cast<std::chrono::duration<float>>(t2 - t1);
-			//	delta = time_span.count();
-			//}
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
 		}
 	}
 
@@ -121,11 +122,6 @@ namespace Platform
 
 		g_MouseDeltaX = 0;
 		g_MouseDeltaY = 0;
-	}
-
-	void SetKeyCallback(std::function<void(KeyState, InputCode)> callback)
-	{
-		g_KeyCallback = callback;
 	}
 
 	std::vector<std::string> GetDirectoryFiles(std::string dir)
@@ -177,33 +173,33 @@ namespace Platform
 		{
 			if ((HIWORD(lParam) & KF_REPEAT) == 0)
 			{
-				g_KeyCallback(KeyState::KEY_PRESSED, fromWinVk((int32_t)wParam));
+				GetKeyCallback()(KeyState::KEY_PRESSED, fromWinVk((int32_t)wParam));
 			}
 			break;
 		}
 		case WM_KEYUP:
 		{
-			g_KeyCallback(KeyState::KEY_RELEASED, fromWinVk((int32_t)wParam));
+			GetKeyCallback()(KeyState::KEY_RELEASED, fromWinVk((int32_t)wParam));
 			break;
 		}
 		case WM_LBUTTONDOWN:
 		{
-			g_KeyCallback(KeyState::KEY_PRESSED, InputCode::MouseButtonLeft);
+			GetKeyCallback()(KeyState::KEY_PRESSED, InputCode::MouseButtonLeft);
 			break;
 		}
 		case WM_LBUTTONUP:
 		{
-			g_KeyCallback(KeyState::KEY_RELEASED, InputCode::MouseButtonLeft);
+			GetKeyCallback()(KeyState::KEY_RELEASED, InputCode::MouseButtonLeft);
 			break;
 		}
 		case WM_RBUTTONDOWN:
 		{
-			g_KeyCallback(KeyState::KEY_PRESSED, InputCode::MouseButtonRight);
+			GetKeyCallback()(KeyState::KEY_PRESSED, InputCode::MouseButtonRight);
 			break;
 		}
 		case WM_RBUTTONUP:
 		{
-			g_KeyCallback(KeyState::KEY_RELEASED, InputCode::MouseButtonRight);
+			GetKeyCallback()(KeyState::KEY_RELEASED, InputCode::MouseButtonRight);
 			break;
 		}
 		case WM_INPUT:
@@ -227,7 +223,6 @@ namespace Platform
 				g_MouseDeltaX += (float)raw->data.mouse.lLastX;
 				g_MouseDeltaY += (float)raw->data.mouse.lLastY;
 			}
-
 
 			delete[] lpb;
 			break;

@@ -7,6 +7,8 @@ class Application
     std::atomic<bool> m_Running;
     std::atomic<bool> m_ShouldResize;
 
+	std::mutex m_ResizeMutex;
+
     uint32_t m_Width;
     uint32_t m_Height;
 

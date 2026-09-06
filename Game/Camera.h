@@ -8,6 +8,7 @@ class CCamera
     alc::vec2 rotation;
 
     float speed = 1.0;
+    float fov = 70.0;
 
 	bool grabCamera = false;
 
@@ -29,6 +30,8 @@ public:
 
     alc::mat4 GetViewMatrix();
     alc::vec3& GetPosition();
+	float& GetSpeed() { return speed; }
+	float& GetFov() { return fov; }
 
 public:                         
     InputComponent inputComponent;

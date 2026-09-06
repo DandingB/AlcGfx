@@ -315,6 +315,10 @@ void LoadSubset(aiMesh* mesh, std::vector<AlcVertex>& vertecies, std::vector<uin
 
 bool ConvertModel(std::string infile, std::string outfile)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     // Import file
     Assimp::Importer importer;
     const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_PreTransformVertices);
@@ -325,7 +329,7 @@ bool ConvertModel(std::string infile, std::string outfile)
     FILE* file = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::MESH;
     fwrite(&header, sizeof(AlcFileHeader), 1, file);
 
@@ -449,9 +453,13 @@ void PrintSkeleton(const aiScene* pScene)
 
 bool ConvertSkinnedModel(std::string infile, std::string outfile)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     // Import file
     Assimp::Importer importer;
-    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace | aiProcess_FlipWindingOrder);
+    const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights | aiProcess_CalcTangentSpace);
     if (!pScene)
         return false;
 
@@ -488,7 +496,7 @@ bool ConvertSkinnedModel(std::string infile, std::string outfile)
     FILE* file = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::SKINNED_MESH;
     fwrite(&header, sizeof(AlcFileHeader), 1, file);
 
@@ -582,6 +590,10 @@ void ParseChannel(aiNodeAnim* channel, AlcAnimChannel& output, alc::mat4 offsetL
 
 bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBone>& skeleton)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     Assimp::Importer importer;
     //importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
     const aiScene* pScene = importer.ReadFile(infile.c_str(), aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_LimitBoneWeights);
@@ -624,7 +636,7 @@ bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBo
     FILE* file = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::ANIMATION;
     fwrite(&header, sizeof(AlcFileHeader), 1, file);
 
@@ -801,18 +813,21 @@ int main()
     //AlcFileSystem::WriteArchive("C:\\Users\\Daniel\\source\\repos\\Alchemist\\PlaneGame\\assets\\data.alc", files_to_archive);
 
 
-    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
+    //ConvertSkinnedModel("C:\\Users\\danie\\Desktop\\ApolloAstronaut_Anim.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset");
 
     //std::vector<AlcBone> skeleton;
     //bool result = LoadSkeleton("C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut.AlcAsset", &skeleton, nullptr);
 
-    //ConvertAnimation("C:\\Users\\danie\\Desktop\\Astronaut_AnimIdle2.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
+    //ConvertAnimation("C:\\Users\\danie\\Desktop\\ApolloAstronaut_Anim.FBX", "C:\\Users\\danie\\source\\repos\\DandingB\\AlcGfx\\Game\\assets\\Astronaut_AnimIdle.AlcAsset", skeleton);
 
     //vector<AlcArchive_TOCItem> items;
     //AlcFileSystem::ReadArchiveTOC("C:\\Users\\Daniel\\source\\repos\\Alchemist\\Alchemist\\assets\\asset_pack.alc", items);
 
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_albedo.dds", "./Game/assets/lunar_rock2_albedo.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_maps.dds", "./Game/assets/lunar_rock2_maps.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_normal.dds", "./Game/assets/lunar_rock2_normal.AlcAsset");
 
     //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1001.dds", "./Game/assets/BaseColor.1001.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\BaseColor.1002.dds", "./Game/assets/BaseColor.1002.AlcAsset");
@@ -866,7 +881,7 @@ int main()
     //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
-    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\Sphere.FBX", "./Game/assets/Sphere.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\Astro.FBX", "./Game/assets/Astro.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
 
 
