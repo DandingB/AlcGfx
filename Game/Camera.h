@@ -9,6 +9,7 @@ class CCamera
 
     float speed = 1.0;
     float fov = 70.0;
+	float exposure = 2.0;
 
 	bool grabCamera = false;
 
@@ -32,6 +33,7 @@ public:
     alc::vec3& GetPosition();
 	float& GetSpeed() { return speed; }
 	float& GetFov() { return fov; }
+	float& GetExposure() { return exposure; }
 
 public:                         
     InputComponent inputComponent;

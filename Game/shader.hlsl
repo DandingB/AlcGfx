@@ -44,8 +44,8 @@ VertexOutput VSMain(VertexInput input)
 
     
     output.texcoord = input.texcoord;
-    output.normal = normalize(mul(input.normal, modelMatrix));
-    output.tangent = normalize(mul(input.tangent, modelMatrix));
+    output.normal.xyz = normalize(mul((float3x3)modelMatrix, input.normal.xyz));
+    output.tangent.xyz = normalize(mul((float3x3)modelMatrix, input.tangent.xyz));
     
     //output.normal = output.normal * 0.5f + 0.5f; // map -1..1 -> 0..1 (Because UNORM is only 0..1)
 

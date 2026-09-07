@@ -353,6 +353,8 @@ Texture2D<float4> world : register(t2);
 Texture2D<float> shadowMap : register(t3);
 TextureCube<float4> cubeTexture : register(t4);
 TextureCube<float4> cubeTextureIrr : register(t5);
+Texture2D<float> depth : register(t6);
+
 
 SamplerState textureSampler : register(s0);
 
@@ -360,14 +362,17 @@ cbuffer data : register(b0)
 {
     float3 cameraPosition;
     float timeofday;
+    float4x4 view;
+    float4x4 proj;
     float4x4 invView;
     float4x4 invProj;
     float4x4 lightView;
     float4x4 lightProj;
+    float exposure;
 };
 
 
-StructuredBuffer<SHCoefficients> shCoefficients : register(t6);
+StructuredBuffer<SHCoefficients> shCoefficients : register(t7);
 
 //cbuffer h : register(b1)
 //{
@@ -430,11 +435,86 @@ float GetShadow(float3 position)
     return visibility;
 }
 
+float3 WorldToScreen(float3 worldPos)
+{
+    
+    float4 clip = mul(proj, mul(view, float4(worldPos, 1.0)));
+
+    float3 ndc = clip.xyz / clip.w;
+
+    // NDC [-1,1] -> UV [0,1]
+    float2 uv;
+    uv.x = ndc.x * 0.5 + 0.5;
+    uv.y = -ndc.y * 0.5 + 0.5;
+
+    return float3(uv, ndc.z);
+}
+
+float4 SSR(float2 uv)
+{
+    float3 worldPos = world.SampleLevel(textureSampler, uv, 0).xyz;
+
+    float3 N = normalize(normal.SampleLevel(textureSampler, uv, 0).xyz);
+    N = normalize(N);
+
+    // Direction from surface toward camera
+    float3 V = normalize(cameraPosition - worldPos);
+
+    // Reflection ray
+    float3 R = normalize(reflect(-V, N));
+
+    // Small offset to avoid immediately hitting the surface itself
+    float3 rayPos = worldPos + R * 0.5;
+
+    // SSR parameters
+    const int MAX_STEPS = 64;
+    const float STEP_SIZE = 0.15;
+    const float THICKNESS = 0.02;
+
+    [loop]
+    for (int i = 0; i < MAX_STEPS; ++i)
+    {
+        rayPos += R * STEP_SIZE;
+
+        float3 screen = WorldToScreen(rayPos);
+        float2 hitUV = screen.xy;
+
+        // Ray left the screen
+        if (hitUV.x < 0.0 || hitUV.x > 1.0 ||
+            hitUV.y < 0.0 || hitUV.y > 1.0)
+        {
+            break;
+        }
+
+        // Scene depth at this screen position
+        float sceneDepth = depth.SampleLevel(textureSampler, hitUV, 0);
+
+        // Projected ray depth
+        float rayDepth = screen.z;
+
+        // If the ray is behind scene geometry, we've hit something
+        if (rayDepth > sceneDepth &&
+            rayDepth - sceneDepth < THICKNESS)
+        {
+            float4 reflectedColor =
+                albedo.SampleLevel(textureSampler, hitUV, 0);
+
+            // Optional edge fade
+            float2 edge = abs(hitUV * 2.0 - 1.0);
+            float edgeFade = 1.0 - max(edge.x, edge.y);
+
+            return float4(reflectedColor.rgb, edgeFade);
+        }
+    }
+
+    // No SSR hit
+    return float4(0.0, 0.0, 0.0, 0.0);
+}
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
     float3 lightDir = float3(cos(timeofday), sin(timeofday), 0);
-    float3 lightColor = float3(2.0, 2.0, 2.0);
+    float3 lightColor = float3(5.0, 5.0, 5.0);
 
     float3 tex = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm = normal.Sample(textureSampler, input.texcoord).xyz;
@@ -442,6 +522,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         
     float roughness = normal.Sample(textureSampler, input.texcoord).w;
     float metallic = world.Sample(textureSampler, input.texcoord).w;
+    
+    float depthZ = depth.Sample(textureSampler, input.texcoord).x;
     
     float3 L = normalize(-lightDir);
     
@@ -518,10 +600,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
     //const float MAX_REFLECTION_LOD = 4.0;
     //float3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
+    float3 reflection = SSR(input.texcoord).rgb;
+
     float3 prefilteredColor = cubeTexture.Sample(textureSampler, R).rgb;
     //float2 brdf = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
-    float3 specular = prefilteredColor * (F * (1.0 - roughness));
-    float3 ambient = (kD * diffuse);
+    float3 specular = reflection * (F * (1.0 - roughness));
+    float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
 
     
@@ -574,9 +658,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //};
     
 
-    
-    
-    color *= exp2(2.0);
+
+    color *= exp2(exposure);
 
     //HDR tonemapping
     color = color / (color + float3(1, 1, 1));

@@ -277,7 +277,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     {
         float3 groundNormal = float3(0, 1, 0);
         float NDotL = dot(groundNormal, L);
-        color = float3(0.4, 0.4, 0.3) * NDotL * 0.5;
+        color = float3(0.4, 0.4, 0.4) * NDotL * 0.5;
     }
     
 

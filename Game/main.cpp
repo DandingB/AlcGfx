@@ -115,7 +115,7 @@ class GameApp : public Application
     AlcUUID mi_MarsGround;
 
     AlcUUID mesh_Astronaut = AlcUUID(0x8bb6c337f46e2044);
-    AlcUUID mesh_MarsGround = AlcUUID(0x39415033a7f8c8e8);
+    AlcUUID mesh_MarsGround = AlcUUID(0xfe5d5d9279e465f);
     AlcUUID mesh_Sphere = AlcUUID(0x5c4caf6f07f654c2);
 
     AlcUUID anim_AstronautIdle = AlcUUID(0x819ed2d98ee1e3ac);
@@ -649,27 +649,34 @@ public:
         cmdBuffer->BindTexture(3, frameResources.shadowMapView.get());
         cmdBuffer->BindTexture(4, frameResources.cubeMapView.get());
         cmdBuffer->BindTexture(5, frameResources.cubeMapIrradianceView.get());
+        cmdBuffer->BindTexture(6, frameResources.depthBufferView.get());
 
         float fov2 = 90.f;
 
         struct {
             alc::vec3 cameraPos;
             float     timeOfDay;
+            alc::mat4 view;
+            alc::mat4 proj;
             alc::mat4 invView;
             alc::mat4 invProj;
             alc::mat4 lightView;
             alc::mat4 lightProj;
+            float exposure;
         } data = { 
             camera.GetPosition(), 
             g_TimeOfDay,
+            view,
+            proj,
             alc::inverse(view),
             alc::inverse(proj),
             lightView,
             lightProj,
+			camera.GetExposure(),
         };
 
-        cmdBuffer->BindDynamicBuffer(6, sizeof(data), &data);
-        cmdBuffer->BindBuffer(7, computeWriteBuffer.get());
+        cmdBuffer->BindDynamicBuffer(7, sizeof(data), &data);
+        cmdBuffer->BindBuffer(8, computeWriteBuffer.get());
 
         //cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(3);
@@ -689,7 +696,7 @@ public:
             desc.arraySize = 1;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::DepthStencil;
+            desc.usage = AlcTextureUsage::DepthStencil | AlcTextureUsage::ShaderRead;
             desc.access = AlcCpuAccess::Private;
             frameResources.depthBuffer = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
@@ -795,8 +802,9 @@ public:
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 3 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 4 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 5 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 6 },
                 { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 6 },
+                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 7 },
             };
             pipelineDesc.renderTargets =
             {
@@ -1124,6 +1132,7 @@ public:
         ImGui::SliderFloat("Time of Day", &g_TimeOfDay, 0.0f, 24.0f);
         ImGui::SliderFloat("Camera Speed", &camera.GetSpeed(), 0.0f, 24.0f);
         ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
+        ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
         ImGui::End();
 
         ImGui::Render();
