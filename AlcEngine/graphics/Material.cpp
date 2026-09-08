@@ -34,7 +34,7 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
     AlcRenderTargets renderTargets =
     {
         { AlcPixelFormat::R8G8B8A8_UNORM, false },
-        { AlcPixelFormat::R16G16B16A16_Float, false },
+        { AlcPixelFormat::R32G32B32A32_Float, false },
         { AlcPixelFormat::R32G32B32A32_Float, false },
     };
 

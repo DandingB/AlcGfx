@@ -363,6 +363,9 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
 {
 	assert(device);
 	assert(desc.renderTargets.size() <= 8);
+	assert(desc.vertexShader && desc.pixelShader);
+	assert(desc.vertexShader->GetSizeBytes() != 0);
+	assert(desc.pixelShader->GetSizeBytes() != 0);
 
     m_BindingLayout = desc.bindingLayout;
     m_VertexStride = 0;

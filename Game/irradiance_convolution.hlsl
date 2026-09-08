@@ -32,6 +32,10 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
 
     output.position = float4(pos[vertexID], 0.0, 1.0);
     output.texcoord = uv[vertexID];
+    
+    // Flip the x-coordinate of the texture coordinate to correct for the cubemap orientation. 
+    // DirectX uses a left-handed coordinate system, while the cubemap is typically defined in a right-handed coordinate system.
+    output.texcoord.x = 1.0 - output.texcoord.x;
 
     return output;
 }

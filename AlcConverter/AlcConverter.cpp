@@ -830,7 +830,7 @@ int main()
 
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
-    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_albedo.dds", "./Game/assets/lunar_rock2_albedo.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_albedo.dds", "./Game/assets/lunar_rock2_albedo.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_maps.dds", "./Game/assets/lunar_rock2_maps.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_normal.dds", "./Game/assets/lunar_rock2_normal.AlcAsset");
 
@@ -862,7 +862,7 @@ int main()
     //ConvertTextureDDS("C:\\Users\\danie\\Downloads\\TexturesDDS\\Maps.1008.dds", "./Game/assets/Maps.1008.AlcAsset");
 
 
-    //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\mars_ground.bmp", "C:\\Users\\danie\\Desktop\\mars_ground_diffuse.AlcAsset");
+    //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\ibl_brdf_lut.bmp", "./Game/assets/ibl_bdrf_lut.AlcAsset");
 
     //std::vector<AlcUUID> constantTextures;
     //std::vector<ParamDesc> desc;
@@ -887,7 +887,7 @@ int main()
 
 
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\moon_surface.FBX", "./Game/assets/moon_surface.AlcAsset");
-    //bool result = ConvertModel("C:\\Users\\Daniel\\Desktop\\City block2.obj", "C:\\Users\\Daniel\\Desktop\\City_block.AlcAsset");
+    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\sphere.FBX", "./Game/assets/Sphere.AlcAsset");
 
 
     std::cout << "Done\n";

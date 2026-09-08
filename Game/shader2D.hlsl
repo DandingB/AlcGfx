@@ -43,6 +43,7 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
     output.position = float4(pos[vertexID], 0.0, 1.0);
     output.texcoord = uv[vertexID];
 
+
     return output;
 }
 
@@ -68,8 +69,8 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
 #define ABSORPTION_FALLOFF 4e3 /* how much the absorption decreases the further away it gets from the maximum height */
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
-#define PRIMARY_STEPS 8 /* primary steps, affects quality the most */
-#define LIGHT_STEPS 4 /* light steps, how much steps in the light direction are taken */
+#define PRIMARY_STEPS 16 /* primary steps, affects quality the most */
+#define LIGHT_STEPS 8 /* light steps, how much steps in the light direction are taken */
 
 
 
@@ -225,6 +226,136 @@ float3 calculate_scattering(
         + opt_i.x * beta_ambient // and ambient
         ) * light_intensity + scene_color * opacity; // now make sure the background is rendered correctly
 }
+float3 calculate_light_attenuation(
+    float3 position, // world-space position where we want the received light
+    float3 lightDir, // direction from position towards the sun
+    float3 sunLight, // incoming sunlight color/intensity
+    float3 planet_position, // center of the planet
+    float planet_radius, // planet radius
+    float atmo_radius, // atmosphere radius
+    float3 beta_ray, // Rayleigh extinction coefficient
+    float3 beta_mie, // Mie extinction coefficient
+    float height_ray, // Rayleigh scale height
+    float height_mie, // Mie scale height
+    int steps // number of samples along the light ray
+)
+{
+    // Move into planet-local coordinates.
+    position -= planet_position;
+
+    // Normalize for safety.
+    lightDir = normalize(lightDir);
+
+    // ------------------------------------------------------------------
+    // If the point is below the planet surface, there is no sunlight.
+    // ------------------------------------------------------------------
+    float positionHeight = length(position);
+
+    if (positionHeight < planet_radius)
+        return float3(0.0, 0.0, 0.0);
+
+    // ------------------------------------------------------------------
+    // Find where the sunlight ray exits the atmosphere.
+    //
+    // We start at "position" and travel in lightDir.
+    // ------------------------------------------------------------------
+    float a = dot(lightDir, lightDir);
+    float b = 2.0 * dot(lightDir, position);
+    float c = dot(position, position) - atmo_radius * atmo_radius;
+
+    float discriminant = b * b - 4.0 * a * c;
+
+    if (discriminant < 0.0)
+        return float3(0.0, 0.0, 0.0);
+
+    float sqrtD = sqrt(discriminant);
+
+    float t0 = (-b - sqrtD) / (2.0 * a);
+    float t1 = (-b + sqrtD) / (2.0 * a);
+
+    // We want the forward intersection.
+    float rayLength = t1;
+
+    if (rayLength <= 0.0)
+        return float3(0.0, 0.0, 0.0);
+
+    // ------------------------------------------------------------------
+    // Check whether the planet itself blocks the sunlight.
+    //
+    // If the light ray intersects the planet before leaving the
+    // atmosphere, this point is in the planet's shadow.
+    // ------------------------------------------------------------------
+    c = dot(position, position) - planet_radius * planet_radius;
+
+    discriminant = b * b - 4.0 * a * c;
+
+    if (discriminant >= 0.0)
+    {
+        sqrtD = sqrt(discriminant);
+
+        float planetT0 = (-b - sqrtD) / (2.0 * a);
+        float planetT1 = (-b + sqrtD) / (2.0 * a);
+
+        // Any positive intersection means the planet is between
+        // this point and the sun.
+        if (planetT1 > 0.0)
+        {
+            // If the nearest planet intersection is in front of us,
+            // the sunlight is blocked.
+            if (planetT0 > 0.0)
+                return float3(0.0, 0.0, 0.0);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Integrate atmospheric density along the sunlight ray.
+    // ------------------------------------------------------------------
+
+    float stepSize = rayLength / float(steps);
+
+    float opticalDepthRay = 0.0;
+    float opticalDepthMie = 0.0;
+
+    for (int i = 0; i < steps; ++i)
+    {
+        // Midpoint sampling.
+        float t = (float(i) + 0.5) * stepSize;
+
+        float3 samplePos = position + lightDir * t;
+
+        float height = length(samplePos) - planet_radius;
+
+        // Outside atmosphere / numerical safety.
+        if (height < 0.0)
+            continue;
+
+        // Exponential density falloff.
+        float densityRay = exp(-height / height_ray);
+        float densityMie = exp(-height / height_mie);
+
+        opticalDepthRay += densityRay * stepSize;
+        opticalDepthMie += densityMie * stepSize;
+    }
+
+    // ------------------------------------------------------------------
+    // Beer-Lambert attenuation.
+    //
+    // Rayleigh is wavelength-dependent, so a long path preferentially
+    // removes blue light.
+    // ------------------------------------------------------------------
+
+    float3 opticalDepth =
+        beta_ray * opticalDepthRay +
+        beta_mie * opticalDepthMie;
+
+    float3 transmittance = exp(-opticalDepth);
+
+    // ------------------------------------------------------------------
+    // Return the light that actually reaches this position.
+    // ------------------------------------------------------------------
+
+    return sunLight * transmittance;
+}
 
 float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
 {
@@ -244,7 +375,7 @@ float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
     // Convert [cosOuter, cosInner] range into [0,1] using smoothstep
     float sunMask = smoothstep(cosOuter, cosInner, d);
     
-    color += float3(50, 50, 50) * sunMask;
+    color += float3(40.0, 40.0, 40.0) * sunMask;
     
     return color;
 }
@@ -354,25 +485,25 @@ Texture2D<float> shadowMap : register(t3);
 TextureCube<float4> cubeTexture : register(t4);
 TextureCube<float4> cubeTextureIrr : register(t5);
 Texture2D<float> depth : register(t6);
-
+Texture2D<float4> brdfLUT : register(t7);
 
 SamplerState textureSampler : register(s0);
 
 cbuffer data : register(b0)
 {
-    float3 cameraPosition;
-    float timeofday;
+    float4 cameraPosition;
+    float4 lightDirection;
     float4x4 view;
     float4x4 proj;
     float4x4 invView;
     float4x4 invProj;
     float4x4 lightView;
     float4x4 lightProj;
-    float exposure;
+    float4 exposure;
 };
 
 
-StructuredBuffer<SHCoefficients> shCoefficients : register(t7);
+StructuredBuffer<SHCoefficients> shCoefficients : register(t8);
 
 //cbuffer h : register(b1)
 //{
@@ -381,7 +512,7 @@ StructuredBuffer<SHCoefficients> shCoefficients : register(t7);
 
 
 
-float GetShadow(float3 position)
+float GetShadow(float3 position, float3 N, float3 L)
 {
     // Calculate the position from the lights perspective
     float4 lightViewPosition = float4(position, 1.0);
@@ -396,8 +527,16 @@ float GetShadow(float3 position)
     projectTexCoord.x = lightViewPosition.x / lightViewPosition.w / 2.0f + 0.5f;
     projectTexCoord.y = -lightViewPosition.y / lightViewPosition.w / 2.0f + 0.5f;
     
+    float ndotl = max(dot(N, L), 0.0);
+    
     float visibility = 1.0;
-    float bias = 0.00001f;
+    //float bias = 0.00001f;
+    
+    float minBias = 0.0000001f;
+    float maxBias = 0.00025f;
+
+    float bias = max(minBias * (1.0 - ndotl), maxBias * (1.0 - ndotl));
+
     
     // Check if the texture coords are inside the texture. If not, we are outside of the shadow map
     if ((saturate(projectTexCoord.x) == projectTexCoord.x) && (saturate(projectTexCoord.y) == projectTexCoord.y))
@@ -405,7 +544,7 @@ float GetShadow(float3 position)
         // Calculate the depth from the position to the light.
         float lightDepthValue = lightViewPosition.z;
         
-        float ran = random(projectTexCoord * timeofday);
+        //float ran = random(projectTexCoord * timeofday);
         
         float3 depthValue = shadowMap.Sample(textureSampler, projectTexCoord);
         if (lightDepthValue > depthValue.r + bias)
@@ -450,7 +589,7 @@ float3 WorldToScreen(float3 worldPos)
     return float3(uv, ndc.z);
 }
 
-float4 SSR(float2 uv)
+float4 SSR(float2 uv, float3 back)
 {
     float3 worldPos = world.SampleLevel(textureSampler, uv, 0).xyz;
 
@@ -458,13 +597,13 @@ float4 SSR(float2 uv)
     N = normalize(N);
 
     // Direction from surface toward camera
-    float3 V = normalize(cameraPosition - worldPos);
+    float3 V = normalize(cameraPosition.xyz - worldPos);
 
     // Reflection ray
     float3 R = normalize(reflect(-V, N));
 
     // Small offset to avoid immediately hitting the surface itself
-    float3 rayPos = worldPos + R * 0.5;
+    float3 rayPos = worldPos + R * 0.05;
 
     // SSR parameters
     const int MAX_STEPS = 64;
@@ -508,13 +647,53 @@ float4 SSR(float2 uv)
     }
 
     // No SSR hit
-    return float4(0.0, 0.0, 0.0, 0.0);
+    return float4(back, 1.0);
 }
+
+
+float RadicalInverse_VdC(uint bits)
+{
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return float(bits) * 2.3283064365386963e-10; // / 0x100000000
+}
+// ----------------------------------------------------------------------------
+float2 Hammersley(uint i, uint N)
+{
+    return float2(float(i) / float(N), RadicalInverse_VdC(i));
+}
+
+float3 ImportanceSampleGGX(float2 Xi, float3 N, float roughness)
+{
+    float a = roughness * roughness;
+	
+    float phi = 2.0 * PI * Xi.x;
+    float cosTheta = sqrt((1.0 - Xi.y) / (1.0 + (a * a - 1.0) * Xi.y));
+    float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+	
+    // from spherical coordinates to cartesian coordinates
+    float3 H;
+    H.x = cos(phi) * sinTheta;
+    H.y = sin(phi) * sinTheta;
+    H.z = cosTheta;
+	
+    // from tangent-space vector to world-space sample vector
+    float3 up = abs(N.z) < 0.999 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+    float3 tangent = normalize(cross(up, N));
+    float3 bitangent = cross(N, tangent);
+	
+    float3 sampleVec = tangent * H.x + bitangent * H.y + N * H.z;
+    return normalize(sampleVec);
+}
+
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
-    float3 lightDir = float3(cos(timeofday), sin(timeofday), 0);
-    float3 lightColor = float3(5.0, 5.0, 5.0);
+    float3 lightDir = lightDirection.xyz;
+    float3 lightColor = float3(1.0, 1.0, 1.0) * 100.0;
 
     float3 tex = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm = normal.Sample(textureSampler, input.texcoord).xyz;
@@ -529,15 +708,11 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
     float3 raydir = GetRayDir(input.texcoord * 2.0f - 1.0f, invView, invProj);
 
-    float3 groundNormal = float3(0, 0.05, 0);
-    float NDotL = dot(groundNormal, -lightDir);
 
     float3 N = norm;
-    float3 V = normalize(cameraPosition - worldpos);
+    float3 V = normalize(cameraPosition.xyz - worldpos);
     float3 R = reflect(-V, N);
-    
-    float3 cube = cubeTexture.Sample(textureSampler, N).rgb;
-    
+        
     // calculate reflectance at normal incidence; if dia-electric (like plastic) use F0 
     // of 0.04 and if it's a metal, use the albedo color as F0 (metallic workflow)    
     float3 F0 = float3(0.04, 0.04, 0.04);
@@ -550,9 +725,22 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         float3 L = normalize(-lightDir);
         float3 H = normalize(V + L);
 
-        float attenuation = 1.0;
+        float3 receivedLight = calculate_light_attenuation(
+            worldpos,
+            L,
+            lightColor,
+            PLANET_POS,
+            PLANET_RADIUS,
+            ATMOS_RADIUS,
+            RAY_BETA,
+            MIE_BETA,
+            HEIGHT_RAY,
+            HEIGHT_MIE,
+            PRIMARY_STEPS
+        );
         
-        float3 radiance = lightColor * attenuation * GetShadow(worldpos);
+
+        float3 radiance = lightColor * GetShadow(worldpos, N, L);
 
         // Cook-Torrance BRDF
         float NDF = DistributionGGX(N, H, roughness);
@@ -591,7 +779,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
    
     
-    float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb * 0.2;
+    float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb;
     //SHCoefficients grace = shCoefficients[0];
     //float3 irradiance = calcIrradiance(grace, N) * NDotL;
     //float3 irradiance = float3(0.2, 0.2, 0.2) * NDotL;
@@ -600,36 +788,59 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
     //const float MAX_REFLECTION_LOD = 4.0;
     //float3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
-    float3 reflection = SSR(input.texcoord).rgb;
+    
+    
+    
+    const uint SAMPLE_COUNT = 64u;
+    float totalWeight = 0.0;
+    float3 prefilteredColor = float3(0.0, 0.0, 0.0);
+    for (uint i = 0u; i < SAMPLE_COUNT; ++i)
+    {
+        float2 Xi = Hammersley(i, SAMPLE_COUNT);
+        float3 H = ImportanceSampleGGX(Xi, N, roughness);
+        float3 L = normalize(2.0 * dot(V, H) * H - V);
 
-    float3 prefilteredColor = cubeTexture.Sample(textureSampler, R).rgb;
-    //float2 brdf = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
-    float3 specular = reflection * (F * (1.0 - roughness));
+        float NdotL = max(dot(N, L), 0.0);
+        if (NdotL > 0.0)
+        {
+            prefilteredColor += cubeTexture.Sample(textureSampler, L).rgb * NdotL;
+            totalWeight += NdotL;
+        }
+    }
+    prefilteredColor = prefilteredColor / totalWeight;
+
+    
+    
+    
+    float3 reflection = SSR(input.texcoord, prefilteredColor).rgb;  
+    if (exposure.y != 1.0)
+    {
+        reflection = prefilteredColor;
+    }
+
+    float2 envBRDF = brdfLUT.Sample(textureSampler, float2(max(dot(N, V), 0.0), roughness)).rg;
+    float3 specular = reflection * (F * envBRDF.x + envBRDF.y);
     float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
 
     
     
     
-    float dist = distance(cameraPosition, worldpos);
+    float dist = distance(cameraPosition.xyz, worldpos);
     
     if (worldpos.x == 0.0 && worldpos.y == 0.0 && worldpos.z == 0.0)
     {
         dist = 1000000000.0;
-        
         color = DrawSunDisc(diffuse, raydir, L, dist);
     }
     
-
-    
-    
     //color = calculate_scattering(
-    //    cameraPosition, // the position of the camera
+    //    cameraPosition.xyz, // the position of the camera
     //    raydir, // the camera vector (ray direction of this pixel)
     //    dist, // max dist, essentially the scene depth
     //    color, // scene color, the color of the current pixel being rendered
     //    L, // light direction
-    //    float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
+    //    lightColor, // light intensity, 40 looks nice
     //    PLANET_POS, // position of the planet
     //    PLANET_RADIUS, // radius of the planet in meters
     //    ATMOS_RADIUS, // radius of the atmosphere in meters
@@ -658,8 +869,12 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //};
     
 
+    //color = cubeTexture.Sample(textureSampler, raydir).rgb;
 
-    color *= exp2(exposure);
+    
+    
+    
+    color *= exp2(exposure.x);
 
     //HDR tonemapping
     color = color / (color + float3(1, 1, 1));

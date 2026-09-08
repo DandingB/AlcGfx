@@ -349,13 +349,13 @@ inline mat4 TRS(const vec3& t, const vec3& r_eulerXYZ, const vec3& s) {
 }
 
 inline mat4 perspective(float fovyRadians, float aspect, float zNear, float zFar) {
-    // Right-handed, OpenGL-style depth (-1..1): camera looks down -Z
+    // Right-handed, depth (0..1): camera looks down -Z
     float f = 1.0f / std::tan(fovyRadians * 0.5f);
     mat4 r{};
     r(0, 0) = f / aspect;
     r(1, 1) = f;
-    r(2, 2) = (zFar + zNear) / (zNear - zFar);
-    r(2, 3) = (2.0f * zFar * zNear) / (zNear - zFar);
+    r(2, 2) = (zFar) / (zNear - zFar);
+    r(2, 3) = (zFar * zNear) / (zNear - zFar);
     r(3, 2) = -1.0f;
     return r;
 }
@@ -368,7 +368,7 @@ inline mat4 perspectiveRH(float fovyRadians, float aspect, float zNear, float zF
 
 
 inline mat4 perspectiveLH(float fovyRadians, float aspect, float zNear, float zFar) {
-    // Left-handed, D3D-style depth (0..1): camera looks down +Z
+    // Left-handed, depth (0..1): camera looks down +Z
     // Suits engines that use LH view space and 0..1 NDC Z.
     float f = 1.0f / std::tan(fovyRadians * 0.5f);
     mat4 r{};

@@ -32,6 +32,10 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
 
     output.position = float4(pos[vertexID], 0.0, 1.0);
     output.texcoord = uv[vertexID];
+    
+    // Flip the x-coordinate of the texture coordinate to correct for the cubemap orientation. 
+    // DirectX uses a left-handed coordinate system, while the cubemap is typically defined in a right-handed coordinate system.
+    output.texcoord.x = 1.0 - output.texcoord.x;
 
     return output;
 }
@@ -59,7 +63,7 @@ VertexOutput VSMain(uint vertexID : SV_VertexID)
 // and the steps (more looks better, but is slower)
 // the primary step has the most effect on looks
 #define PRIMARY_STEPS 16 /* primary steps, affects quality the most */
-#define LIGHT_STEPS 4 /* light steps, how much steps in the light direction are taken */
+#define LIGHT_STEPS 8 /* light steps, how much steps in the light direction are taken */
 
 
 
@@ -230,6 +234,8 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
     // Rotate into world space using invView's rotation (ignore translation)
     float3x3 rotWorld = (float3x3) invView;
     float3 raydir = normalize(mul(rotWorld, dirView));
+    
+    //raydir.z = -raydir.z; // Flip Z to match right-handed coordinate system
 
     return raydir;
 }
@@ -237,24 +243,49 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
 
 cbuffer data : register(b0)
 {
-    float3 cameraPosition;
-    float timeofday;
+    float4 cameraPosition;
+    float4 lightDirection;
     float4x4 invView;
     float4x4 invProj;
 };
 
+float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
+{
+    float3 rayDir = normalize(raydir);
+    float3 sunDir = normalize(lightDir);
+
+    // Convert degrees to cos(angle) so we avoid acos
+    float sunRadiusRad = radians(0.8);
+    float edgeSoftnessRad = radians(0.1);
+
+    float cosInner = cos(sunRadiusRad); // full intensity inside this
+    float cosOuter = cos(sunRadiusRad + edgeSoftnessRad); // fades out to 0 here
+
+    // Alignment between view direction and sun direction
+    float d = dot(rayDir, sunDir); // 1 = same direction, -1 = opposite
+
+    // Convert [cosOuter, cosInner] range into [0,1] using smoothstep
+    float sunMask = smoothstep(cosOuter, cosInner, d);
+    
+    color += float3(50, 50, 50) * sunMask;
+    
+    return color;
+}
 
 
 float4 PSMain(VertexOutput input) : SV_TARGET
 {
-    float3 lightDir = float3(cos(timeofday), sin(timeofday), 0);
+    float3 lightDir = lightDirection.xyz;
+    
     float3 raydir = GetRayDir(input.texcoord * 2.0 - 1.0, invView, invProj);
     float3 L = normalize(-lightDir);
     
     float3 color = float3(0.0, 0.0, 0.0); // background color (black)
     
+    //color = DrawSunDisc(color, raydir, L, 1000000000.0);
+
     //color = calculate_scattering(
-    //    cameraPosition, // the position of the camera
+    //    cameraPosition.xyz, // the position of the camera
     //    raydir, // the camera vector (ray direction of this pixel)
     //    1000000000.0, // max dist, essentially the scene depth
     //    color, // scene color, the color of the current pixel being rendered
@@ -273,11 +304,13 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    LIGHT_STEPS // steps in the light direction
     //);
     
+
+    
     if (raydir.y < 0)
     {
         float3 groundNormal = float3(0, 1, 0);
         float NDotL = dot(groundNormal, L);
-        color = float3(0.4, 0.4, 0.4) * NDotL * 0.5;
+        color = float3(0.5, 0.5, 0.5) * NDotL;
     }
     
 
