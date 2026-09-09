@@ -90,7 +90,6 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> cubeMapViewMip[10];
     std::unique_ptr<AlcTextureView> cubeMapViewRT[6];
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView;
-    std::unique_ptr<AlcTextureView> cubeMapIrradianceViewRT[6];
     std::unique_ptr<AlcTextureView> finalView;
 
 	AlcTextureView* gBufferViews[4];
@@ -1253,18 +1252,6 @@ public:
             viewDesc.baseArrayLayer = 0;
             viewDesc.arraySize = 6;
             frameResources.cubeMapIrradianceView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.cubeMapIrradiance.get()));
-
-            for (int i = 0; i < 6; i++)
-            {
-                AlcTextureViewDesc viewDesc2;
-                viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2D;
-                viewDesc2.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
-                viewDesc2.baseMipLevel = 0;
-                viewDesc2.mipCount = 1;
-                viewDesc2.baseArrayLayer = i;
-                viewDesc2.arraySize = 1;
-                frameResources.cubeMapIrradianceViewRT[i] = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, frameResources.cubeMapIrradiance.get()));
-            }
         }
 
         cubemapViewMatrices[0] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(1, 0, 0), alc::vec3(0, 1, 0));
