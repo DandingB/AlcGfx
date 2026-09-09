@@ -226,6 +226,7 @@ float3 calculate_scattering(
         + opt_i.x * beta_ambient // and ambient
         ) * light_intensity + scene_color * opacity; // now make sure the background is rendered correctly
 }
+
 float3 calculate_light_attenuation(
     float3 position, // world-space position where we want the received light
     float3 lightDir, // direction from position towards the sun
@@ -740,7 +741,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         );
         
 
-        float3 radiance = lightColor * GetShadow(worldpos, N, L);
+        float3 radiance = receivedLight * GetShadow(worldpos, N, L);
 
         // Cook-Torrance BRDF
         float NDF = DistributionGGX(N, H, roughness);
@@ -791,35 +792,39 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
     
     
-    const uint SAMPLE_COUNT = 64u;
-    float totalWeight = 0.0;
-    float3 prefilteredColor = float3(0.0, 0.0, 0.0);
-    for (uint i = 0u; i < SAMPLE_COUNT; ++i)
-    {
-        float2 Xi = Hammersley(i, SAMPLE_COUNT);
-        float3 H = ImportanceSampleGGX(Xi, N, roughness);
-        float3 L = normalize(2.0 * dot(V, H) * H - V);
-
-        float NdotL = max(dot(N, L), 0.0);
-        if (NdotL > 0.0)
-        {
-            prefilteredColor += cubeTexture.Sample(textureSampler, L).rgb * NdotL;
-            totalWeight += NdotL;
-        }
-    }
-    prefilteredColor = prefilteredColor / totalWeight;
 
     
+    float3 prefilteredColor = cubeTexture.SampleLevel(textureSampler, R, roughness * 5.0).rgb;
+    //if (exposure.z != 0.0)
+    //{
+        //const uint SAMPLE_COUNT = 1024u;
+        //float totalWeight = 0.0;
+        //prefilteredColor = float3(0.0, 0.0, 0.0);
+        //for (uint i = 0u; i < SAMPLE_COUNT; ++i)
+        //{
+        //    float2 Xi = Hammersley(i, SAMPLE_COUNT);
+        //    float3 H = ImportanceSampleGGX(Xi, N, roughness);
+        //    float3 L = normalize(2.0 * dot(V, H) * H - V);
+
+        //    float NdotL = max(dot(N, L), 0.0);
+        //    if (NdotL > 0.0)
+        //    {
+        //        prefilteredColor += cubeTexture.SampleLevel(textureSampler, L, 0.0).rgb * NdotL;
+        //        totalWeight += NdotL;
+        //    }
+        //}
+        //prefilteredColor = prefilteredColor / totalWeight;
+    //}
     
     
-    float3 reflection = SSR(input.texcoord, prefilteredColor).rgb;  
-    if (exposure.y != 1.0)
-    {
-        reflection = prefilteredColor;
-    }
+    //float3 reflection = SSR(input.texcoord, prefilteredColor).rgb;  
+    //if (exposure.y != 1.0)
+    //{
+    //    reflection = prefilteredColor;
+    //}
 
     float2 envBRDF = brdfLUT.Sample(textureSampler, float2(max(dot(N, V), 0.0), roughness)).rg;
-    float3 specular = reflection * (F * envBRDF.x + envBRDF.y);
+    float3 specular = prefilteredColor * (F * envBRDF.x + envBRDF.y);
     float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
 
@@ -834,25 +839,25 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         color = DrawSunDisc(diffuse, raydir, L, dist);
     }
     
-    //color = calculate_scattering(
-    //    cameraPosition.xyz, // the position of the camera
-    //    raydir, // the camera vector (ray direction of this pixel)
-    //    dist, // max dist, essentially the scene depth
-    //    color, // scene color, the color of the current pixel being rendered
-    //    L, // light direction
-    //    lightColor, // light intensity, 40 looks nice
-    //    PLANET_POS, // position of the planet
-    //    PLANET_RADIUS, // radius of the planet in meters
-    //    ATMOS_RADIUS, // radius of the atmosphere in meters
-    //    RAY_BETA, // Rayleigh scattering coefficient
-    //    MIE_BETA, // Mie scattering coefficient
-    //    AMBIENT_BETA, // ambient scattering, turned off for now
-    //    MIE_DIR, // Mie preferred scattering direction
-    //    HEIGHT_RAY, // Ra                           yleigh scale height
-    //    HEIGHT_MIE, // Mie scale height
-    //    PRIMARY_STEPS, // steps in the ray direction
-    //    LIGHT_STEPS // steps in the light direction
-    //);
+    color = calculate_scattering(
+        cameraPosition.xyz, // the position of the camera
+        raydir, // the camera vector (ray direction of this pixel)
+        dist, // max dist, essentially the scene depth
+        color, // scene color, the color of the current pixel being rendered
+        L, // light direction
+        lightColor, // light intensity, 40 looks nice
+        PLANET_POS, // position of the planet
+        PLANET_RADIUS, // radius of the planet in meters
+        ATMOS_RADIUS, // radius of the atmosphere in meters
+        RAY_BETA, // Rayleigh scattering coefficient
+        MIE_BETA, // Mie scattering coefficient
+        AMBIENT_BETA, // ambient scattering, turned off for now
+        MIE_DIR, // Mie preferred scattering direction
+        HEIGHT_RAY, // Ra                           yleigh scale height
+        HEIGHT_MIE, // Mie scale height
+        PRIMARY_STEPS, // steps in the ray direction
+        LIGHT_STEPS // steps in the light direction
+    );
     
     
     //SHCoefficients grace =
@@ -869,7 +874,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //};
     
 
-    //color = cubeTexture.Sample(textureSampler, raydir).rgb;
+    //color = cubeTexture.SampleLevel(textureSampler, raydir, 5.0).rgb;
 
     
     

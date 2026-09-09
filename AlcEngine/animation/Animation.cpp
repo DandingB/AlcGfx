@@ -41,6 +41,7 @@ int AlcAnimChannel::GetScaleIndex(float animationTime)
 
 AlcAnimation::AlcAnimation()
 {
+    m_Type = AlcResourceType::Animation;
 }
 
 AlcAnimation::~AlcAnimation()

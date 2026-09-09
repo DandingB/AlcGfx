@@ -10,12 +10,26 @@ enum class AlcResourceType
 	None,
 	Mesh,
 	MeshSkinned,
-	Texture,
+	Texture2D,
 	Material,
 	MaterialInstance,
 	Animation,
 };
 
+static std::string ResourceTypeToString(AlcResourceType type)
+{
+	switch (type)
+	{
+	case AlcResourceType::None: return "None";
+	case AlcResourceType::Mesh: return "Mesh";
+	case AlcResourceType::MeshSkinned: return "MeshSkinned";
+	case AlcResourceType::Texture2D: return "Texture2D";
+	case AlcResourceType::Material: return "Material";
+	case AlcResourceType::MaterialInstance: return "MaterialInstance";
+	case AlcResourceType::Animation: return "Animation";
+	default: return "None";
+	}
+}
 
 class AlcResource
 {
@@ -39,4 +53,6 @@ public:
 
 	static void AddResource(AlcUUID uuid, AlcResource* rc);
 	static void Clean();
+
+	static std::unordered_map<AlcUUID, AlcResource*>& GetMap() { return m_ResourceMap; }
 };

@@ -14,7 +14,8 @@ AlcMeshSubset::~AlcMeshSubset()
 AlcMesh::AlcMesh(std::vector<AlcMeshSubset> subsets, AlcVertexType type)
 {
 	m_MeshSubsets = std::move(subsets);
-	m_Type = type;
+	m_VertexType = type;
+	m_Type = AlcResourceType::Mesh;
 }
 
 AlcMesh::~AlcMesh()
@@ -35,6 +36,7 @@ AlcMeshSkinned::AlcMeshSkinned(std::vector<AlcMeshSubset> subsets, AlcSkeleton s
 	: AlcMesh(std::move(subsets), AlcVertexType::Mesh_Skinned)
 {
 	m_Skeleton = std::move(skeleton);
+	m_Type = AlcResourceType::MeshSkinned;
 }
 
 AlcMeshSkinned::~AlcMeshSkinned()

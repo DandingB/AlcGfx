@@ -4,12 +4,12 @@
 
 class CCamera
 {
-    alc::vec3 position;
+    alc::vec3 position = {0.0, 1.0, 3.0};
     alc::vec2 rotation;
 
     float speed = 1.0;
     float fov = 70.0;
-	float exposure = 2.0;
+	float exposure = 0.0;
 
 	bool grabCamera = false;
 

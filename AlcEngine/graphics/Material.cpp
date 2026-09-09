@@ -82,6 +82,8 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
 
         m_SkinnedPipelineState = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
     }
+
+    m_Type = AlcResourceType::Material;
 }
 
 AlcMaterial::~AlcMaterial()
@@ -117,6 +119,7 @@ void AlcMaterial::BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vert
 AlcMaterialInstance::AlcMaterialInstance(AlcUUID parentMaterial)
 {
     m_ParentMaterial = parentMaterial;
+    m_Type = AlcResourceType::MaterialInstance;
 }
 
 AlcMaterialInstance::~AlcMaterialInstance()

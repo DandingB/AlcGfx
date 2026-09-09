@@ -57,12 +57,12 @@ public:
 
 	void DrawMesh(AlcCommandBuffer* commandBuffer);
 
-	inline AlcVertexType GetVertexType() { return m_Type; }
+	inline AlcVertexType GetVertexType() { return m_VertexType; }
 	inline std::vector<AlcMeshSubset>& GetSubsets() { return m_MeshSubsets; }
 
 private:
 	std::vector<AlcMeshSubset> m_MeshSubsets;
-	AlcVertexType m_Type;
+	AlcVertexType m_VertexType;
 };
 
 

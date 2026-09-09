@@ -10,6 +10,7 @@ public:
 	{ 
 		m_Texture = std::unique_ptr<AlcTexture>(texture); 
 		m_View = std::unique_ptr<AlcTextureView>(view);
+		m_Type = AlcResourceType::Texture2D;
 	}
 
 	AlcTexture* GetTexture() { return m_Texture.get(); }

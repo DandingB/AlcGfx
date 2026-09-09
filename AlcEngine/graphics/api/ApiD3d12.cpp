@@ -500,6 +500,23 @@ D3d12PipelineState::D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader
     m_BindingLayout = bindingLayout;
     m_VertexStride = 0;
 
+
+    D3D12_STATIC_SAMPLER_DESC sampler = {};
+    sampler.Filter = D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT;
+    //sampler.Filter = D3D12_FILTER_ANISOTROPIC;
+    sampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    sampler.MipLODBias = 0;
+    sampler.MaxAnisotropy = 0;
+    sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+    sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
+    sampler.MinLOD = 0.0f;
+    sampler.MaxLOD = D3D12_FLOAT32_MAX;
+    sampler.ShaderRegister = 0;
+    sampler.RegisterSpace = 0;
+    sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+
     //ComPtr<ID3DBlob> errorBuff;
     //ComPtr<ID3DBlob> computeShader;
     //D3DCompileFromFile(L"Compute.hlsl", nullptr, nullptr, "main", "cs_5_0", D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION, 0, &computeShader, &errorBuff);
@@ -511,7 +528,8 @@ D3d12PipelineState::D3d12PipelineState(AlcBindingLayout bindingLayout, AlcShader
     D3D12_ROOT_SIGNATURE_DESC computeRootSignatureDesc = {};
     computeRootSignatureDesc.NumParameters = static_cast<UINT>(rootParameters.size());
     computeRootSignatureDesc.pParameters = rootParameters.data();
-    computeRootSignatureDesc.NumStaticSamplers = 0;
+    computeRootSignatureDesc.NumStaticSamplers = 1;
+    computeRootSignatureDesc.pStaticSamplers = &sampler;
     computeRootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_DENY_VERTEX_SHADER_ROOT_ACCESS |
         D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
         D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |

@@ -887,7 +887,7 @@ int main()
 
 
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\moon_surface.FBX", "./Game/assets/moon_surface.AlcAsset");
-    bool result = ConvertModel("C:\\Users\\danie\\Desktop\\sphere.FBX", "./Game/assets/Sphere.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\sphere.FBX", "./Game/assets/Sphere.AlcAsset");
 
 
     std::cout << "Done\n";

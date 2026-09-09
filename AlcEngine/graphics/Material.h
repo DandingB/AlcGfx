@@ -56,6 +56,8 @@ public:
 	AlcMaterialInstance(AlcUUID parentMaterial);
 	~AlcMaterialInstance();
 
+	AlcUUID GetParentMaterial() { return m_ParentMaterial; }
+
 	void BindResources(AlcCommandBuffer* commandList);
 
 	void AddTexture(AlcUUID texture);

@@ -67,11 +67,6 @@ public:
     //AlcUUID GetMaterialReferenceFromSlot(uint8_t slot);
 };
 
-float g_Time = 0.f;
-float g_TimeOfDay = 0.f;
-alc::vec3 g_LightDirection = alc::normalize(alc::vec3(1.f, 0.f, 0.f));
-
-unsigned int g_BufferSelection = 0;
 
 struct FrameResources
 {
@@ -92,6 +87,7 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> gBuffer_WorldPosView;
     std::unique_ptr<AlcTextureView> shadowMapView;
     std::unique_ptr<AlcTextureView> cubeMapView;
+    std::unique_ptr<AlcTextureView> cubeMapViewMip[10];
     std::unique_ptr<AlcTextureView> cubeMapViewRT[6];
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView;
     std::unique_ptr<AlcTextureView> cubeMapIrradianceViewRT[6];
@@ -107,10 +103,11 @@ class GameApp : public Application
 
 	FrameResources frameResources;
 
-    std::unique_ptr<AlcPipelineState> pipelineState2D;
-    std::unique_ptr<AlcPipelineState> pipelineState2DCube;
-    std::unique_ptr<AlcPipelineState> ps2DIrradanceConv;
-    std::unique_ptr<AlcPipelineState> ps_Final;
+    std::unique_ptr<AlcPipelineState> pi_PBR;
+    std::unique_ptr<AlcPipelineState> pi_CubeMap;
+    std::unique_ptr<AlcPipelineState> pi_IrradanceConv;
+    std::unique_ptr<AlcPipelineState> pi_PrefilterRoughness;
+    std::unique_ptr<AlcPipelineState> pi_Final;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
@@ -121,9 +118,23 @@ class GameApp : public Application
 
     AlcUUID m_Standard = AlcUUID(0xda1025ee6b59f6a8);
     AlcUUID m_Color;
+    AlcUUID m_Parallax;
 
     AlcUUID mi_MarsGround;
     AlcUUID mi_Color;
+
+    AlcUUID mesh_Astronaut = AlcUUID(0x8bb6c337f46e2044);
+    AlcUUID mesh_MarsGround = AlcUUID(0xfe5d5d9279e465f);
+    AlcUUID mesh_Sphere = AlcUUID(0x575712c8cef53769);
+    AlcUUID anim_AstronautIdle = AlcUUID(0x819ed2d98ee1e3ac);
+
+    MeshComponent   meshComponent;
+    AlcSkeletonPose pose;
+
+    alc::mat4 cubemapViewMatrices[6];
+
+    CCamera camera;
+    InputComponent inputComponent;
 
     struct
     {
@@ -131,23 +142,15 @@ class GameApp : public Application
 		alc::vec4 params; // x: roughness, y: metallic, z: unused, w: unused
 	} colorParams;
 
-    AlcUUID mesh_Astronaut = AlcUUID(0x8bb6c337f46e2044);
-    AlcUUID mesh_MarsGround = AlcUUID(0xfe5d5d9279e465f);
-    AlcUUID mesh_Sphere = AlcUUID(0x575712c8cef53769);
 
-    AlcUUID anim_AstronautIdle = AlcUUID(0x819ed2d98ee1e3ac);
+    float       m_Time = 0.f;
+    alc::vec3   m_LightDirection = alc::normalize(alc::vec3(1.f, 0.f, 0.f));
+    unsigned int m_BufferSelection = 0;
 
-    AlcSkeletonPose pose;
+    bool m_EnableSSR = false;
+    bool m_LivePrefiltering = false;
+    bool m_ShowImGui = true;
 
-    MeshComponent meshComponent;
-
-    alc::mat4 cubemapViewMatrices[6];
-
-    CCamera camera;
-    InputComponent inputComponent;
-
-    float rot = 0.f;
-    bool enableSSR = false;
 
 public:
     GameApp()
@@ -155,15 +158,9 @@ public:
         
     }
 
-    void Rotate(float value)
-    {
-        g_TimeOfDay += value;
-        //rot += value;
-    }
-
     void BufferCycle()
     {
-        g_BufferSelection = ++g_BufferSelection % 4;
+        
 	}
 
     void Initialize() override
@@ -186,6 +183,7 @@ public:
         InputManager::Get().m_ActionMappings.AddMapping("Jump", InputCode::Space);
         InputManager::Get().m_ActionMappings.AddMapping("GrabCamera", InputCode::MouseButtonRight);
         InputManager::Get().m_ActionMappings.AddMapping("BufferCycle", InputCode::E);
+        InputManager::Get().m_ActionMappings.AddMapping("ImGuiToggle", InputCode::Tab);
         
         InputManager::Get().m_AxisMappings.AddAxisMapping("MoveForward");
         InputManager::Get().m_AxisMappings.AddAxisSource("MoveForward", InputCode::W, 1.0);
@@ -208,8 +206,13 @@ public:
 
         camera.SetupInput();
 
-        inputComponent.BindAxis("Rotate", std::bind(&GameApp::Rotate, this, std::placeholders::_1));
-        inputComponent.BindAction("BufferCycle", KeyState::KEY_PRESSED, std::bind(&GameApp::BufferCycle, this));
+        inputComponent.BindAction("BufferCycle", KeyState::KEY_PRESSED, [this]() {
+            m_BufferSelection = ++m_BufferSelection % 4;
+        });
+
+        inputComponent.BindAction("ImGuiToggle", KeyState::KEY_PRESSED, [this]() {
+            m_ShowImGui = !m_ShowImGui;
+        });
 
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
 
@@ -236,6 +239,21 @@ public:
         }
 
         {
+            AlcShader ps1("_BUILD/shaders/ParallaxPS.shaderbin");
+            std::vector<AlcUUID> constantTextures;
+            std::vector<ParamDesc> parameters =
+            {
+                { "diffuse", ParamType::Texture },
+                { "normal", ParamType::Texture },
+                { "maps", ParamType::Texture },
+                { "viewPos", ParamType::Buffer },
+            };
+            AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
+            m_Parallax = AlcUUID();
+            AlcResourceManager::AddResource(m_Parallax, material1);
+        }
+
+        {
             mi_Color = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Color);
 			materialInstance2->AddData(&colorParams, sizeof(colorParams));
@@ -244,10 +262,11 @@ public:
 
         {
             mi_MarsGround = AlcUUID();
-            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Standard);
+            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
             materialInstance2->AddTexture(AlcUUID(0x6921ad6502cb18db));
             materialInstance2->AddTexture(AlcUUID(0xce7cbb261bc825d9));
             materialInstance2->AddTexture(AlcUUID(0xf91ce21af1c22787));
+            materialInstance2->AddData(&camera.GetPosition(), sizeof(alc::vec3));
             AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
         }
 
@@ -275,7 +294,7 @@ public:
         alc::mat4 View = camera.GetViewMatrix();
         alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
-        alc::mat4 lightView = alc::lookAt(-g_LightDirection * 500.f, alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
+        alc::mat4 lightView = alc::lookAt(-m_LightDirection * 500.f, alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
         alc::mat4 lightProj = alc::orthographic(10.f, 10.f, 0.1f, 1000.0f);
 
 
@@ -283,7 +302,7 @@ public:
 
         RenderImGui();
 
-        memcpy(computeBuffer->Data(), &g_TimeOfDay, sizeof(float));
+        memcpy(computeBuffer->Data(), &m_Time, sizeof(float));
 
         AlcCommandBuffer* cmdBuffer1 = device->BeginCommandList();
 		RenderPass_Compute(cmdBuffer1);
@@ -307,7 +326,7 @@ public:
         PIXEndEvent();
 #endif
 
-        g_Time += delta;
+        m_Time += delta;
 
     }
 
@@ -367,50 +386,65 @@ public:
                 true
             };
             cmdBuffer->BeginRenderPass(options);
-            cmdBuffer->SetGraphicsPipeline(pipelineState2DCube.get());
+
             struct TransformationData {
                 alc::vec3 cameraPosition;
                 float _padding;
-				alc::vec3 lightDirection;
-				float _padding2;
+                alc::vec3 lightDirection;
+                float _padding2;
                 alc::mat4 invView;
                 alc::mat4 invProj;
-            } transformationData = { 
+            } transformationData = {
                 alc::vec3({ 0, 0, 0 }),
                 0,
-                g_LightDirection,
+                m_LightDirection,
                 0,
-				alc::inverse(cubemapViewMatrices[i]),
+                alc::inverse(cubemapViewMatrices[i]),
                 alc::inverse(projMatrix),
             };
+
+            cmdBuffer->SetGraphicsPipeline(pi_CubeMap.get());
             cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
             cmdBuffer->Draw(3);
 		}
 
 
-
-        for (int i = 0; i < 6; i++)
         {
-            AlcCommandBuffer::RenderPassOptions options =
-            {
-                {
-                    frameResources.cubeMapIrradianceViewRT[i].get(),
-                },
-                nullptr,
-                true
-            };
-            cmdBuffer->BeginRenderPass(options);
-            cmdBuffer->SetGraphicsPipeline(ps2DIrradanceConv.get());
-            struct TransformationData {
-                alc::mat4 invView;
-                alc::mat4 invProj;
-            } transformationData = {
-                alc::inverse(cubemapViewMatrices[i]),
-                alc::inverse(projMatrix),
-            };
+            AlcTextureDesc& cubeMapDesc = frameResources.cubeMapIrradiance->GetDesc();
+
+            cmdBuffer->SetComputePipeline(pi_IrradanceConv.get());
             cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
-            cmdBuffer->BindDynamicBuffer(1, sizeof(transformationData), &transformationData);
-            cmdBuffer->Draw(3);
+            cmdBuffer->BindTexture(1, frameResources.cubeMapIrradianceView.get());
+            cmdBuffer->Dispatch(cubeMapDesc.width, cubeMapDesc.height, 6);
+        }
+
+        {
+            AlcTextureDesc& cubeMapDesc = frameResources.cubeMap->GetDesc();
+
+            for (int mipLevel = 1; mipLevel < cubeMapDesc.mipmapLevelCount; mipLevel++)
+            {
+
+                uint32_t mipSize = (uint32_t)(cubeMapDesc.width / std::pow(2, mipLevel));
+
+                struct
+                {
+                    uint32_t mipSize;
+                    uint32_t mipLevel;
+                    uint32_t numSamples;
+                    float    roughness;
+                } params = {
+                    mipSize,
+                    mipLevel,
+                    1024,
+                    (float)mipLevel / (cubeMapDesc.mipmapLevelCount - 1)
+                };
+
+                cmdBuffer->SetComputePipeline(pi_PrefilterRoughness.get());
+                cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
+                cmdBuffer->BindTexture(1, frameResources.cubeMapViewMip[mipLevel].get());
+                cmdBuffer->BindDynamicBuffer(2, sizeof(params), &params);
+                cmdBuffer->Dispatch(mipSize / 8, mipSize / 8, 6);
+            }
         }
 
 
@@ -434,7 +468,7 @@ public:
         {
             alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
-            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInDegrees = m_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
@@ -453,23 +487,26 @@ public:
             AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
 
             pose.resize(mesh->GetSkeleton().size());
-            SetAnimation(g_Time, anim, pose);
+            SetAnimation(m_Time, anim, pose);
 
-            if (g_Time > anim->DurationInSeconds())
-                g_Time = 0;
+            if (m_Time > anim->DurationInSeconds())
+                m_Time = 0;
 
             CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
 
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+            
 
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+            
 
-            cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
+            
 
             int i = 0;
             for (AlcMeshSubset& subset : mesh->GetSubsets())
             {
                 AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
+                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
+                material->BindMaterial(cmdBuffer, mesh->GetVertexType());
+                cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
                 materialInstance->BindResources(cmdBuffer);
 
                 cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
@@ -482,7 +519,7 @@ public:
         {
             alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
-            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInDegrees = m_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.5, 0.5, 0.5));
@@ -495,7 +532,7 @@ public:
             } transformationData = { modelMatrix, lightView, lightProj };
 
             AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Parallax);
             AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
 
             assert(mesh);
@@ -521,9 +558,9 @@ public:
             } transformationData = { modelMatrix, lightView, lightProj };
 
             AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_Sphere);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
+            
             AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
-
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
             assert(mesh);
 
             material->BindMaterial(cmdBuffer, mesh->GetVertexType());
@@ -558,7 +595,7 @@ public:
         {
             alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
-            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInDegrees = m_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
@@ -575,24 +612,23 @@ public:
 
             AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
             AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
-            SetAnimation(g_Time, anim, pose);
+            SetAnimation(m_Time, anim, pose);
 
-            if (g_Time > anim->DurationInSeconds())
-                g_Time = 0;
+            if (m_Time > anim->DurationInSeconds())
+                m_Time = 0;
 
             CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
 
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
-
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-
-            cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
-
+  
             int i = 0;
             for (AlcMeshSubset& subset : mesh->GetSubsets())
             {
                 AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
+                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
+                material->BindMaterial(cmdBuffer, mesh->GetVertexType());
                 materialInstance->BindResources(cmdBuffer);
+                cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
+
 
                 cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
                 cmdBuffer->BindIndexBuffer(subset.GetIndexBuffer());
@@ -604,7 +640,7 @@ public:
         {
             alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
-            float angleInDegrees = g_Time / 2.f * 45.f;
+            float angleInDegrees = m_Time / 2.f * 45.f;
             float angleInRadians = angleInDegrees * M_PI / 180.0f;
             alc::mat4 rotationMatrix = alc::rotateY(0);
             alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.5, 0.5, 0.5));
@@ -617,8 +653,8 @@ public:
             } transformationData = { modelMatrix, view, proj };
 
             AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Standard);
             AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
+            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
 
             assert(mesh);
 
@@ -673,7 +709,7 @@ public:
             true
         };
         cmdBuffer->BeginRenderPass(options);
-        cmdBuffer->SetGraphicsPipeline(pipelineState2D.get());
+        cmdBuffer->SetGraphicsPipeline(pi_PBR.get());
 
         cmdBuffer->BindTexture(0, frameResources.gBuffer_AlbedoView.get());
         cmdBuffer->BindTexture(1, frameResources.gBuffer_NormalView.get());
@@ -703,7 +739,7 @@ public:
         } data = { 
             camera.GetPosition(),
             0,
-            g_LightDirection,
+            m_LightDirection,
             0,
             view,
             proj,
@@ -711,7 +747,7 @@ public:
             alc::inverse(proj),
             lightView,
             lightProj,
-			alc::vec4(camera.GetExposure(),enableSSR,0,0),
+			alc::vec4(camera.GetExposure(),m_EnableSSR,m_LivePrefiltering,0),
         };
 
         cmdBuffer->BindDynamicBuffer(8, sizeof(data), &data);
@@ -731,8 +767,8 @@ public:
             true
         };
         cmdBuffer->BeginRenderPass(options2);
-        cmdBuffer->SetGraphicsPipeline(ps_Final.get());
-        cmdBuffer->BindTexture(0, frameResources.gBufferViews[g_BufferSelection]);
+        cmdBuffer->SetGraphicsPipeline(pi_Final.get());
+        cmdBuffer->BindTexture(0, frameResources.gBufferViews[m_BufferSelection]);
 		cmdBuffer->Draw(3);
 
         cmdBuffer->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::RenderTarget, AlcResourceState::Present);
@@ -900,7 +936,7 @@ public:
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
 
-            pipelineState2D = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+            pi_PBR = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
         // Cube map pipeline state
@@ -920,7 +956,7 @@ public:
             };
             pipelineDesc.renderTargets =
             {
-                { AlcPixelFormat::R16G16B16A16_Float, false }
+                { AlcPixelFormat::R32G32B32A32_Float, false }
             };
             pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
             pipelineDesc.cullMode = AlcCullMode::Back;
@@ -928,32 +964,32 @@ public:
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
 
-            pipelineState2DCube = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+            pi_CubeMap = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
         // Irradiance convolution pipeline state
         {
-            AlcShader vs1("_BUILD/shaders/irradiance_convolutionVS.shaderbin");
-            AlcShader ps1("_BUILD/shaders/irradiance_convolutionPS.shaderbin");
-
-            AlcGraphicsPipelineDesc pipelineDesc = {};
-            pipelineDesc.inputLayout = {};
-            pipelineDesc.bindingLayout =
+            AlcShader cs1("_BUILD/shaders/IrradianceConvolutionCS.shaderbin");
+            AlcBindingLayout computeBindingLayout =
             {
-                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 0 },
             };
-            pipelineDesc.renderTargets =
-            {
-                { AlcPixelFormat::R16G16B16A16_Float, false }
-            };
-            pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
-            pipelineDesc.cullMode = AlcCullMode::Back;
-            pipelineDesc.depthStencil = false;
-            pipelineDesc.vertexShader = &vs1;
-            pipelineDesc.pixelShader = &ps1;
+            
+            pi_IrradanceConv = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
+        }
 
-            ps2DIrradanceConv = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+		// Prefiltered environment map pipeline state
+        {
+            AlcShader cs1("_BUILD/shaders/PrefilterRoughnessCS.shaderbin");
+            AlcBindingLayout computeBindingLayout =
+            {
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
+            };
+ 
+            pi_PrefilterRoughness = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
         }
 
 		// Final composition pipeline state
@@ -977,7 +1013,7 @@ public:
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
 
-            ps_Final = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
+            pi_Final = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
 
@@ -1076,15 +1112,15 @@ public:
         meshComponent.m_MaterialInstances.insert({ 0, miBaseColor1001 });
         meshComponent.m_MaterialInstances.insert({ 1, miBaseColor1007 });
         meshComponent.m_MaterialInstances.insert({ 2, miBaseColor1006 });
-        meshComponent.m_MaterialInstances.insert({ 3, mi_MarsGround });
-        meshComponent.m_MaterialInstances.insert({ 4, mi_MarsGround });
+        meshComponent.m_MaterialInstances.insert({ 3, miBaseColor1006 });
+        meshComponent.m_MaterialInstances.insert({ 4, miBaseColor1006 });
         meshComponent.m_MaterialInstances.insert({ 5, miBaseColor1005 });
         meshComponent.m_MaterialInstances.insert({ 6, miBaseColor1005 });
         meshComponent.m_MaterialInstances.insert({ 7, miBaseColor1004 });
         meshComponent.m_MaterialInstances.insert({ 8, miBaseColor1008 });
         meshComponent.m_MaterialInstances.insert({ 9, miBaseColor1002 });
         meshComponent.m_MaterialInstances.insert({ 10, miBaseColor1003 });
-        meshComponent.m_MaterialInstances.insert({ 11, mi_MarsGround });
+        meshComponent.m_MaterialInstances.insert({ 11, miBaseColor1006 });
 
         //AlcUUID te;
         //AlcMaterialInstance* mi;
@@ -1149,32 +1185,43 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
-            desc.width = 64;
-            desc.height = 64;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            desc.width = 256;
+            desc.height = 256;
             desc.depth = 1;
             desc.arraySize = 6;
             desc.sampleCount = 1;
-            desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::RenderTarget;
+            desc.mipmapLevelCount = 6;
+            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite | AlcTextureUsage::RenderTarget;
             desc.access = AlcCpuAccess::Private;
             frameResources.cubeMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
-
             AlcTextureViewDesc viewDesc;
             viewDesc.viewType = AlcTextureViewDesc::TextureViewTypeCube;
-            viewDesc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            viewDesc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
             viewDesc.baseMipLevel = 0;
-            viewDesc.mipCount = 1;
+            viewDesc.mipCount = desc.mipmapLevelCount;
             viewDesc.baseArrayLayer = 0;
             viewDesc.arraySize = 6;
             frameResources.cubeMapView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.cubeMap.get()));
+
+            for (int i = 0; i < desc.mipmapLevelCount; i++)
+            {
+                AlcTextureViewDesc viewDesc2;
+                viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2DArray;
+                viewDesc2.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+                viewDesc2.baseMipLevel = i;
+                viewDesc2.mipCount = 1;
+                viewDesc2.baseArrayLayer = 0;
+                viewDesc2.arraySize = 6;
+                frameResources.cubeMapViewMip[i] = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, frameResources.cubeMap.get()));
+            }
 
             for (int i = 0; i < 6; i++)
             {
                 AlcTextureViewDesc viewDesc2;
                 viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2D;
-                viewDesc2.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+                viewDesc2.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
                 viewDesc2.baseMipLevel = 0;
                 viewDesc2.mipCount = 1;
                 viewDesc2.baseArrayLayer = i;
@@ -1186,21 +1233,21 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
-            desc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
             desc.width = 8;
             desc.height = 8;
             desc.depth = 1;
             desc.arraySize = 6;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::RenderTarget;
+            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite | AlcTextureUsage::RenderTarget;
             desc.access = AlcCpuAccess::Private;
             frameResources.cubeMapIrradiance = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
 
             AlcTextureViewDesc viewDesc;
             viewDesc.viewType = AlcTextureViewDesc::TextureViewTypeCube;
-            viewDesc.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+            viewDesc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
             viewDesc.baseMipLevel = 0;
             viewDesc.mipCount = 1;
             viewDesc.baseArrayLayer = 0;
@@ -1211,7 +1258,7 @@ public:
             {
                 AlcTextureViewDesc viewDesc2;
                 viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2D;
-                viewDesc2.pixelFormat = AlcPixelFormat::R16G16B16A16_Float;
+                viewDesc2.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
                 viewDesc2.baseMipLevel = 0;
                 viewDesc2.mipCount = 1;
                 viewDesc2.baseArrayLayer = i;
@@ -1234,61 +1281,109 @@ public:
 
         ImGui::NewFrame();
 
-        ImGui::Begin("Info");
-        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
-        ImGui::Text("Rendering size %d x %d", desc.width, desc.height);
-        ImGui::Text("Camera position x: %f, y: %f, z: %f", camera.GetPosition().x, camera.GetPosition().y, camera.GetPosition().z);
-        ImGui::SliderFloat("Camera Speed", &camera.GetSpeed(), 0.0f, 24.0f);
-        ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
-        ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
-        ImGui::Checkbox("Enable SSR", &enableSSR);
-        ImGui::Text("Light Direction");
+        if (m_ShowImGui)
         {
-            static alc::vec2 value(0.5f, 0.5f);
-            ImVec2 size(300, 200);
-            ImGui::InvisibleButton("##2d", size);
-            ImDrawList* draw = ImGui::GetWindowDrawList();
-            ImVec2 p_min = ImGui::GetItemRectMin();
-            ImVec2 p_max = ImGui::GetItemRectMax();
-            // Draw plane
-            draw->AddRectFilled(p_min, p_max, IM_COL32(40, 40, 40, 255));
-            // Convert mouse position -> normalized [0,1] coordinates
-            if (ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left))
+            ImGui::Begin("Info");
+            ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+            ImGui::Text("Rendering size %d x %d", desc.width, desc.height);
+            ImGui::Text("Camera position x: %f, y: %f, z: %f", camera.GetPosition().x, camera.GetPosition().y, camera.GetPosition().z);
+            ImGui::SliderFloat("Camera Speed", &camera.GetSpeed(), 0.0f, 24.0f);
+            ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
+            ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
+            ImGui::Checkbox("Enable SSR", &m_EnableSSR);
+            ImGui::Checkbox("Live Prefiltering", &m_LivePrefiltering);
+            ImGui::Text("Light Direction");
             {
-                ImVec2 mouse = ImGui::GetIO().MousePos;
+                static alc::vec2 value(0.5f, 0.5f);
+                ImVec2 size(300, 200);
+                ImGui::InvisibleButton("##2d", size);
+                ImDrawList* draw = ImGui::GetWindowDrawList();
+                ImVec2 p_min = ImGui::GetItemRectMin();
+                ImVec2 p_max = ImGui::GetItemRectMax();
+                // Draw plane
+                draw->AddRectFilled(p_min, p_max, IM_COL32(40, 40, 40, 255));
+                // Convert mouse position -> normalized [0,1] coordinates
+                if (ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left))
+                {
+                    ImVec2 mouse = ImGui::GetIO().MousePos;
 
-                float x = (mouse.x - p_min.x) / size.x;
-                float y = (mouse.y - p_min.y) / size.y;
+                    float x = (mouse.x - p_min.x) / size.x;
+                    float y = (mouse.y - p_min.y) / size.y;
 
-                x = (x < 0.0f) ? 0.0f : (x > 1.0f) ? 1.0f : x;
-                y = (y < 0.0f) ? 0.0f : (y > 1.0f) ? 1.0f : y;
+                    x = (x < 0.0f) ? 0.0f : (x > 1.0f) ? 1.0f : x;
+                    y = (y < 0.0f) ? 0.0f : (y > 1.0f) ? 1.0f : y;
 
-                value.x = x;
-                value.y = y;
+                    value.x = x;
+                    value.y = y;
 
-                float yaw = value.x * 2.0f * M_PI;
-                float pitch = (value.y - 0.5f) * M_PI;
+                    float yaw = value.x * 2.0f * M_PI;
+                    float pitch = (value.y - 0.5f) * M_PI;
 
-                g_LightDirection.x = std::cos(pitch) * std::sin(-yaw);
-                g_LightDirection.y = std::sin(pitch);
-                g_LightDirection.z = std::cos(pitch) * std::cos(-yaw);
+                    m_LightDirection.x = std::cos(pitch) * std::sin(-yaw);
+                    m_LightDirection.y = std::sin(pitch);
+                    m_LightDirection.z = std::cos(pitch) * std::cos(-yaw);
+                }
+                // Draw current value
+                ImVec2 cursor(
+                    p_min.x + value.x * size.x,
+                    p_min.y + value.y * size.y
+                );
+                draw->AddCircleFilled(cursor, 5.0f, IM_COL32(255, 255, 255, 255));
             }
-            // Draw current value
-            ImVec2 cursor(
-                p_min.x + value.x * size.x,
-                p_min.y + value.y * size.y
-            );
-            draw->AddCircleFilled(cursor, 5.0f, IM_COL32(255, 255, 255, 255));
+            ImGui::CollapsingHeader("Color Parameters");
+            ImGui::ColorPicker4("Albedo", (float*)&colorParams.color);
+            ImGui::SliderFloat("Roughness", &colorParams.params[0], 0.0f, 1.0f);
+            ImGui::SliderFloat("Metallic", &colorParams.params[1], 0.0f, 1.0f);
+
+
+            ImGui::End();
+
+            ImGui::Begin("Resource Manager");
+
+
+            static AlcUUID selectedItem;
+
+            ImGui::Columns(3, "items_columns");
+
+            ImGui::Text("UUID");
+            ImGui::NextColumn();
+
+            ImGui::Text("Type");
+            ImGui::NextColumn();
+
+            ImGui::Text("Filename");
+            ImGui::NextColumn();
+
+            ImGui::Separator();
+
+            for (auto& item : AlcResourceManager::GetMap())
+            {
+                AlcUUID uuid = item.first;
+                AlcResource* resource = item.second;
+
+                bool selected = (selectedItem == uuid);
+
+                std::stringstream ss;
+                ss << std::hex << uuid;
+
+                if (ImGui::Selectable(ss.str().c_str(), selected,
+                    ImGuiSelectableFlags_SpanAllColumns))
+                {
+                    selectedItem = uuid;
+                }
+                ImGui::NextColumn();
+
+                ImGui::Text("%s", ResourceTypeToString(resource->m_Type).c_str());
+                ImGui::NextColumn();
+
+                ImGui::Text("%s", resource->m_Filename.c_str());
+                ImGui::NextColumn();
+
+            }
+            ImGui::End();
         }
-		ImGui::CollapsingHeader("Color Parameters");
-		ImGui::ColorPicker4("Albedo", (float*)&colorParams.color);
-        ImGui::SliderFloat("Roughness", &colorParams.params[0], 0.0f, 1.0f);
-		ImGui::SliderFloat("Metallic", &colorParams.params[1], 0.0f, 1.0f);
-
-
-        ImGui::End();
-
         ImGui::Render();
+       
     }
 
     void LoadAllAssets(AlcGraphicsDevice* device)
@@ -1318,26 +1413,31 @@ public:
             case AlcFileType::MESH:
                 AlcMesh* mesh;
                 LoadMesh(filename, &mesh, &uuid, device);
+				mesh->m_Filename = filename;
                 AlcResourceManager::AddResource(uuid, mesh);
                 break;
             case AlcFileType::SKINNED_MESH:
                 AlcMeshSkinned* smesh;
                 LoadSkinnedMesh(filename, &smesh, &uuid, device);
+                smesh->m_Filename = filename;
                 AlcResourceManager::AddResource(uuid, smesh);
                 break;
             case AlcFileType::TEXTURE:
                 AlcTexture2D* texture;
                 LoadTexture(filename, &texture, &uuid, device);
+                texture->m_Filename = filename;
                 AlcResourceManager::AddResource(uuid, texture);
                 break;
             case AlcFileType::ANIMATION:
                 AlcAnimation* anim;
                 LoadAnimation(filename, &anim, &uuid);
+                anim->m_Filename = filename;
                 AlcResourceManager::AddResource(uuid, anim);
                 break;
             case AlcFileType::MATERIAL:
                 AlcMaterial* mat;
                 LoadMaterial(filename, &mat, &uuid, device);
+                mat->m_Filename = filename;
                 AlcResourceManager::AddResource(uuid, mat);
                 break;
             }
