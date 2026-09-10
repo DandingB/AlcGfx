@@ -1,7 +1,7 @@
 #define PI 3.14159265359
 
 TextureCube<float4> cubeTexture : register(t0);
-RWTexture2DArray<float4> irrTexture : register(u0);
+RWTexture2DArray<float4> irrTexture : register(u1);
 SamplerState textureSampler : register(s0);
 
 float3 CubeFaceDirection(uint face, float2 uv)

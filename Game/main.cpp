@@ -90,6 +90,7 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> cubeMapViewMip[10];
     std::unique_ptr<AlcTextureView> cubeMapViewRT[6];
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView;
+    std::unique_ptr<AlcTextureView> cubeMapIrradianceView2;
     std::unique_ptr<AlcTextureView> finalView;
 
 	AlcTextureView* gBufferViews[4];
@@ -217,7 +218,12 @@ public:
 
 		InitPipelineStates();
 
+                printf("Here 1\n");
+
         LoadAllAssets(device.get());
+
+                printf("Here 2\n");
+
 
         fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), AlcBufferUsage::ShaderRead, AlcCpuAccess::Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
@@ -258,7 +264,6 @@ public:
 			materialInstance2->AddData(&colorParams, sizeof(colorParams));
             AlcResourceManager::AddResource(mi_Color, materialInstance2);
         }
-
         {
             mi_MarsGround = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
@@ -413,14 +418,14 @@ public:
 
             cmdBuffer->SetComputePipeline(pi_IrradanceConv.get());
             cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
-            cmdBuffer->BindTexture(1, frameResources.cubeMapIrradianceView.get());
+            cmdBuffer->BindTexture(1, frameResources.cubeMapIrradianceView2.get());
             cmdBuffer->Dispatch(cubeMapDesc.width, cubeMapDesc.height, 6);
         }
 
         {
             AlcTextureDesc& cubeMapDesc = frameResources.cubeMap->GetDesc();
 
-            for (int mipLevel = 1; mipLevel < cubeMapDesc.mipmapLevelCount; mipLevel++)
+            for (uint32_t mipLevel = 1; mipLevel < cubeMapDesc.mipmapLevelCount; mipLevel++)
             {
 
                 uint32_t mipSize = (uint32_t)(cubeMapDesc.width / std::pow(2, mipLevel));
@@ -442,7 +447,7 @@ public:
                 cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
                 cmdBuffer->BindTexture(1, frameResources.cubeMapViewMip[mipLevel].get());
                 cmdBuffer->BindDynamicBuffer(2, sizeof(params), &params);
-                cmdBuffer->Dispatch(mipSize / 8, mipSize / 8, 6);
+                cmdBuffer->Dispatch(mipSize, mipSize, 6);
             }
         }
 
@@ -972,7 +977,7 @@ public:
             AlcBindingLayout computeBindingLayout =
             {
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },
-                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 1 },
             };
             
             pi_IrradanceConv = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
@@ -984,7 +989,7 @@ public:
             AlcBindingLayout computeBindingLayout =
             {
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },
-                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 1 },
                 { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
             };
  
@@ -1252,6 +1257,16 @@ public:
             viewDesc.baseArrayLayer = 0;
             viewDesc.arraySize = 6;
             frameResources.cubeMapIrradianceView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.cubeMapIrradiance.get()));
+
+            AlcTextureViewDesc viewDesc2;
+            viewDesc2.viewType = AlcTextureViewDesc::TextureViewType2DArray;
+            viewDesc2.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
+            viewDesc2.baseMipLevel = 0;
+            viewDesc2.mipCount = 1;
+            viewDesc2.baseArrayLayer = 0;
+            viewDesc2.arraySize = 6;
+            frameResources.cubeMapIrradianceView2 = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc2, frameResources.cubeMapIrradiance.get()));
+
         }
 
         cubemapViewMatrices[0] = alc::lookAt(alc::vec3(0, 0, 0), alc::vec3(1, 0, 0), alc::vec3(0, 1, 0));

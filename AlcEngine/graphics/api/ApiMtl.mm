@@ -597,7 +597,7 @@ void MtlCommandBuffer::DrawIndexed(size_t indexCount)
 void MtlCommandBuffer::Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ)
 {
     assert(m_MtlComputeCommandEncoder);
-    [m_MtlComputeCommandEncoder dispatchThreads:MTLSizeMake(threadGroupCountX,threadGroupCountY,threadGroupCountZ) threadsPerThreadgroup:MTLSizeMake(4,4,1)];
+    [m_MtlComputeCommandEncoder dispatchThreads:MTLSizeMake(threadGroupCountX,threadGroupCountY,threadGroupCountZ) threadsPerThreadgroup:MTLSizeMake(1,1,1)];
 }
 
 void MtlCommandBuffer::TransitionResource(AlcTexture* texture, AlcResourceState before, AlcResourceState after)

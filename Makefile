@@ -74,11 +74,12 @@ compileshaders:
 	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubeVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/irradiance_convolution.hlsl OUT=irradiance_convolutionVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/irradiance_convolution.hlsl OUT=irradiance_convolutionPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaderFinal.hlsl OUT=shaderFinalPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
 	$(MAKE)  compileshader SHADER=./Game/ColorPS.hlsl OUT=ColorPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/ParallaxPS.hlsl OUT=ParallaxPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/IrradianceConvolutionCS.hlsl OUT=IrradianceConvolutionCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/PrefilterRoughnessCS.hlsl OUT=PrefilterRoughnessCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 
 
 

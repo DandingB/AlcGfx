@@ -1,7 +1,7 @@
 #define PI 3.14159265359
 
 TextureCube<float4> cube : register(t0);
-RWTexture2DArray<float4> cubeMip : register(u0);
+RWTexture2DArray<float4> cubeMip : register(u1);
 SamplerState textureSampler : register(s0);
 
 cbuffer PrefilterParams : register(b0)
@@ -107,7 +107,7 @@ float3 CubeFaceDirection(uint face, float2 uv)
     return normalize(dir);
 }
 
-[numthreads(8, 8, 1)]
+[numthreads(1, 1, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint2 pixel = DTid.xy;
