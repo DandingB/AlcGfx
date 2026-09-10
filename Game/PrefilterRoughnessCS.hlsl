@@ -128,7 +128,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 N = CubeFaceDirection(face, uv);
     float3 V = N;
 
-    const uint SAMPLE_COUNT = 1024u;
+    const uint SAMPLE_COUNT = 256u;
     float totalWeight = 0.0;
     float3 prefilteredColor = float3(0.0, 0.0, 0.0);
     for (uint i = 0u; i < SAMPLE_COUNT; ++i)

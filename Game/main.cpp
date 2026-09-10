@@ -419,7 +419,7 @@ public:
             cmdBuffer->SetComputePipeline(pi_IrradanceConv.get());
             cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
             cmdBuffer->BindTexture(1, frameResources.cubeMapIrradianceView2.get());
-            cmdBuffer->Dispatch(cubeMapDesc.width, cubeMapDesc.height, 6);
+            cmdBuffer->Dispatch(cubeMapDesc.width / 8, cubeMapDesc.height / 8, 6);
         }
 
         {
@@ -447,7 +447,7 @@ public:
                 cmdBuffer->BindTexture(0, frameResources.cubeMapView.get());
                 cmdBuffer->BindTexture(1, frameResources.cubeMapViewMip[mipLevel].get());
                 cmdBuffer->BindDynamicBuffer(2, sizeof(params), &params);
-                cmdBuffer->Dispatch(mipSize, mipSize, 6);
+                cmdBuffer->Dispatch(mipSize/8, mipSize/8, 6);
             }
         }
 
