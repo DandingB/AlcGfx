@@ -441,7 +441,7 @@ public:
                 } params = {
                     mipSize,
                     mipLevel,
-                    prefilterSampleCount,
+                    (uint32_t)prefilterSampleCount,
                     (float)mipLevel / (cubeMapDesc.mipmapLevelCount - 1)
                 };
 
