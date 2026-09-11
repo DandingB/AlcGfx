@@ -10,22 +10,20 @@ class AlcShader;
 
 enum class AlcPixelFormat
 {
-    Unknown,
-    R8G8B8A8_UNORM,
-    R8G8B8A8_UNORM_SRGB,
+    Unknown                 = 0,
+    R8G8B8A8_UNORM          = 1,
+    R8G8B8A8_UNORM_SRGB     = 2,
 
-    R32G32B32A32_Float,
-    R16G16B16A16_Float,
+    R32G32B32A32_Float      = 3,
+    R16G16B16A16_Float      = 4, 
 
-    
+    D32_Float               = 5,
 
-    D32_Float,
+    BC1_UNORM               = 6,
+    BC2_UNORM               = 7,
+    BC3_UNORM               = 8,
 
-    BC1_UNORM,
-    BC2_UNORM,
-    BC3_UNORM,
-
-    R10G10B10A2_UNORM,
+    R10G10B10A2_UNORM       = 9,
 };
 
 enum AlcFormat

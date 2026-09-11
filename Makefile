@@ -13,20 +13,19 @@ compile:
 	$(CXX) main.cpp $(LIBS) $(FLAGS) -o App.exe
 
 compileshaders:
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shaderVS.shaderbin ./Game/shader.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderPS.shaderbin ./Game/shader.hlsl
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shader_skinnedVS.shaderbin ./Game/shader_skinned.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader_skinnedPS.shaderbin ./Game/shader_skinned.hlsl
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shader2DVS.shaderbin ./Game/shader2D.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shader2DPS.shaderbin ./Game/shader2D.hlsl
-	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/shaderCubeVS.shaderbin ./Game/shaderCube.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderCubePS.shaderbin ./Game/shaderCube.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/shaderFinalPS.shaderbin ./Game/shaderFinal.hlsl
-	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shadercompute.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ColorPS.shaderbin ./Game/ColorPS.hlsl
-	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ParallaxPS.shaderbin ./Game/ParallaxPS.hlsl
-	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/IrradianceConvolutionCS.shaderbin ./Game/IrradianceConvolutionCS.hlsl
-	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/PrefilterRoughnessCS.shaderbin ./Game/PrefilterRoughnessCS.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/MeshStaticVS.shaderbin ./Game/shaders/MeshStaticVS.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/MeshSkinnedVS.shaderbin ./Game/shaders/MeshSkinnedVS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/M_Standard_PS.shaderbin ./Game/shaders/M_Standard_PS.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/FullscreenVS.shaderbin ./Game/shaders/FullscreenVS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/DeferredPS.shaderbin ./Game/shaders/DeferredPS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/CompositePS.shaderbin ./Game/shaders/CompositePS.hlsl
+	./tools/dxc/dxc -T vs_6_0 -E VSMain -Fo ./_BUILD/shaders/CubeVS.shaderbin ./Game/shaders/CubeVS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/CubePS.shaderbin ./Game/shaders/CubePS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ColorPS.shaderbin ./Game/shaders/ColorPS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ParallaxPS.shaderbin ./Game/shaders/ParallaxPS.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/IrradianceConvolutionCS.shaderbin ./Game/shaders/IrradianceConvolutionCS.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/PrefilterRoughnessCS.shaderbin ./Game/shaders/PrefilterRoughnessCS.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shaders/shadercompute.hlsl
 else
 
 
@@ -66,22 +65,19 @@ compilelib:
 	
 
 compileshaders:
-	$(MAKE)  compileshader SHADER=./Game/shader_skinned.hlsl OUT=shader_skinnedVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader_skinned.hlsl OUT=shader_skinnedPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader.hlsl OUT=shaderVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader.hlsl OUT=shaderPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shader2D.hlsl OUT=shader2DPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubeVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
-	$(MAKE)  compileshader SHADER=./Game/shaderCube.hlsl OUT=shaderCubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shaderFinal.hlsl OUT=shaderFinalPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
-	$(MAKE)  compileshader SHADER=./Game/ColorPS.hlsl OUT=ColorPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/ParallaxPS.hlsl OUT=ParallaxPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
-	$(MAKE)  compileshader SHADER=./Game/IrradianceConvolutionCS.hlsl OUT=IrradianceConvolutionCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
-	$(MAKE)  compileshader SHADER=./Game/PrefilterRoughnessCS.hlsl OUT=PrefilterRoughnessCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
-
-
+	$(MAKE)  compileshader SHADER=./Game/shaders/MeshStaticVS.hlsl OUT=MeshStaticVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/MeshSkinnedVS.hlsl OUT=MeshSkinnedVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/M_Standard_PS.hlsl OUT=M_Standard_PS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/FullscreenVS.hlsl OUT=FullscreenVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/DeferredPS.hlsl OUT=DeferredPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/CompositePS.hlsl OUT=CompositePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/CubeVS.hlsl OUT=CubeVS.shaderbin ENTRY=VSMain PROFILE=vs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/CubePS.hlsl OUT=CubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/ColorPS.hlsl OUT=ColorPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/ParallaxPS.hlsl OUT=ParallaxPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/IrradianceConvolutionCS.hlsl OUT=IrradianceConvolutionCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/PrefilterRoughnessCS.hlsl OUT=PrefilterRoughnessCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
 
 
 

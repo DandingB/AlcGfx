@@ -64,27 +64,3 @@ VertexOutput VSMain(VertexInput input)
 
     return output;
 }
-
-// Pixel shader --------------------------------------------------------
-
-Texture2D<float4> colorTexture : register(t0);
-Texture2D<float4> normalTexture : register(t1);
-SamplerState textureSampler : register(s0); // Set to point/nearest in your sampler state
-
-struct PS_OUTPUT
-{
-    float4 color : SV_Target0;
-    float4 normal : SV_Target1;
-    float4 world : SV_Target2;
-};
-
-PS_OUTPUT PSMain(VertexOutput input)
-{
-    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-
-    PS_OUTPUT output;
-    output.color = colorSample;
-    output.normal = float4(input.normal.xyz, 1.0);
-    output.world = float4(input.worldpos.xyz, 1.0);
-    return output;
-}

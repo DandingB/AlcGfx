@@ -21,6 +21,8 @@
 #include <sstream>
 #include <cmath>
 
+static int prefilterSampleCount = 1024;
+static int atmosphereStepCount = 16;
 
 struct Vertex {
     struct {
@@ -116,7 +118,7 @@ class GameApp : public Application
     std::unique_ptr<AlcTexture> texture2;
     std::unique_ptr<AlcTextureView> texture2View;
 
-    AlcUUID m_Standard = AlcUUID(0xda1025ee6b59f6a8);
+    AlcUUID m_Standard = AlcUUID(0xe9cb6251f0ab897d);
     AlcUUID m_Color;
     AlcUUID m_Parallax;
 
@@ -439,7 +441,7 @@ public:
                 } params = {
                     mipSize,
                     mipLevel,
-                    1024,
+                    prefilterSampleCount,
                     (float)mipLevel / (cubeMapDesc.mipmapLevelCount - 1)
                 };
 
@@ -908,8 +910,8 @@ public:
     {
         // PBR pipeline state
         {
-            AlcShader vs1("_BUILD/shaders/shader2DVS.shaderbin");
-            AlcShader ps1("_BUILD/shaders/shader2DPS.shaderbin");
+            AlcShader vs1("_BUILD/shaders/FullscreenVS.shaderbin");
+            AlcShader ps1("_BUILD/shaders/DeferredPS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -945,8 +947,8 @@ public:
 
         // Cube map pipeline state
         {
-            AlcShader vs1("_BUILD/shaders/shaderCubeVS.shaderbin");
-            AlcShader ps1("_BUILD/shaders/shaderCubePS.shaderbin");
+            AlcShader vs1("_BUILD/shaders/CubeVS.shaderbin");
+            AlcShader ps1("_BUILD/shaders/CubePS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout =
@@ -998,8 +1000,8 @@ public:
 
 		// Final composition pipeline state
         {
-            AlcShader vs1("_BUILD/shaders/shader2DVS.shaderbin");
-            AlcShader ps1("_BUILD/shaders/shaderFinalPS.shaderbin");
+            AlcShader vs1("_BUILD/shaders/FullscreenVS.shaderbin");
+            AlcShader ps1("_BUILD/shaders/CompositePS.shaderbin");
 
             AlcGraphicsPipelineDesc pipelineDesc = {};
             pipelineDesc.inputLayout = {};
@@ -1292,6 +1294,8 @@ public:
             ImGui::SliderFloat("Camera Speed", &camera.GetSpeed(), 0.0f, 24.0f);
             ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
             ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
+            ImGui::SliderInt("Prefilter Sample Count", &prefilterSampleCount, 1, 4096);
+            ImGui::SliderInt("Atmosphere Primary Steps", &atmosphereStepCount, 1, 128);
             ImGui::Checkbox("Enable SSR", &m_EnableSSR);
             ImGui::Checkbox("Live Prefiltering", &m_LivePrefiltering);
             ImGui::Text("Light Direction");

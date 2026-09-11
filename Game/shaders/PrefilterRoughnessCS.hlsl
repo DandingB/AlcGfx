@@ -107,28 +107,33 @@ float3 CubeFaceDirection(uint face, float2 uv)
     return normalize(dir);
 }
 
-[numthreads(1, 1, 1)]
+[numthreads(8, 8, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint2 pixel = DTid.xy;
     uint face = DTid.z;
 
+    uint width, height, elements;
+    cubeMip.GetDimensions(width, height, elements);
+
+    
     // Output is 6 faces
-    if (pixel.x >= MipSize ||
-        pixel.y >= MipSize ||
+    if (pixel.x >= width ||
+        pixel.y >= height ||
         face >= 6)
     {
         return;
     }
+    
 
     // Texel center -> [0,1]
-    float2 uv = (float2(pixel) + 0.5) / float(MipSize);
+    float2 uv = (float2(pixel) + 0.5) / float(width);
 
     // Reflection / normal direction for this cubemap texel
     float3 N = CubeFaceDirection(face, uv);
     float3 V = N;
 
-    const uint SAMPLE_COUNT = 256u;
+    const uint SAMPLE_COUNT = NumSamples;
     float totalWeight = 0.0;
     float3 prefilteredColor = float3(0.0, 0.0, 0.0);
     for (uint i = 0u; i < SAMPLE_COUNT; ++i)

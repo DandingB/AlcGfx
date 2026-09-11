@@ -716,10 +716,14 @@ bool ConvertAnimation(std::string infile, std::string outfile, std::vector<AlcBo
 
 bool CreateMaterial(std::string outfile, std::string pixelShader, std::vector<AlcUUID>& constantTextures, std::vector<ParamDesc>& desc)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     FILE* file = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::MATERIAL;
     fwrite(&header, sizeof(AlcFileHeader), 1, file);
 
@@ -750,10 +754,14 @@ bool CreateMaterial(std::string outfile, std::string pixelShader, std::vector<Al
 
 bool CreateMaterialInstance(std::string outfile, AlcUUID parentMaterial, std::vector<ParamDesc>& desc, std::vector<ParamValue>& values)
 {
+    AlcUUID uuid = GetAssetUUID(outfile);
+    if (!uuid.ValidUUID())
+        uuid = AlcUUID();
+
     FILE* file = fopen(outfile.c_str(), "wb");
 
     AlcFileHeader header;
-    header.uuid = AlcUUID();
+    header.uuid = uuid;
     header.type = AlcFileType::MATERIALINST;
     fwrite(&header, sizeof(AlcFileHeader), 1, file);
 
@@ -864,13 +872,13 @@ int main()
 
     //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\ibl_brdf_lut.bmp", "./Game/assets/ibl_bdrf_lut.AlcAsset");
 
-    //std::vector<AlcUUID> constantTextures;
-    //std::vector<ParamDesc> desc;
-    //desc.push_back({ "diffuse", ParamType::Texture });
-    //desc.push_back({ "normal", ParamType::Texture });
-    //desc.push_back({ "maps", ParamType::Texture });
+    std::vector<AlcUUID> constantTextures;
+    std::vector<ParamDesc> desc;
+    desc.push_back({ "diffuse", ParamType::Texture });
+    desc.push_back({ "normal", ParamType::Texture });
+    desc.push_back({ "maps", ParamType::Texture });
 
-    //CreateMaterial("./Game/assets/M_Standard.AlcAsset", "shaderPS.shaderbin", constantTextures, desc);
+    CreateMaterial("./Game/assets/M_Standard.AlcAsset", "M_Standard_PS.shaderbin", constantTextures, desc);
 
 
     //AlcUUID parentMaterial = AlcUUID(69);

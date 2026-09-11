@@ -1,49 +1,3 @@
-#define GAMMA 2.2f
-#define PI 3.14159265359
-
-struct VertexOutput
-{
-    float4 position : SV_POSITION;
-    float2 texcoord : TEXCOORD0;
-};
-
-
-// Vertex shader -------------------------------------------------------
-
-VertexOutput VSMain(uint vertexID : SV_VertexID)
-{
-    VertexOutput output;
-    
-    float2 pos[3] =
-    {
-        float2(-1.0, -1.0),
-        float2(3.0, -1.0),
-        float2(-1.0, 3.0),
-        
-    };
-
-    float2 uv[3] =
-    {
-        float2(0.0, 1.0),
-        float2(2.0, 1.0),
-        float2(0.0, -1.0),
-        
-    };
-
-    output.position = float4(pos[vertexID], 0.0, 1.0);
-    output.texcoord = uv[vertexID];
-    
-    // Flip the x-coordinate of the texture coordinate to correct for the cubemap orientation. 
-    // DirectX uses a left-handed coordinate system, while the cubemap is typically defined in a right-handed coordinate system.
-    output.texcoord.x = 1.0 - output.texcoord.x;
-
-    return output;
-}
-
-
-
-// Pixel shader --------------------------------------------------------
-
 
 // first, lets define some constants to use (planet radius, position, and scattering coefficients)
 #define PLANET_POS         float3(0.0, -3389e3, 0.0)
@@ -220,34 +174,139 @@ float3 calculate_scattering(
         ) * light_intensity + scene_color * opacity; // now make sure the background is rendered correctly
 }
 
-float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
+
+
+
+float3 calculate_light_attenuation(
+    float3 position, // world-space position where we want the received light
+    float3 lightDir, // direction from position towards the sun
+    float3 sunLight, // incoming sunlight color/intensity
+    float3 planet_position, // center of the planet
+    float planet_radius, // planet radius
+    float atmo_radius, // atmosphere radius
+    float3 beta_ray, // Rayleigh extinction coefficient
+    float3 beta_mie, // Mie extinction coefficient
+    float height_ray, // Rayleigh scale height
+    float height_mie, // Mie scale height
+    int steps // number of samples along the light ray
+)
 {
-    ndc.y = -ndc.y;
+    // Move into planet-local coordinates.
+    position -= planet_position;
 
-    // Go from NDC to view space (camera at origin)
-    float4 viewPos = mul(invProj, float4(ndc, 1.0f, 1.0f));
-    viewPos /= viewPos.w;
+    // Normalize for safety.
+    lightDir = normalize(lightDir);
 
-    // View-space direction from camera
-    float3 dirView = normalize(viewPos.xyz);
+    // ------------------------------------------------------------------
+    // If the point is below the planet surface, there is no sunlight.
+    // ------------------------------------------------------------------
+    float positionHeight = length(position);
 
-    // Rotate into world space using invView's rotation (ignore translation)
-    float3x3 rotWorld = (float3x3) invView;
-    float3 raydir = normalize(mul(rotWorld, dirView));
-    
-    //raydir.z = -raydir.z; // Flip Z to match right-handed coordinate system
+    if (positionHeight < planet_radius)
+        return float3(0.0, 0.0, 0.0);
 
-    return raydir;
+    // ------------------------------------------------------------------
+    // Find where the sunlight ray exits the atmosphere.
+    //
+    // We start at "position" and travel in lightDir.
+    // ------------------------------------------------------------------
+    float a = dot(lightDir, lightDir);
+    float b = 2.0 * dot(lightDir, position);
+    float c = dot(position, position) - atmo_radius * atmo_radius;
+
+    float discriminant = b * b - 4.0 * a * c;
+
+    if (discriminant < 0.0)
+        return float3(0.0, 0.0, 0.0);
+
+    float sqrtD = sqrt(discriminant);
+
+    float t0 = (-b - sqrtD) / (2.0 * a);
+    float t1 = (-b + sqrtD) / (2.0 * a);
+
+    // We want the forward intersection.
+    float rayLength = t1;
+
+    if (rayLength <= 0.0)
+        return float3(0.0, 0.0, 0.0);
+
+    // ------------------------------------------------------------------
+    // Check whether the planet itself blocks the sunlight.
+    //
+    // If the light ray intersects the planet before leaving the
+    // atmosphere, this point is in the planet's shadow.
+    // ------------------------------------------------------------------
+    c = dot(position, position) - planet_radius * planet_radius;
+
+    discriminant = b * b - 4.0 * a * c;
+
+    if (discriminant >= 0.0)
+    {
+        sqrtD = sqrt(discriminant);
+
+        float planetT0 = (-b - sqrtD) / (2.0 * a);
+        float planetT1 = (-b + sqrtD) / (2.0 * a);
+
+        // Any positive intersection means the planet is between
+        // this point and the sun.
+        if (planetT1 > 0.0)
+        {
+            // If the nearest planet intersection is in front of us,
+            // the sunlight is blocked.
+            if (planetT0 > 0.0)
+                return float3(0.0, 0.0, 0.0);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Integrate atmospheric density along the sunlight ray.
+    // ------------------------------------------------------------------
+
+    float stepSize = rayLength / float(steps);
+
+    float opticalDepthRay = 0.0;
+    float opticalDepthMie = 0.0;
+
+    for (int i = 0; i < steps; ++i)
+    {
+        // Midpoint sampling.
+        float t = (float(i) + 0.5) * stepSize;
+
+        float3 samplePos = position + lightDir * t;
+
+        float height = length(samplePos) - planet_radius;
+
+        // Outside atmosphere / numerical safety.
+        if (height < 0.0)
+            continue;
+
+        // Exponential density falloff.
+        float densityRay = exp(-height / height_ray);
+        float densityMie = exp(-height / height_mie);
+
+        opticalDepthRay += densityRay * stepSize;
+        opticalDepthMie += densityMie * stepSize;
+    }
+
+    // ------------------------------------------------------------------
+    // Beer-Lambert attenuation.
+    //
+    // Rayleigh is wavelength-dependent, so a long path preferentially
+    // removes blue light.
+    // ------------------------------------------------------------------
+
+    float3 opticalDepth =
+        beta_ray * opticalDepthRay +
+        beta_mie * opticalDepthMie;
+
+    float3 transmittance = exp(-opticalDepth);
+
+    // ------------------------------------------------------------------
+    // Return the light that actually reaches this position.
+    // ------------------------------------------------------------------
+
+    return sunLight * transmittance;
 }
-
-
-cbuffer data : register(b0)
-{
-    float4 cameraPosition;
-    float4 lightDirection;
-    float4x4 invView;
-    float4x4 invProj;
-};
 
 float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
 {
@@ -267,52 +326,7 @@ float3 DrawSunDisc(float3 color, float3 raydir, float3 lightDir, float depth)
     // Convert [cosOuter, cosInner] range into [0,1] using smoothstep
     float sunMask = smoothstep(cosOuter, cosInner, d);
     
-    color += float3(50, 50, 50) * sunMask;
+    color += float3(40.0, 40.0, 40.0) * sunMask;
     
     return color;
-}
-
-
-float4 PSMain(VertexOutput input) : SV_TARGET
-{
-    float3 lightDir = lightDirection.xyz;
-    
-    float3 raydir = GetRayDir(input.texcoord * 2.0 - 1.0, invView, invProj);
-    float3 L = normalize(-lightDir);
-    
-    float3 color = float3(0.0, 0.0, 0.0); // background color (black)
-    
-    //color = DrawSunDisc(color, raydir, L, 1000000000.0);
-
-    color = calculate_scattering(
-       cameraPosition.xyz, // the position of the camera
-       raydir, // the camera vector (ray direction of this pixel)
-       1000000000.0, // max dist, essentially the scene depth
-       color, // scene color, the color of the current pixel being rendered
-       L, // light direction
-       float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
-       PLANET_POS, // position of the planet
-       PLANET_RADIUS, // radius of the planet in meters
-       ATMOS_RADIUS, // radius of the atmosphere in meters
-       RAY_BETA, // Rayleigh scattering coefficient
-       MIE_BETA, // Mie scattering coefficient
-       AMBIENT_BETA, // ambient scattering, turned off for now
-       MIE_DIR, // Mie preferred scattering direction
-       HEIGHT_RAY, // Ra                           yleigh scale height
-       HEIGHT_MIE, // Mie scale height
-       PRIMARY_STEPS, // steps in the ray direction
-       LIGHT_STEPS // steps in the light direction
-    );
-    
-
-    
-    if (raydir.y < 0)
-    {
-        float3 groundNormal = float3(0, 1, 0);
-        float NDotL = dot(groundNormal, L);
-        color = float3(0.5, 0.5, 0.5) * NDotL;
-    }
-    
-
-    return float4(color, 1.0f);
 }

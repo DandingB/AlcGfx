@@ -154,7 +154,7 @@ void ConvertPixelFormat(
         break;
     case AlcPixelFormat::R10G10B10A2_UNORM:
         outResourceFormat = DXGI_FORMAT_R10G10B10A2_TYPELESS;
-        outSrvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;   // if ShaderRead is set
+        outSrvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
         outRtvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
         outDsvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
         outUavFormat = DXGI_FORMAT_R10G10B10A2_UNORM;

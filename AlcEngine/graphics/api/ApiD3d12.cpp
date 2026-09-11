@@ -33,6 +33,8 @@ static const DXGI_FORMAT s_D3d12PixelFormatMap[] =
     DXGI_FORMAT_R32G32B32A32_FLOAT,
     DXGI_FORMAT_R16G16B16A16_FLOAT,
     DXGI_FORMAT_D32_FLOAT,
+    DXGI_FORMAT_BC1_UNORM,
+    DXGI_FORMAT_BC2_UNORM,
     DXGI_FORMAT_BC3_UNORM,
     DXGI_FORMAT_R10G10B10A2_UNORM,
 };
@@ -907,6 +909,9 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
         dxgiFactory->CreateSwapChainForHwnd(m_D3d12CommandQueue.Get(), hWnd, &swapChainDesc, nullptr, nullptr, &swapChain1);
         swapChain1.As(&m_D3d12SwapChain);
 
+        // Set color space for HDR
+        //dx12_check(m_D3d12SwapChain->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020));
+
         dxgiFactory->MakeWindowAssociation(hWnd, DXGI_MWA_NO_ALT_ENTER);
 
         // Get the current back buffer (can be 0,1,2 but most likely 0)
@@ -935,7 +940,7 @@ void D3d12GraphicsDevice::Initialize(void* platformWindow)
     desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     desc.NumDescriptors = 1;
     desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-    m_D3d12Device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&g_pd3dSrvDescHeap));
+    dx12_check(m_D3d12Device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&g_pd3dSrvDescHeap)));
 
     ImGui_ImplDX12_InitInfo info{};
     info.Device = m_D3d12Device.Get();

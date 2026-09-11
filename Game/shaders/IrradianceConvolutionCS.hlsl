@@ -45,7 +45,7 @@ float3 CubeFaceDirection(uint face, float2 uv)
     return normalize(dir);
 }
 
-[numthreads(1, 1, 1)]
+[numthreads(8, 8, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint2 pixel = DTid.xy;
