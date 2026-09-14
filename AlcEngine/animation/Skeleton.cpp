@@ -1,8 +1,16 @@
 #include "Skeleton.h"
 
+#ifdef _WIN32
+#include <Windows.h>
+#include <pix3.h>
+#endif
+
+
 void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose, alc::mat4* global_transforms)
 {
-
+#ifdef _WIN32
+    PIXBeginEvent(PIX_COLOR_DEFAULT, L"CalculateGlobalBoneTransforms");
+#endif
     for (uint32_t i = 0; i < skeleton.size(); i++)
     {
         AlcBone& bone = skeleton[i];
@@ -27,4 +35,7 @@ void CalculateGlobalBoneTransforms(AlcSkeleton& skeleton, AlcSkeletonPose& pose,
     //{
     //    global_transforms[i] = alc::transpose(global_transforms[i]);
     //}
+#ifdef _WIN32
+    PIXEndEvent();
+#endif
 }

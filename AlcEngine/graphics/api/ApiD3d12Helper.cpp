@@ -759,6 +759,110 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
 
 
 
+D3D12_FILTER ToD3D12Filter(
+    AlcSampler::Filter minFilter,
+    AlcSampler::Filter magFilter,
+    AlcSampler::Filter mipFilter,
+    bool comparison = false)
+{
+    const bool minLinear = (minFilter == AlcSampler::Linear);
+    const bool magLinear = (magFilter == AlcSampler::Linear);
+    const bool mipLinear = (mipFilter == AlcSampler::Linear);
+
+    if (!comparison)
+    {
+        if (!minLinear && !magLinear && !mipLinear) return D3D12_FILTER_MIN_MAG_MIP_POINT;
+        if (!minLinear && !magLinear && mipLinear) return D3D12_FILTER_MIN_MAG_POINT_MIP_LINEAR;
+        if (!minLinear && magLinear && !mipLinear) return D3D12_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT;
+        if (!minLinear && magLinear && mipLinear) return D3D12_FILTER_MIN_POINT_MAG_MIP_LINEAR;
+        if (minLinear && !magLinear && !mipLinear) return D3D12_FILTER_MIN_LINEAR_MAG_MIP_POINT;
+        if (minLinear && !magLinear && mipLinear) return D3D12_FILTER_MIN_LINEAR_MAG_POINT_MIP_LINEAR;
+        if (minLinear && magLinear && !mipLinear) return D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+        return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    }
+    else
+    {
+        if (!minLinear && !magLinear && !mipLinear) return D3D12_FILTER_COMPARISON_MIN_MAG_MIP_POINT;
+        if (!minLinear && !magLinear && mipLinear) return D3D12_FILTER_COMPARISON_MIN_MAG_POINT_MIP_LINEAR;
+        if (!minLinear && magLinear && !mipLinear) return D3D12_FILTER_COMPARISON_MIN_POINT_MAG_LINEAR_MIP_POINT;
+        if (!minLinear && magLinear && mipLinear) return D3D12_FILTER_COMPARISON_MIN_POINT_MAG_MIP_LINEAR;
+        if (minLinear && !magLinear && !mipLinear) return D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT;
+        if (minLinear && !magLinear && mipLinear) return D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_POINT_MIP_LINEAR;
+        if (minLinear && magLinear && !mipLinear) return D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+        return D3D12_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
+    }
+}
+
+D3D12_TEXTURE_ADDRESS_MODE ToD3D12AddressMode(AlcSampler::AddressMode mode)
+{
+    switch (mode)
+    {
+    case AlcSampler::Wrap: return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    case AlcSampler::Mirror: return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
+    case AlcSampler::Clamp: return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    case AlcSampler::Border: return D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+    case AlcSampler::MirrorOnce: return D3D12_TEXTURE_ADDRESS_MODE_MIRROR_ONCE;
+    }
+}
+
+D3D12_COMPARISON_FUNC ToD3D12CompareFunction(AlcSampler::CompareFunc func)
+{
+    switch (func)
+    {
+    case AlcSampler::Never: return D3D12_COMPARISON_FUNC_NEVER;
+    case AlcSampler::Less: return D3D12_COMPARISON_FUNC_LESS;
+    case AlcSampler::Equal: return D3D12_COMPARISON_FUNC_EQUAL;
+    case AlcSampler::LessEqual: return D3D12_COMPARISON_FUNC_LESS_EQUAL;
+    case AlcSampler::Greater: return D3D12_COMPARISON_FUNC_GREATER;
+    case AlcSampler::NotEqual: return D3D12_COMPARISON_FUNC_NOT_EQUAL;
+    case AlcSampler::GreaterEqual: return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+    case AlcSampler::Always: return D3D12_COMPARISON_FUNC_ALWAYS;
+    }
+}
+
+D3D12_STATIC_BORDER_COLOR ToD3D12BorderColor(AlcSampler::BorderColor borderColor)
+{
+    switch (borderColor)
+    {
+    case AlcSampler::TransparentBlack: return D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
+    case AlcSampler::OpaqueBlack: return D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
+    case AlcSampler::OpaqueWhite: return D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
+    }
+}
+
+void ToD3d12StaticSampler(const AlcSampler& samplerDesc, D3D12_STATIC_SAMPLER_DESC& d3d12SamplerDesc, uint32_t shaderRegister)
+{
+    bool compare = samplerDesc.compareFunction != AlcSampler::Never;
+
+    if (samplerDesc.maxAnisotropy > 1) {
+        d3d12SamplerDesc.Filter = D3D12_FILTER_ANISOTROPIC;
+        d3d12SamplerDesc.MaxAnisotropy = samplerDesc.maxAnisotropy;
+    }
+    else {
+        d3d12SamplerDesc.Filter = ToD3D12Filter(
+            samplerDesc.minFilter,
+            samplerDesc.magFilter,
+            samplerDesc.mipFilter,
+            compare
+        );
+        d3d12SamplerDesc.MaxAnisotropy = 1;
+    }
+
+    d3d12SamplerDesc.AddressU = ToD3D12AddressMode(samplerDesc.addressModeU);
+    d3d12SamplerDesc.AddressV = ToD3D12AddressMode(samplerDesc.addressModeV);
+    d3d12SamplerDesc.AddressW = ToD3D12AddressMode(samplerDesc.addressModeW);
+    d3d12SamplerDesc.MipLODBias = samplerDesc.mipLODBias;
+    d3d12SamplerDesc.ComparisonFunc = ToD3D12CompareFunction(samplerDesc.compareFunction);
+    d3d12SamplerDesc.BorderColor = ToD3D12BorderColor(samplerDesc.borderColor);
+    d3d12SamplerDesc.MinLOD = samplerDesc.minLOD;
+    d3d12SamplerDesc.MaxLOD = samplerDesc.maxLOD;
+    d3d12SamplerDesc.ShaderRegister = shaderRegister;
+    d3d12SamplerDesc.RegisterSpace = 0;
+    d3d12SamplerDesc.ShaderVisibility = MapVisibility(samplerDesc.stages);
+}
+
+
+
 
 
 DXDescriptorAllocation::DXDescriptorAllocation()

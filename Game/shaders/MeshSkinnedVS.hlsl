@@ -24,9 +24,13 @@ cbuffer TransformationData : register(b0)
     float4x4 modelMatrix;
     float4x4 viewMatrix;
     float4x4 perspectiveMatrix;
-    
-    float4x4 Bone[128];
 };
+
+cbuffer BoneData : register(b1)
+{   
+    float4x4 Bone[128];
+}
+
 // Vertex shader -------------------------------------------------------
 
 VertexOutput VSMain(VertexInput input)

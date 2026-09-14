@@ -372,21 +372,41 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     m_BindingLayout = desc.bindingLayout;
     m_VertexStride = 0;
 
-    D3D12_STATIC_SAMPLER_DESC sampler = {};
-    //sampler.Filter = D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT;
-    sampler.Filter = D3D12_FILTER_ANISOTROPIC;
-    sampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-    sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-    sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
-    sampler.MipLODBias = 0;
-    sampler.MaxAnisotropy = 4;
-    sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
-    sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
-    sampler.MinLOD = 0.0f;
-    sampler.MaxLOD = D3D12_FLOAT32_MAX;
-    sampler.ShaderRegister = 0;
-    sampler.RegisterSpace = 0;
-    sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    std::vector<D3D12_STATIC_SAMPLER_DESC> d3d12StaticSamplers(desc.staticSamplers.size());
+    for (int i = 0; i < desc.staticSamplers.size(); i++)
+    {
+        ToD3d12StaticSampler(desc.staticSamplers[i], d3d12StaticSamplers[i], i);
+    }
+
+    //D3D12_STATIC_SAMPLER_DESC sampler[2];
+    ////sampler.Filter = D3D12_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT;
+    //sampler[0].Filter = D3D12_FILTER_ANISOTROPIC;
+    //sampler[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    //sampler[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    //sampler[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    //sampler[0].MipLODBias = 0;
+    //sampler[0].MaxAnisotropy = 4;
+    //sampler[0].ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+    //sampler[0].BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
+    //sampler[0].MinLOD = 0.0f;
+    //sampler[0].MaxLOD = D3D12_FLOAT32_MAX;
+    //sampler[0].ShaderRegister = 0;
+    //sampler[0].RegisterSpace = 0;
+    //sampler[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+    //sampler[1].Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+    //sampler[1].AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+    //sampler[1].AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+    //sampler[1].AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+    //sampler[1].MipLODBias = 0;
+    //sampler[1].MaxAnisotropy = 1;
+    //sampler[1].ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+    //sampler[1].BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
+    //sampler[1].MinLOD = 0.0f;
+    //sampler[1].MaxLOD = D3D12_FLOAT32_MAX;
+    //sampler[1].ShaderRegister = 1;
+    //sampler[1].RegisterSpace = 0;
+    //sampler[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
 
     std::vector<D3D12_DESCRIPTOR_RANGE> allRanges;
@@ -396,8 +416,8 @@ D3d12PipelineState::D3d12PipelineState(const AlcGraphicsPipelineDesc& desc, ID3D
     D3D12_ROOT_SIGNATURE_DESC rootSigDesc = {};
     rootSigDesc.NumParameters = static_cast<UINT>(rootParameters.size());
     rootSigDesc.pParameters = rootParameters.data();
-    rootSigDesc.NumStaticSamplers = 1;
-    rootSigDesc.pStaticSamplers = &sampler;
+    rootSigDesc.NumStaticSamplers = static_cast<UINT>(d3d12StaticSamplers.size());
+    rootSigDesc.pStaticSamplers = d3d12StaticSamplers.data();
     rootSigDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
     ComPtr<ID3DBlob> serialized;
@@ -644,8 +664,8 @@ void D3d12CommandList::SetComputePipeline(AlcPipelineState* pipelineState)
 
 void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const void* bufferData)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
-    assert(m_CurrentPipelineState->m_BindingLayout[slot].usage == AlcBindingUsage::Uniform); //Dynamic buffers are uniform only
+    assert(slot < 32);
+    //assert(m_CurrentPipelineState->m_BindingLayout[slot].usage == AlcBindingUsage::Uniform); //Dynamic buffers are uniform only
 
     auto heapAllococation = m_UploadBuffer->Allocate(sizeInBytes, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT, m_DeviceRef->GetDevice());
     memcpy(heapAllococation.CPU, bufferData, sizeInBytes);
@@ -653,13 +673,11 @@ void D3d12CommandList::BindDynamicBuffer(int slot, size_t sizeInBytes, const voi
     m_RootCache[slot] = heapAllococation.GPU;
 
     m_DirtyRootParameters |= 1ull << m_CurrentPipelineState->GetRootParameterFromBinding(slot);
-
-    //m_D3d12CmdList->SetGraphicsRootConstantBufferView(slot, heapAllococation.GPU);
 }
 
 void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(slot < 32);
 
     D3d12Buffer* d3d12Buffer = static_cast<D3d12Buffer*>(buffer);
 
@@ -670,7 +688,7 @@ void D3d12CommandList::BindBuffer(int slot, AlcBuffer* buffer)
 
 void D3d12CommandList::BindTexture(int slot, AlcTextureView* texture)
 {
-    assert(slot < m_CurrentPipelineState->m_BindingLayout.size());
+    assert(slot < 32);
 
     D3d12TextureView* d3d12TextureView = static_cast<D3d12TextureView*>(texture);
 
@@ -743,6 +761,9 @@ void D3d12CommandList::TransitionResource(AlcTexture* texture, AlcResourceState 
 
 void D3d12CommandList::ApplyDescriptors(bool isCompute)
 {
+#ifdef _WIN32
+    PIXBeginEvent(PIX_COLOR_DEFAULT, L"D3d12CommandList::ApplyDescriptors");
+#endif
     if (m_DirtyRootParameters == 0)
         return;
 
@@ -808,6 +829,10 @@ void D3d12CommandList::ApplyDescriptors(bool isCompute)
         }
     }
     m_DirtyRootParameters = 0;
+
+#ifdef _WIN32
+    PIXEndEvent();
+#endif
 }
 
 void D3d12CommandList::CreateDescriptorHeap(ID3D12Device* device)

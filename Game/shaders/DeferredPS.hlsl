@@ -31,68 +31,6 @@ float3 GetRayDir(float2 ndc, float4x4 invView, float4x4 invProj)
 
 
 
-float GetShadow(float3 position, float3 N, float3 L, float4x4 lightView, float4x4 lightProj, Texture2D<float> shadowmap, SamplerState textureSampler)
-{
-    // Calculate the position from the lights perspective
-    float4 lightViewPosition = float4(position, 1.0);
-    lightViewPosition = mul(lightView, lightViewPosition);
-    lightViewPosition = mul(lightProj, lightViewPosition);
-    
-    // Normalize the depth
-    lightViewPosition.z = lightViewPosition.z / lightViewPosition.w;
-    
-    // Calculate the texture coordinates for the shadow map
-    float2 projectTexCoord;
-    projectTexCoord.x = lightViewPosition.x / lightViewPosition.w / 2.0f + 0.5f;
-    projectTexCoord.y = -lightViewPosition.y / lightViewPosition.w / 2.0f + 0.5f;
-    
-    float ndotl = max(dot(N, L), 0.0);
-    
-    float visibility = 1.0;
-    //float bias = 0.00001f;
-    
-    float minBias = 0.0000001f;
-    float maxBias = 0.00025f;
-
-    float bias = max(minBias * (1.0 - ndotl), maxBias * (1.0 - ndotl));
-
-    
-    // Check if the texture coords are inside the texture. If not, we are outside of the shadow map
-    if ((saturate(projectTexCoord.x) == projectTexCoord.x) && (saturate(projectTexCoord.y) == projectTexCoord.y))
-    {
-        // Calculate the depth from the position to the light.
-        float lightDepthValue = lightViewPosition.z;
-        
-        //float ran = random(projectTexCoord * timeofday);
-        
-        float3 depthValue = shadowmap.Sample(textureSampler, projectTexCoord);
-        if (lightDepthValue > depthValue.r + bias)
-        {
-            return 0.0;
-        }
-
-        //int numSamples = 8;
-        //float filterWidth = 0.005;
-        //float stepSize = 1.0 - filterWidth / (float) numSamples;
-        
-        //// Sample the shadow map in offsets. Shadow edges now appear blured
-        //for (int i = 0; i < numSamples; i++)
-        //{
-        //    for (int j = 0; j < numSamples; j++)
-        //    {
-        //        float3 depthValue = shadowMap.Sample(textureSampler, projectTexCoord + float2(i * stepSize, j * stepSize));
-        //        if (lightDepthValue > depthValue.r + bias)
-        //        {
-        //            visibility -= 1.0 / (float) numSamples / (float) numSamples;
-        //        }
-        //    }
-        //}
-    }
-
-    //return 1.0;
-    return visibility;
-}
-
 
 
 Texture2D<float4> albedo : register(t0);
@@ -108,6 +46,7 @@ StructuredBuffer<SHCoefficients> shCoefficients : register(t8);
 
 
 SamplerState textureSampler : register(s0);
+SamplerComparisonState ShadowSampler : register(s1);
 
 cbuffer data : register(b0)
 {
@@ -122,6 +61,220 @@ cbuffer data : register(b0)
     float4 exposure;
 };
 
+
+
+static const float2 PoissonDisk[16] =
+{
+    float2(-0.942, -0.399),
+    float2(0.945, -0.769),
+    float2(-0.094, -0.929),
+    float2(0.345, 0.294),
+    float2(-0.915, 0.457),
+    float2(-0.815, -0.879),
+    float2(-0.382, 0.276),
+    float2(0.974, 0.756),
+    float2(0.443, -0.975),
+    float2(0.537, -0.473),
+    float2(-0.264, -0.419),
+    float2(0.792, 0.191),
+    float2(-0.106, 0.851),
+    float2(-0.295, 0.879),
+    float2(0.776, -0.615),
+    float2(0.396, 0.068)
+};
+
+
+float PCSS(
+    float2 uv,
+    float receiverDepth,
+    float2 texelSize)
+{
+    const float blockerSearchRadius = 32;
+    const float lightRadius = 2800.0f;
+    const float maxFilterRadius = 128.0f;
+
+
+    // --------------------------------------------------
+    // 1. Blocker search
+    // --------------------------------------------------
+
+    float blockerCount = 0.0f;
+    float blockerDepth = 0.0f;
+
+    const int BLOCKER_SAMPLES = 16;
+
+    for (int i = 0; i < BLOCKER_SAMPLES; ++i)
+    {
+        float2 offset =
+            PoissonDisk[i] *
+            blockerSearchRadius *
+            texelSize;
+
+        float depth = shadowMap.SampleLevel(
+            textureSampler,
+            uv + offset,
+            0
+        );
+
+        if (depth < receiverDepth)
+        {
+            blockerDepth += depth;
+            blockerCount += 1.0f;
+        }
+    }
+
+    // No blockers -> completely lit
+    if (blockerCount == 0.0f)
+        return 1.0f;
+
+    blockerDepth /= blockerCount;
+
+    // --------------------------------------------------
+    // 2. Penumbra estimation
+    // --------------------------------------------------
+
+    float penumbra =
+        (receiverDepth - blockerDepth)
+        / blockerDepth
+        * lightRadius;
+
+    penumbra = clamp(
+        penumbra,
+        1.0f,
+        maxFilterRadius
+    );
+
+    // --------------------------------------------------
+    // 3. Variable-radius PCF
+    // --------------------------------------------------
+
+    float goldenAngle = 2.39996323;
+ 
+    float visibility = 0.0f;
+
+    const int FILTER_SAMPLES = 32;
+    
+    for (int i = 0; i < FILTER_SAMPLES; ++i)
+    {
+        float r = sqrt((i + 0.5f) / FILTER_SAMPLES);
+        float a = i * goldenAngle;
+        float2 p = float2(cos(a), sin(a)) * r;
+        
+        float2 offset =
+            p *
+            penumbra *
+            texelSize;
+
+        visibility += shadowMap.SampleCmpLevelZero(
+            ShadowSampler,
+            uv + offset,
+            receiverDepth
+        );
+    }
+
+    return visibility / FILTER_SAMPLES;
+}
+
+
+float GetShadow(float3 position, float3 N, float3 L, float4x4 lightView, float4x4 lightProj, Texture2D<float> shadowmap, SamplerState textureSampler, SamplerComparisonState cmpSampler)
+{
+    uint width, height;
+    shadowmap.GetDimensions(width, height);
+    
+    float2 texelSize = 1.0f / float2(width, height);
+
+    // Calculate the position from the lights perspective
+    float4 lightViewPosition = float4(position, 1.0);
+    lightViewPosition = mul(lightView, lightViewPosition);
+    lightViewPosition = mul(lightProj, lightViewPosition);
+    
+    // Normalize the depth
+    lightViewPosition.z = lightViewPosition.z / lightViewPosition.w;
+    
+    // Calculate the texture coordinates for the shadow map
+    float2 projectTexCoord;
+    projectTexCoord.x = lightViewPosition.x / lightViewPosition.w / 2.0f + 0.5f;
+    projectTexCoord.y = -lightViewPosition.y / lightViewPosition.w / 2.0f + 0.5f;
+    
+    float ndotl = max(dot(N, L), 0.0);
+    
+    float visibility = 0.0;
+    float bias = 0.00001f;
+    
+    //float minBias = 0.0000001f;
+    //float maxBias = 0.00025f;
+
+    //float bias = max(minBias * (1.0 - ndotl), maxBias * (1.0 - ndotl));
+
+    
+    // Check if the texture coords are inside the texture. If not, we are outside of the shadow map
+    if ((saturate(projectTexCoord.x) == projectTexCoord.x) && (saturate(projectTexCoord.y) == projectTexCoord.y))
+    {
+        // Calculate the depth from the position to the light.
+        float lightDepthValue = lightViewPosition.z;
+        
+        float shadow = PCSS(
+            projectTexCoord,
+            lightDepthValue - bias,
+            texelSize
+        );
+        
+        return shadow;
+       
+
+        //float ran = random(projectTexCoord * timeofday);
+        
+        //float depthValue = shadowmap.Sample(textureSampler, projectTexCoord);
+        //if (lightDepthValue > depthValue.r + bias)
+        //{
+        //    return 0.0;
+        //}
+        
+        //float depthValue = shadowmap.SampleLevel(textureSampler, projectTexCoord, 0);
+        
+        //float distance = lightDepthValue - depthValue;
+
+        //int numSamples = 8;
+        //float filterWidth = 0.005;
+        //float stepSize = 1.0 - filterWidth / (float) numSamples;
+        
+        // Sample the shadow map in offsets. Shadow edges now appear blured
+        //for (int y = -1; y <= 2; ++y)
+        //{
+        //    for (int x = -1; x <= 2; ++x)
+        //    {
+        //        float2 offset = float2(x, y) * texelSize * distance * 10;
+                
+        //        visibility += shadowmap.SampleCmpLevelZero(
+        //            cmpSampler,
+        //            projectTexCoord + offset,
+        //            lightDepthValue - bias
+        //        );
+        //    }
+        //}
+        
+
+        
+        //for (int i = 0; i < numSamples; i++)
+        //{
+        //    for (int j = 0; j < numSamples; j++)
+        //    {
+        //        float3 depthValue = shadowmap.Sample(textureSampler, projectTexCoord + float2(i * stepSize, j * stepSize));
+        //        if (lightDepthValue > depthValue.r + bias)
+        //        {
+        //            visibility -= 1.0 / (float) numSamples / (float) numSamples;
+        //        }
+        //    }
+        //}
+    }
+    else
+    {
+        return 1.0f;
+    }
+
+    //return 1.0;
+    return visibility / 16.0;
+}
 
 
 float4 PSMain(VertexOutput input) : SV_TARGET
@@ -169,7 +322,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
             PRIMARY_STEPS
         );   
 
-        float3 radiance = receivedLight * GetShadow(worldpos, N, L, lightView, lightProj, shadowMap, textureSampler);
+        float3 radiance = receivedLight * GetShadow(worldpos, N, L, lightView, lightProj, shadowMap, textureSampler, ShadowSampler);
 
         // Cook-Torrance BRDF
         float NDF = DistributionGGX(N, H, roughness);
@@ -225,6 +378,29 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
     
+    
+    
+    //float3 finalSubsurface;
+
+    //float3 subColor = float3(0.0f, 0.3f, 0.4f);
+
+    //float distortion = 0.6f;
+    //float power = 0.9f;
+    //float scale = 0.6;
+    //float attenuation = 1.9;
+    //float subAmbient = 0.3;
+
+    //float thickness = 0.5;
+
+    //float3 H = normalize(L + N * distortion);
+    //float VdotH = pow(saturate(dot(V, -H)), power) * scale;
+    //float3 I = attenuation * (VdotH + subAmbient) * thickness;
+
+
+    //finalSubsurface = subColor * I;
+    //finalSubsurface = pow(finalSubsurface, 2.2);
+
+    //color = color + finalSubsurface;
     
     
     float dist = distance(cameraPosition.xyz, worldpos);

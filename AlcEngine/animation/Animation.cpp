@@ -1,5 +1,10 @@
 #include "Animation.h"
 
+#ifdef _WIN32
+#include <Windows.h>
+#include <pix3.h>
+#endif
+
 int AlcAnimChannel::GetPositionIndex(float animationTime)
 {
     if (m_PositionKeys.size() == 0)
@@ -58,6 +63,9 @@ inline float GetScaleFactor(float lastTimeStamp, float nextTimeStamp, float anim
 // Interpolates the animation
 void SetAnimation(float time, AlcAnimation* animation, AlcSkeletonPose& pose)
 {
+#ifdef _WIN32
+    PIXBeginEvent(PIX_COLOR_DEFAULT, L"SetAnimation");
+#endif
     float timeInTicks = time * animation->m_Rate;
 
     for (uint32_t i = 0; i < animation->m_Channels.size(); i++)
@@ -114,4 +122,7 @@ void SetAnimation(float time, AlcAnimation* animation, AlcSkeletonPose& pose)
             }
         }
     }
+#ifdef _WIN32
+    PIXEndEvent();
+#endif
 }

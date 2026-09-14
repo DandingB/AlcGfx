@@ -5,6 +5,7 @@
 #include "input/InputManager.h"
 #include "math/math.h"
 #include "system/FileSystem.h"
+#include "world/Scene.h"
 
 #define IMGUI_IMPL
 #include "imgui/imgui.h"
@@ -50,24 +51,9 @@ Vertex2D quad[] = {
     {{3.0, 1.0}, {2.0, 0.0}},
 };
 
-class MeshComponent
-{
-public:
-    AlcUUID m_MeshId;
-
-    std::unordered_map<uint8_t, AlcUUID> m_MaterialInstances;
-
-public:
-    MeshComponent()
-    {
-    }
-    MeshComponent(AlcUUID mesh)
-    {
-    }
-
-    /* Gets the material instance reference if slot is available. Otherwise AlcUUID(0) */
-    //AlcUUID GetMaterialReferenceFromSlot(uint8_t slot);
-};
+static float blockerSearchRadius = 32.f;
+static float lightRadius = 6000.f;
+static float maxFilterRadius = 32.f;
 
 
 struct FrameResources
@@ -119,19 +105,20 @@ class GameApp : public Application
     std::unique_ptr<AlcTextureView> texture2View;
 
     AlcUUID m_Standard = AlcUUID(0xe9cb6251f0ab897d);
-    AlcUUID m_Color;
-    AlcUUID m_Parallax;
+    AlcUUID m_Color = AlcUUID(0);
+    AlcUUID m_Parallax = AlcUUID(0);
 
-    AlcUUID mi_MarsGround;
-    AlcUUID mi_Color;
+    AlcUUID mi_MarsGround = AlcUUID(0);
+    AlcUUID mi_Color = AlcUUID(0);
 
     AlcUUID mesh_Astronaut = AlcUUID(0x8bb6c337f46e2044);
     AlcUUID mesh_MarsGround = AlcUUID(0xfe5d5d9279e465f);
     AlcUUID mesh_Sphere = AlcUUID(0x575712c8cef53769);
     AlcUUID anim_AstronautIdle = AlcUUID(0x819ed2d98ee1e3ac);
 
-    MeshComponent   meshComponent;
-    AlcSkeletonPose pose;
+    World m_GameWorld;
+
+    SkinnedMeshEntity* astronaut1;
 
     alc::mat4 cubemapViewMatrices[6];
 
@@ -217,15 +204,8 @@ public:
         });
 
         CreateRenderTargets(Platform::GetScreenWidth(), Platform::GetScreenHeight());
-
 		InitPipelineStates();
-
-                printf("Here 1\n");
-
         LoadAllAssets(device.get());
-
-                printf("Here 2\n");
-
 
         fullscreenQuad = std::unique_ptr<AlcBuffer>(device->CreateBuffer({ sizeof(quad), AlcBufferUsage::ShaderRead, AlcCpuAccess::Shared }));
         memcpy(fullscreenQuad->Data(), quad, sizeof(quad));
@@ -233,10 +213,18 @@ public:
         computeBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)*1, AlcBufferUsage::ShaderRead, AlcCpuAccess::Shared }));
         computeWriteBuffer = std::unique_ptr<AlcBuffer>(device->CreateBuffer({sizeof(float)* 36, AlcBufferUsage::ShaderWrite, AlcCpuAccess::Private }));
 
+
+        
+        astronaut1 = m_GameWorld.CreateEntity<SkinnedMeshEntity>(mesh_Astronaut);
+        alc::vec3& scale = astronaut1->GetTransform().GetScale();
+        scale *= 0.01;
+
+
+
         {
             AlcShader ps1("_BUILD/shaders/ColorPS.shaderbin");
             std::vector<AlcUUID> constantTextures;
-            std::vector<ParamDesc> parameters = 
+            std::vector<ParamDesc> parameters =
             {
                 { "PBR_params", ParamType::Buffer }
             };
@@ -260,12 +248,34 @@ public:
             AlcResourceManager::AddResource(m_Parallax, material1);
         }
 
+
+        
+        mi_Color = AlcUUID();
+        AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Color);
+        materialInstance2->AddData(&colorParams, sizeof(colorParams));
+        AlcResourceManager::AddResource(mi_Color, materialInstance2);
+        
+        
+
+        for (int x = -10; x < 10; x++)
         {
-            mi_Color = AlcUUID();
-            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Color);
-			materialInstance2->AddData(&colorParams, sizeof(colorParams));
-            AlcResourceManager::AddResource(mi_Color, materialInstance2);
+            for (int z = -10; z < 10; z++)
+            {
+                MeshEntity* sphere1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_Sphere);
+                alc::vec3& pos = sphere1->GetTransform().GetPosition();
+                alc::vec3& scale1 = sphere1->GetTransform().GetScale();
+                pos += alc::vec3(x, 1, z);
+                scale1 *= 0.1;
+                sphere1->SetMaterialInstance(0, mi_Color);
+            }
         }
+
+
+
+        MeshEntity* ground1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_MarsGround);
+
+
+
         {
             mi_MarsGround = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
@@ -274,9 +284,10 @@ public:
             materialInstance2->AddTexture(AlcUUID(0xf91ce21af1c22787));
             materialInstance2->AddData(&camera.GetPosition(), sizeof(alc::vec3));
             AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
+            ground1->SetMaterialInstance(0, mi_MarsGround);
         }
 
-        InitMeshComponent();
+        InitMeshComponent(astronaut1);
         CreateTextures();
         CreateCubemaps();
     }
@@ -289,6 +300,20 @@ public:
         #endif
 
         InputManager::Get().Update(delta);
+
+
+
+        AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
+        AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
+        astronaut1->GetPose().resize(mesh->GetSkeleton().size());
+        astronaut1->GetGlobalBoneTransforms().resize(mesh->GetSkeleton().size());
+        SetAnimation(m_Time, anim, astronaut1->GetPose());
+
+        CalculateGlobalBoneTransforms(mesh->GetSkeleton(), astronaut1->GetPose(), astronaut1->GetGlobalBoneTransforms().data());
+
+        if (m_Time > anim->DurationInSeconds())
+            m_Time = 0;
+
 
         //pose[15].m_Rotation = alc::quat::from_axis_angle(alc::vec3(0, 0, 1), rot);
 
@@ -303,9 +328,15 @@ public:
         alc::mat4 lightView = alc::lookAt(-m_LightDirection * 500.f, alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
         alc::mat4 lightProj = alc::orthographic(10.f, 10.f, 0.1f, 1000.0f);
 
+        m_GameWorld.ClearAndSort();
 
+#ifdef _WIN32
+        PIXBeginEvent(PIX_COLOR_DEFAULT, L"Wait");
+#endif
         int frame = device->BeginFrame();
-
+#ifdef _WIN32
+        PIXEndEvent();
+#endif
         RenderImGui();
 
         memcpy(computeBuffer->Data(), &m_Time, sizeof(float));
@@ -377,7 +408,7 @@ public:
     void RenderPass_Cubemap(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj)
     {
         cmdBuffer->TransitionResource(frameResources.cubeMap.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
-        cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
 
 		alc::mat4 projMatrix = alc::perspective(90.f * (M_PI / 180.0f), 1.f, 0.1f, 100000.0f);
 
@@ -455,7 +486,7 @@ public:
 
 
 		cmdBuffer->TransitionResource(frameResources.cubeMap.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
-		cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+		cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
 	}
 
     void RenderPass_ShadowMap(AlcCommandBuffer* cmdBuffer, alc::mat4& lightView, alc::mat4& lightProj)
@@ -471,111 +502,8 @@ public:
 
         cmdBuffer->BeginRenderPass(options);
 
-        {
-            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
 
-            float angleInDegrees = m_Time / 2.f * 45.f;
-            float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-
-                alc::mat4 bones[128];
-            } transformationData = { modelMatrix, (lightView), (lightProj) };
-
-            AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
-            AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
-
-            pose.resize(mesh->GetSkeleton().size());
-            SetAnimation(m_Time, anim, pose);
-
-            if (m_Time > anim->DurationInSeconds())
-                m_Time = 0;
-
-            CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
-
-            
-
-            
-
-            
-
-            int i = 0;
-            for (AlcMeshSubset& subset : mesh->GetSubsets())
-            {
-                AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
-                material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-                cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
-                materialInstance->BindResources(cmdBuffer);
-
-                cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
-                cmdBuffer->BindIndexBuffer(subset.GetIndexBuffer());
-                cmdBuffer->DrawIndexed(subset.GetNumIndicies());
-                i++;
-            }
-        }
-
-        {
-            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
-
-            float angleInDegrees = m_Time / 2.f * 45.f;
-            float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.5, 0.5, 0.5));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, lightView, lightProj };
-
-            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Parallax);
-            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
-
-            assert(mesh);
-
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-            materialInstance->BindResources(cmdBuffer);
-
-            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-
-            mesh->DrawMesh(cmdBuffer);
-        }
-
-        {
-            alc::mat4 translationMatrix = alc::translate({ 2, 1, 0 });
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, lightView, lightProj };
-
-            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_Sphere);
-            
-            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
-            assert(mesh);
-
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-            materialInstance->BindResources(cmdBuffer);
-
-            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-
-            mesh->DrawMesh(cmdBuffer);
-        }
+        m_GameWorld.Render(lightView, lightProj, cmdBuffer);
 
     }
 
@@ -598,111 +526,14 @@ public:
 
         cmdBuffer->BeginRenderPass(options);
 
-        {
-            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
-
-            float angleInDegrees = m_Time / 2.f * 45.f;
-            float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.01, 0.01, 0.01));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-
-                alc::mat4 bones[128];
-            } transformationData = { modelMatrix, view, proj };
-
-            AlcMeshSkinned* mesh = (AlcMeshSkinned*)AlcResourceManager::GetResource(mesh_Astronaut);
-            AlcAnimation* anim = (AlcAnimation*)AlcResourceManager::GetResource(anim_AstronautIdle);
-            SetAnimation(m_Time, anim, pose);
-
-            if (m_Time > anim->DurationInSeconds())
-                m_Time = 0;
-
-            CalculateGlobalBoneTransforms(mesh->GetSkeleton(), pose, transformationData.bones);
-
-  
-            int i = 0;
-            for (AlcMeshSubset& subset : mesh->GetSubsets())
-            {
-                AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(meshComponent.m_MaterialInstances.at(i));
-                AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
-                material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-                materialInstance->BindResources(cmdBuffer);
-                cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
-
-
-                cmdBuffer->BindVertexBuffer(subset.GetVertexBuffer());
-                cmdBuffer->BindIndexBuffer(subset.GetIndexBuffer());
-                cmdBuffer->DrawIndexed(subset.GetNumIndicies());
-                i++;
-            }
-        }
-
-        {
-            alc::mat4 translationMatrix = alc::translate({ 0, 0, 0 });
-
-            float angleInDegrees = m_Time / 2.f * 45.f;
-            float angleInRadians = angleInDegrees * M_PI / 180.0f;
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(0.5, 0.5, 0.5));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, view, proj };
-
-            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_MarsGround);
-            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_MarsGround);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(materialInstance->GetParentMaterial());
-
-            assert(mesh);
-
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-            materialInstance->BindResources(cmdBuffer);
-
-            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-
-            mesh->DrawMesh(cmdBuffer);
-        }
-
-
-        {
-            alc::mat4 translationMatrix = alc::translate({ 2, 1, 0 });
-            alc::mat4 rotationMatrix = alc::rotateY(0);
-            alc::mat4 scaleMatrix = alc::scale(alc::vec3(1, 1, 1));
-            alc::mat4 modelMatrix = scaleMatrix * translationMatrix * rotationMatrix;
-
-            struct TransformationData {
-                alc::mat4 modelMatrix;
-                alc::mat4 viewMatrix;
-                alc::mat4 perspectiveMatrix;
-            } transformationData = { modelMatrix, view, proj };
-
-            AlcMesh* mesh = (AlcMesh*)AlcResourceManager::GetResource(mesh_Sphere);
-            AlcMaterial* material = (AlcMaterial*)AlcResourceManager::GetResource(m_Color);
-            AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(mi_Color);
-
-            assert(mesh);
-
-            material->BindMaterial(cmdBuffer, mesh->GetVertexType());
-            materialInstance->BindResources(cmdBuffer);
-
-            cmdBuffer->BindDynamicBuffer(0, sizeof(TransformationData), &transformationData);
-
-            mesh->DrawMesh(cmdBuffer);
-        }
+        m_GameWorld.Render(view, proj, cmdBuffer);
 
         cmdBuffer->TransitionResource(frameResources.gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         cmdBuffer->TransitionResource(frameResources.gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         cmdBuffer->TransitionResource(frameResources.gBuffer_WorldPos.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
     }
+
+    
 
     void RenderPass_PBR(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj, alc::mat4& lightView, alc::mat4& lightProj)
     {
@@ -753,7 +584,7 @@ public:
             alc::inverse(proj),
             lightView,
             lightProj,
-			alc::vec4(camera.GetExposure(),m_EnableSSR,m_LivePrefiltering,0),
+			alc::vec4(camera.GetExposure(),blockerSearchRadius,lightRadius,maxFilterRadius),
         };
 
         cmdBuffer->BindDynamicBuffer(8, sizeof(data), &data);
@@ -942,6 +773,17 @@ public:
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
 
+            AlcSampler sampler1;
+            sampler1.stages = AlcShaderStage::Pixel;
+
+            AlcSampler sampler2;
+            sampler2.compareFunction = AlcSampler::LessEqual;
+            sampler2.stages = AlcShaderStage::Pixel;
+
+            pipelineDesc.staticSamplers = {
+                sampler1, sampler2
+            };
+
             pi_PBR = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
 
@@ -1018,6 +860,9 @@ public:
             pipelineDesc.depthStencil = false;
             pipelineDesc.vertexShader = &vs1;
             pipelineDesc.pixelShader = &ps1;
+            pipelineDesc.staticSamplers = {
+                AlcSampler()
+            };
 
             pi_Final = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
@@ -1037,10 +882,8 @@ public:
         }
     }
 
-    void InitMeshComponent()
+    void InitMeshComponent(SkinnedMeshEntity* entity)
     {
-        meshComponent.m_MeshId = mesh_Astronaut;
-
         AlcUUID miBaseColor1001 = AlcUUID();
         AlcUUID miBaseColor1002 = AlcUUID();
         AlcUUID miBaseColor1003 = AlcUUID();
@@ -1115,18 +958,18 @@ public:
             materialInstance1->AddTexture(AlcUUID(0xbd2306a2fdddfb47));
             AlcResourceManager::AddResource(miBaseColor1008, materialInstance1);
         }
-        meshComponent.m_MaterialInstances.insert({ 0, miBaseColor1001 });
-        meshComponent.m_MaterialInstances.insert({ 1, miBaseColor1007 });
-        meshComponent.m_MaterialInstances.insert({ 2, miBaseColor1006 });
-        meshComponent.m_MaterialInstances.insert({ 3, miBaseColor1006 });
-        meshComponent.m_MaterialInstances.insert({ 4, miBaseColor1006 });
-        meshComponent.m_MaterialInstances.insert({ 5, miBaseColor1005 });
-        meshComponent.m_MaterialInstances.insert({ 6, miBaseColor1005 });
-        meshComponent.m_MaterialInstances.insert({ 7, miBaseColor1004 });
-        meshComponent.m_MaterialInstances.insert({ 8, miBaseColor1008 });
-        meshComponent.m_MaterialInstances.insert({ 9, miBaseColor1002 });
-        meshComponent.m_MaterialInstances.insert({ 10, miBaseColor1003 });
-        meshComponent.m_MaterialInstances.insert({ 11, miBaseColor1006 });
+        entity->SetMaterialInstance(0, miBaseColor1001);
+        entity->SetMaterialInstance(1, miBaseColor1007);
+        entity->SetMaterialInstance(2, miBaseColor1006);
+        entity->SetMaterialInstance(3, miBaseColor1006);
+        entity->SetMaterialInstance(4, miBaseColor1006);
+        entity->SetMaterialInstance(5, miBaseColor1005);
+        entity->SetMaterialInstance(6, miBaseColor1005);
+        entity->SetMaterialInstance(7, miBaseColor1004);
+        entity->SetMaterialInstance(8, miBaseColor1008);
+        entity->SetMaterialInstance(9, miBaseColor1002);
+        entity->SetMaterialInstance(10, miBaseColor1003);
+        entity->SetMaterialInstance(11, miBaseColor1006);
 
         //AlcUUID te;
         //AlcMaterialInstance* mi;
@@ -1246,7 +1089,7 @@ public:
             desc.arraySize = 6;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
-            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite | AlcTextureUsage::RenderTarget;
+            desc.usage = AlcTextureUsage::ShaderRead | AlcTextureUsage::ShaderWrite;
             desc.access = AlcCpuAccess::Private;
             frameResources.cubeMapIrradiance = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
@@ -1295,9 +1138,9 @@ public:
             ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
             ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
             ImGui::SliderInt("Prefilter Sample Count", &prefilterSampleCount, 1, 4096);
-            ImGui::SliderInt("Atmosphere Primary Steps", &atmosphereStepCount, 1, 128);
-            ImGui::Checkbox("Enable SSR", &m_EnableSSR);
-            ImGui::Checkbox("Live Prefiltering", &m_LivePrefiltering);
+            ImGui::SliderFloat("blockerSearchRadius", &blockerSearchRadius, 0.0f, 512.0f);
+            ImGui::SliderFloat("lightRadius", &lightRadius, 0.0f, 10000.0f);
+            ImGui::SliderFloat("maxFilterRadius", &maxFilterRadius, 0.0f, 512.0f);
             ImGui::Text("Light Direction");
             {
                 static alc::vec2 value(0.5f, 0.5f);
@@ -1387,6 +1230,163 @@ public:
 
             }
             ImGui::End();
+
+
+            static EntityId selectedEntity = {};
+
+            // ============================================================
+            // Entity list
+            // ============================================================
+
+            ImGui::Begin("Entities");
+
+            for (auto& it : m_GameWorld.entities)
+            {
+                EntityId id = it.first;
+                Entity* entity = it.second.get();
+
+                if (!entity)
+                    continue;
+
+                std::string label =
+                    "Entity " +
+                    std::to_string(static_cast<uint64_t>(id));
+
+                bool selected = (selectedEntity == id);
+
+                if (ImGui::Selectable(label.c_str(), selected))
+                {
+                    selectedEntity = id;
+                }
+            }
+
+            ImGui::End();
+
+
+            // ============================================================
+            // Entity inspector
+            // ============================================================
+
+            ImGui::Begin("Entity Inspector");
+
+            auto it = m_GameWorld.entities.find(selectedEntity);
+
+            if (it == m_GameWorld.entities.end() || !it->second)
+            {
+                ImGui::TextDisabled("No entity selected.");
+            }
+            else
+            {
+                Entity* entity = it->second.get();
+
+                // --------------------------------------------------------
+                // Type
+                // --------------------------------------------------------
+
+                const char* typeName = "None";
+
+                switch (entity->GetType())
+                {
+                case Entity::Type::Mesh:        typeName = "Mesh"; break;
+                case Entity::Type::SkinnedMesh: typeName = "Skinned Mesh"; break;
+                case Entity::Type::Light:       typeName = "Light"; break;
+                case Entity::Type::Camera:      typeName = "Camera"; break;
+                case Entity::Type::None:        typeName = "None"; break;
+                }
+
+                ImGui::Text("Type: %s", typeName);
+
+                ImGui::Separator();
+
+                // --------------------------------------------------------
+                // Transform
+                // --------------------------------------------------------
+
+                Transform& transform = entity->GetTransform();
+
+                if (ImGui::CollapsingHeader(
+                    "Transform",
+                    ImGuiTreeNodeFlags_DefaultOpen))
+                {
+                    // Position
+                    {
+                        alc::vec3& pos = transform.GetPosition();
+
+                        float value[3] =
+                        {
+                            pos.x,
+                            pos.y,
+                            pos.z
+                        };
+
+                        if (ImGui::DragFloat3(
+                            "Position",
+                            value,
+                            0.1f))
+                        {
+                            pos.x = value[0];
+                            pos.y = value[1];
+                            pos.z = value[2];
+
+                            // Mark dirty here if needed.
+                        }
+                    }
+
+                    // Rotation
+                    {
+                        alc::quat& rot = transform.GetRotation();
+
+                        float value[4] =
+                        {
+                            rot.x,
+                            rot.y,
+                            rot.z,
+                            rot.w
+                        };
+
+                        if (ImGui::DragFloat4(
+                            "Rotation",
+                            value,
+                            0.01f))
+                        {
+                            rot.x = value[0];
+                            rot.y = value[1];
+                            rot.z = value[2];
+                            rot.w = value[3];
+
+                            // Normalize if your quat type supports it.
+                        }
+                    }
+
+                    // Scale
+                    {
+                        alc::vec3& scale = transform.GetScale();
+
+                        float value[3] =
+                        {
+                            scale.x,
+                            scale.y,
+                            scale.z
+                        };
+
+                        if (ImGui::DragFloat3(
+                            "Scale",
+                            value,
+                            0.01f))
+                        {
+                            scale.x = value[0];
+                            scale.y = value[1];
+                            scale.z = value[2];
+
+                            // Mark dirty here if needed.
+                        }
+                    }
+                }
+            }
+
+            ImGui::End();
+
+
         }
         ImGui::Render();
        

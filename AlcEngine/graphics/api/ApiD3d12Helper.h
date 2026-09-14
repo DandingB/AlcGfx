@@ -84,7 +84,7 @@ void ToD3d12RootSignature(const AlcBindingLayout& bindingLayout, std::vector<D3D
     D3d12RootParameterMappings& outParameterMappings, D3d12BindingLayoutMappings& outBindingLayoutMappings);
 
 
-
+void ToD3d12StaticSampler(const AlcSampler& samplerDesc, D3D12_STATIC_SAMPLER_DESC& d3d12SamplerDesc, uint32_t shaderRegister);
 
 
 

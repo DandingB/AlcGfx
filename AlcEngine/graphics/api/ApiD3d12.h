@@ -96,7 +96,8 @@ public:
 
     inline ID3D12RootSignature* GetRootSignature() const { return m_RootSignature.Get(); }
     inline ID3D12PipelineState* GetPipelineState() const { return m_PipelineState.Get(); }
-    inline D3d12RootParameterMappings GetRootParameterMap() { return m_RootParameterMap; }  
+    inline D3d12RootParameterMappings& GetRootParameterMap() { return m_RootParameterMap; }  
+    inline D3d12BindingLayoutMappings& GetBindingLayoutMap() { return m_BindingLayoutMap; }
     inline uint32_t GetVertexStride() { return m_VertexStride; }
 
     inline uint32_t GetRootParameterFromBinding(uint32_t slot) { return m_BindingLayoutMap[slot]; }
@@ -153,7 +154,11 @@ public:
     D3D12_CPU_DESCRIPTOR_HANDLE  m_DestCpu;
     D3D12_GPU_DESCRIPTOR_HANDLE  m_DestGpu;
 
+    // Thats funny
+    uint64_t m_DirtySlots;
     uint64_t m_DirtyRootParameters;
+
+
 
     //using TableKey = uint64_t;
     //std::unordered_map<TableKey, D3D12_GPU_DESCRIPTOR_HANDLE> m_TableCache;

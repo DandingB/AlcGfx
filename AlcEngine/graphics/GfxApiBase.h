@@ -71,6 +71,49 @@ struct AlcElement
 
 typedef std::vector<AlcElement> AlcInputLayout;
 
+struct AlcSampler
+{
+    enum Filter {
+        Nearest,
+        Linear,
+    };
+
+    enum AddressMode {
+        Wrap,       // Repeat
+        Mirror,     // MirrorRepeat
+        Clamp,      // Clamp to edge
+        Border,     // BorderColor
+        MirrorOnce, // MirrorClampToEdge
+    };
+
+    enum BorderColor {
+        TransparentBlack,
+        OpaqueBlack,
+        OpaqueWhite,
+    };
+
+    enum CompareFunc {
+        Never, Less,
+        Equal, LessEqual,
+        Greater, NotEqual,
+        GreaterEqual, Always,
+    };
+
+    Filter      minFilter           = Linear;
+    Filter      magFilter           = Linear;
+    Filter      mipFilter           = Linear;
+    AddressMode addressModeU        = Wrap;
+    AddressMode addressModeV        = Wrap;
+    AddressMode addressModeW        = Wrap;
+    float       mipLODBias          = 0.0;
+    uint32_t    maxAnisotropy       = 1;
+    CompareFunc compareFunction     = Never;
+    BorderColor borderColor         = TransparentBlack;
+    float       minLOD              = 0.0;
+    float       maxLOD              = FLT_MAX;
+    AlcShaderStage stages           = AlcShaderStage::Pixel;
+};
+
 enum AlcTextureUsage 
 {
     ShaderRead   = 1 << 0,
@@ -226,6 +269,7 @@ struct AlcRenderTargetDesc
 };
 
 typedef std::vector<AlcRenderTargetDesc> AlcRenderTargets;
+typedef std::vector<AlcSampler>          AlcSamplerList;
 
 struct AlcGraphicsPipelineDesc
 {
@@ -233,6 +277,7 @@ struct AlcGraphicsPipelineDesc
     AlcBindingLayout bindingLayout;
 	AlcFrontFace     windingOrder;
 	AlcCullMode      cullMode;
+    AlcSamplerList   staticSamplers;
     AlcRenderTargets renderTargets;
     bool             depthStencil;
 

@@ -40,7 +40,7 @@ public:
 	void BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vertexType);
 
 	inline std::vector<ParamDesc>& GetParameters() { return m_Parameters; }
-	inline uint32_t GetStartBindingIndex() { return 1 + m_ConstantTextureReferences.size(); }
+	inline uint32_t GetStartBindingIndex(AlcVertexType vertexType) { return (vertexType == AlcVertexType::Mesh_Skinned ? 2 : 1) + m_ConstantTextureReferences.size(); }
 	inline uint32_t GetNumParameters() { return m_Parameters.size(); }
 
 private:
@@ -58,7 +58,7 @@ public:
 
 	AlcUUID GetParentMaterial() { return m_ParentMaterial; }
 
-	void BindResources(AlcCommandBuffer* commandList);
+	void BindResources(AlcCommandBuffer* commandList, AlcVertexType vertexType);
 
 	void AddTexture(AlcUUID texture);
 	void AddData(void* data, size_t size);
