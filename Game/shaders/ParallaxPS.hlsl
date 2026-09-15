@@ -94,9 +94,9 @@ PS_OUTPUT PSMain(VertexOutput input)
     //if (texCoords.x > 1.0 || texCoords.y > 1.0 || texCoords.x < 0.0 || texCoords.y < 0.0)
     //    discard;
     
-    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord);
-    float4 normalSample = normalTexture.Sample(textureSampler, input.texcoord);
-    float4 mapsSample = mapsTexture.Sample(textureSampler, input.texcoord);
+    float4 colorSample = colorTexture.Sample(textureSampler, input.texcoord * 3.0);
+    float4 normalSample = normalTexture.Sample(textureSampler, input.texcoord * 3.0);
+    float4 mapsSample = mapsTexture.Sample(textureSampler, input.texcoord * 3.0);
     
     float3 normalT = 2.0f * normalSample.xyz - 1.0f;
 

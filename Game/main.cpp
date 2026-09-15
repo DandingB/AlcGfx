@@ -21,6 +21,7 @@
 
 #include <sstream>
 #include <cmath>
+#include <random>
 
 static int prefilterSampleCount = 1024;
 static int atmosphereStepCount = 16;
@@ -51,9 +52,7 @@ Vertex2D quad[] = {
     {{3.0, 1.0}, {2.0, 0.0}},
 };
 
-static float blockerSearchRadius = 32.f;
-static float lightRadius = 6000.f;
-static float maxFilterRadius = 32.f;
+static float specular = 0.05f;
 
 
 struct FrameResources
@@ -107,6 +106,7 @@ class GameApp : public Application
     AlcUUID m_Standard = AlcUUID(0xe9cb6251f0ab897d);
     AlcUUID m_Color = AlcUUID(0);
     AlcUUID m_Parallax = AlcUUID(0);
+    AlcUUID m_Foliage = AlcUUID(0);
 
     AlcUUID mi_MarsGround = AlcUUID(0);
     AlcUUID mi_Color = AlcUUID(0);
@@ -222,32 +222,53 @@ public:
 
 
         {
-            AlcShader ps1("_BUILD/shaders/ColorPS.shaderbin");
-            std::vector<AlcUUID> constantTextures;
-            std::vector<ParamDesc> parameters =
+            AlcShader ps("_BUILD/shaders/ColorPS.shaderbin");
+
+            AlcMaterialDesc matDesc = {};
+            matDesc.pixelShader = &ps;
+            matDesc.parameters =
             {
                 { "PBR_params", ParamType::Buffer }
             };
-            AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
+            matDesc.twoSided = false;
+            AlcMaterial* material1 = new AlcMaterial(matDesc, device.get());
             m_Color = AlcUUID();
             AlcResourceManager::AddResource(m_Color, material1);
         }
 
         {
-            AlcShader ps1("_BUILD/shaders/ParallaxPS.shaderbin");
-            std::vector<AlcUUID> constantTextures;
-            std::vector<ParamDesc> parameters =
+            AlcShader ps("_BUILD/shaders/ParallaxPS.shaderbin");
+
+            AlcMaterialDesc matDesc = {};
+            matDesc.pixelShader = &ps;
+            matDesc.parameters =
             {
                 { "diffuse", ParamType::Texture },
                 { "normal", ParamType::Texture },
                 { "maps", ParamType::Texture },
                 { "viewPos", ParamType::Buffer },
             };
-            AlcMaterial* material1 = new AlcMaterial(&ps1, constantTextures, parameters, device.get());
+            matDesc.twoSided = true;
+            AlcMaterial* material1 = new AlcMaterial(matDesc, device.get());
             m_Parallax = AlcUUID();
             AlcResourceManager::AddResource(m_Parallax, material1);
         }
 
+        {
+            AlcShader ps("_BUILD/shaders/M_Foliage_PS.shaderbin");
+
+            AlcMaterialDesc matDesc = {};
+            matDesc.pixelShader = &ps;
+            matDesc.parameters =
+            {
+                { "diffuse", ParamType::Texture },
+                { "normal", ParamType::Texture },
+            };
+            matDesc.twoSided = true;
+            AlcMaterial* material1 = new AlcMaterial(matDesc, device.get());
+            m_Foliage = AlcUUID();
+            AlcResourceManager::AddResource(m_Foliage, material1);
+        }
 
         
         mi_Color = AlcUUID();
@@ -271,6 +292,38 @@ public:
         }
 
 
+        {
+            AlcUUID mi_Fern = AlcUUID();
+            AlcMaterialInstance* materialInstanceFern = new AlcMaterialInstance(m_Foliage);
+            materialInstanceFern->AddTexture(AlcUUID(0xe76b6fad6720f67));
+            materialInstanceFern->AddTexture(AlcUUID(0x480782a166663a3));
+            AlcResourceManager::AddResource(mi_Fern, materialInstanceFern);
+
+            std::random_device dev;
+            std::mt19937 rng(dev());
+            std::uniform_int_distribution<std::mt19937::result_type> dist20(1, 40);
+            std::uniform_int_distribution<std::mt19937::result_type> dist10(1, 10);
+
+
+            for (int i = 0; i < 500; i++)
+            {
+                int ran1 = dist20(rng);
+                int ran2 = dist20(rng);
+                float ran3 = (float)dist10(rng);
+
+                MeshEntity* fern1 = m_GameWorld.CreateEntity<MeshEntity>(AlcUUID(0xa3b19c8660e4aba4));
+                alc::vec3& pos1 = fern1->GetTransform().GetPosition();
+                alc::vec3& scale1 = fern1->GetTransform().GetScale();
+                alc::quat& roation = fern1->GetTransform().GetRotation();
+                pos1 += alc::vec3((float)ran1 - 20, 0, (float)ran2 - 20);
+                scale1 *= (ran3 / 500) + 0.1;
+                roation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), ran3);
+                fern1->SetMaterialInstance(0, mi_Fern);
+            }
+
+           
+           
+        }
 
         MeshEntity* ground1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_MarsGround);
 
@@ -279,12 +332,14 @@ public:
         {
             mi_MarsGround = AlcUUID();
             AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
-            materialInstance2->AddTexture(AlcUUID(0x6921ad6502cb18db));
-            materialInstance2->AddTexture(AlcUUID(0xce7cbb261bc825d9));
-            materialInstance2->AddTexture(AlcUUID(0xf91ce21af1c22787));
+            materialInstance2->AddTexture(AlcUUID(0x99cd942140278dec));
+            materialInstance2->AddTexture(AlcUUID(0x2fba5d9579d2f3e6));
+            materialInstance2->AddTexture(AlcUUID(0x60a945e565b3f82d));
             materialInstance2->AddData(&camera.GetPosition(), sizeof(alc::vec3));
             AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
             ground1->SetMaterialInstance(0, mi_MarsGround);
+
+
         }
 
         InitMeshComponent(astronaut1);
@@ -325,7 +380,7 @@ public:
         alc::mat4 View = camera.GetViewMatrix();
         alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
-        alc::mat4 lightView = alc::lookAt(-m_LightDirection * 500.f, alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
+        alc::mat4 lightView = alc::lookAt(camera.GetPosition() + -m_LightDirection * 500.f, camera.GetPosition(), alc::vec3(0, 1, 0));
         alc::mat4 lightProj = alc::orthographic(10.f, 10.f, 0.1f, 1000.0f);
 
         m_GameWorld.ClearAndSort();
@@ -584,7 +639,7 @@ public:
             alc::inverse(proj),
             lightView,
             lightProj,
-			alc::vec4(camera.GetExposure(),blockerSearchRadius,lightRadius,maxFilterRadius),
+			alc::vec4(camera.GetExposure(),specular,0,0),
         };
 
         cmdBuffer->BindDynamicBuffer(8, sizeof(data), &data);
@@ -775,6 +830,8 @@ public:
 
             AlcSampler sampler1;
             sampler1.stages = AlcShaderStage::Pixel;
+            sampler1.addressModeU = AlcSampler::Clamp;
+            sampler1.addressModeV = AlcSampler::Clamp;
 
             AlcSampler sampler2;
             sampler2.compareFunction = AlcSampler::LessEqual;
@@ -1138,9 +1195,7 @@ public:
             ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
             ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
             ImGui::SliderInt("Prefilter Sample Count", &prefilterSampleCount, 1, 4096);
-            ImGui::SliderFloat("blockerSearchRadius", &blockerSearchRadius, 0.0f, 512.0f);
-            ImGui::SliderFloat("lightRadius", &lightRadius, 0.0f, 10000.0f);
-            ImGui::SliderFloat("maxFilterRadius", &maxFilterRadius, 0.0f, 512.0f);
+            ImGui::SliderFloat("Specular", &specular, 0.0f, 0.5f);
             ImGui::Text("Light Direction");
             {
                 static alc::vec2 value(0.5f, 0.5f);

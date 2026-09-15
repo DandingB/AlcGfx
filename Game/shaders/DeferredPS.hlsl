@@ -282,7 +282,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float3 tex       = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm      = normal.Sample(textureSampler, input.texcoord).xyz;
     float3 worldpos  = world.Sample(textureSampler, input.texcoord).xyz;      
-    float  roughness = normal.Sample(textureSampler, input.texcoord).w;
+    float  roughness = clamp(normal.Sample(textureSampler, input.texcoord).w, 0.01, 0.99);
     float  metallic  = world.Sample(textureSampler, input.texcoord).w;  
     
     float3 raydir = GetRayDir(input.texcoord * 2.0f - 1.0f, invView, invProj);
@@ -298,7 +298,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
         
     // calculate reflectance at normal incidence; if dia-electric (like plastic) use F0 
     // of 0.04 and if it's a metal, use the albedo color as F0 (metallic workflow)    
-    float3 F0 = float3(0.04, 0.04, 0.04);
+    float3 F0 = float3(1, 1, 1) * exposure.y;
     F0 = lerp(F0, tex.xyz, metallic);
 
     // reflectance equation
@@ -373,7 +373,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //    SSR(input.texcoord, prefilteredColor, cameraPosition.xyz, 
     //        view, proj, world, normal, depth, albedo, textureSampler).rgb;
 
-    float2 envBRDF = brdfLUT.Sample(textureSampler, float2(max(dot(N, V), 0.0), roughness)).rg;
+    float2 envBRDF = brdfLUT.Sample(textureSampler, float2(max(dot(N, V), 0.0), 1.0 - roughness)).rg;
     float3 specular = prefilteredColor * (F * envBRDF.x + envBRDF.y);
     float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
@@ -431,7 +431,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
        LIGHT_STEPS // steps in the light direction
     );
 
-    //color = cubeTextureIrr.SampleLevel(textureSampler, raydir, 0.0).rgb;
+    //color = cubeTexture.SampleLevel(textureSampler, raydir, 0.0).rgb;
 
     
     //// R10G10B10A2

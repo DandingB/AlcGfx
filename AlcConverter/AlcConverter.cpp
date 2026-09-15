@@ -838,6 +838,14 @@ int main()
 
     //AlcFileSystem::ReadFileFromArchive(items[1], "C:\\Users\\Daniel\\Desktop\\level1.alc", "C:\\Users\\Daniel\\Desktop\\test2.png");
 
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\fern1_albedo.dds", "./Game/assets/fern1_albedo.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\fern1_normal.dds", "./Game/assets/fern1_normal.AlcAsset");
+
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall1-albedo.dds", "./Game/assets/leaf-fall1-albedo.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall3-normal.dds", "./Game/assets/leaf-fall3-normal.AlcAsset");
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall1-maps.dds", "./Game/assets/leaf-fall1-maps.AlcAsset");
+
+
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_albedo.dds", "./Game/assets/lunar_rock2_albedo.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_maps.dds", "./Game/assets/lunar_rock2_maps.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_normal.dds", "./Game/assets/lunar_rock2_normal.AlcAsset");
@@ -872,13 +880,13 @@ int main()
 
     //ConvertTextureBMP("C:\\Users\\danie\\Desktop\\ibl_brdf_lut.bmp", "./Game/assets/ibl_bdrf_lut.AlcAsset");
 
-    std::vector<AlcUUID> constantTextures;
-    std::vector<ParamDesc> desc;
-    desc.push_back({ "diffuse", ParamType::Texture });
-    desc.push_back({ "normal", ParamType::Texture });
-    desc.push_back({ "maps", ParamType::Texture });
+    //std::vector<AlcUUID> constantTextures;
+    //std::vector<ParamDesc> desc;
+    //desc.push_back({ "diffuse", ParamType::Texture });
+    //desc.push_back({ "normal", ParamType::Texture });
+    //desc.push_back({ "maps", ParamType::Texture });
 
-    CreateMaterial("./Game/assets/M_Standard.AlcAsset", "M_Standard_PS.shaderbin", constantTextures, desc);
+    //CreateMaterial("./Game/assets/M_Standard.AlcAsset", "M_Standard_PS.shaderbin", constantTextures, desc);
 
 
     //AlcUUID parentMaterial = AlcUUID(69);
@@ -894,7 +902,7 @@ int main()
     //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
-    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\moon_surface.FBX", "./Game/assets/moon_surface.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\batch_fern.fbx", "./Game/assets/fern1.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\sphere.FBX", "./Game/assets/Sphere.AlcAsset");
 
 

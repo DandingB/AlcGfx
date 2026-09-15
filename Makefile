@@ -23,6 +23,7 @@ compileshaders:
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/CubePS.shaderbin ./Game/shaders/CubePS.hlsl
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ColorPS.shaderbin ./Game/shaders/ColorPS.hlsl
 	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/ParallaxPS.shaderbin ./Game/shaders/ParallaxPS.hlsl
+	./tools/dxc/dxc -T ps_6_0 -E PSMain -Fo ./_BUILD/shaders/M_Foliage_PS.shaderbin ./Game/shaders/M_Foliage_PS.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/IrradianceConvolutionCS.shaderbin ./Game/shaders/IrradianceConvolutionCS.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/PrefilterRoughnessCS.shaderbin ./Game/shaders/PrefilterRoughnessCS.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shaders/shadercompute.hlsl

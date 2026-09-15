@@ -31,10 +31,19 @@ union ParamValue
 };
 
 
+struct AlcMaterialDesc
+{
+	std::vector<AlcUUID>	constantTextures;
+	std::vector<ParamDesc>	parameters;
+	AlcShader*				pixelShader;
+
+	bool					twoSided;
+};
+
 class AlcMaterial : public AlcResource
 {
 public:
-	AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTextures, std::vector<ParamDesc> parameters, AlcGraphicsDevice* device);
+	AlcMaterial(const AlcMaterialDesc& desc, AlcGraphicsDevice* device);
 	~AlcMaterial();
 
 	void BindMaterial(AlcCommandBuffer* commandList, AlcVertexType vertexType);

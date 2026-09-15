@@ -337,24 +337,28 @@ bool LoadMaterial(std::string infile, AlcMaterial** out_m, AlcUUID* out_uuid, Al
     AlcFileMaterial_Header matHeader;
     fread(&matHeader, sizeof(AlcFileMaterial_Header), 1, file);
 
-    std::vector<AlcUUID> constantTextures(matHeader.numConstantTextures);
-    std::vector<ParamDesc> parameters(matHeader.numParameters);
-    
+    AlcMaterialDesc matDesc = {};
+    matDesc.constantTextures.resize(matHeader.numConstantTextures);
+    matDesc.parameters.resize(matHeader.numParameters);
+
     for (size_t i = 0; i < matHeader.numConstantTextures; i++)
     {
-        fread(&constantTextures[i], sizeof(AlcUUID), 1, file);
+        fread(&matDesc.constantTextures[i], sizeof(AlcUUID), 1, file);
     }
 
     for (size_t i = 0; i < matHeader.numParameters; i++)
     {
         AlcFileMaterialParam_Header paramHeader;
         fread(&paramHeader, sizeof(AlcFileMaterialParam_Header), 1, file);
-        parameters[i].type = (ParamType)paramHeader.parameterType;
+        matDesc.parameters[i].type = (ParamType)paramHeader.parameterType;
     }
 
     std::string psFile = "_BUILD/shaders/" + std::string(matHeader.pixelShader);
     AlcShader ps(psFile);
-    AlcMaterial* mat = new AlcMaterial(&ps, constantTextures, parameters, device);
+    matDesc.pixelShader = &ps;
+    matDesc.twoSided = false;
+
+    AlcMaterial* mat = new AlcMaterial(matDesc, device);
 
     *out_m = mat;
 

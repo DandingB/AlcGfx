@@ -13,10 +13,10 @@ const AlcBindingLayout vertexBindingLayout =
 
 
 
-AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTextures, std::vector<ParamDesc> parameters, AlcGraphicsDevice* device)
+AlcMaterial::AlcMaterial(const AlcMaterialDesc& desc, AlcGraphicsDevice* device)
 {
-    m_ConstantTextureReferences = constantTextures;
-    m_Parameters = parameters;
+    m_ConstantTextureReferences = desc.constantTextures;
+    m_Parameters = desc.parameters;
 
     AlcBindingLayout bindings = vertexBindingLayout;
 
@@ -63,10 +63,10 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
         pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargets = renderTargets;
         pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
-        pipelineDesc.cullMode = AlcCullMode::Back;
+        pipelineDesc.cullMode = desc.twoSided ? AlcCullMode::None : AlcCullMode::Back;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
-        pipelineDesc.pixelShader = pixelShader;
+        pipelineDesc.pixelShader = desc.pixelShader;
         pipelineDesc.staticSamplers = {
             sampler1
         };
@@ -90,10 +90,10 @@ AlcMaterial::AlcMaterial(AlcShader* pixelShader, std::vector<AlcUUID> constantTe
         pipelineDesc.bindingLayout = bindings;
         pipelineDesc.renderTargets = renderTargets;
         pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
-        pipelineDesc.cullMode = AlcCullMode::Back;
+        pipelineDesc.cullMode = desc.twoSided ? AlcCullMode::None : AlcCullMode::Back;
         pipelineDesc.depthStencil = true;
         pipelineDesc.vertexShader = &vs1;
-        pipelineDesc.pixelShader = pixelShader;
+        pipelineDesc.pixelShader = desc.pixelShader;
         pipelineDesc.staticSamplers = {
             sampler1
         };
