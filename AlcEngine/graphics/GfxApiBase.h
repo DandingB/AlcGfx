@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <cassert>
+#include <float.h>
 
 class AlcShader;
 
@@ -74,12 +75,12 @@ typedef std::vector<AlcElement> AlcInputLayout;
 struct AlcSampler
 {
     enum Filter {
-        Nearest,
+        Nearest = 0,
         Linear,
     };
 
     enum AddressMode {
-        Wrap,       // Repeat
+        Wrap = 0,       // Repeat
         Mirror,     // MirrorRepeat
         Clamp,      // Clamp to edge
         Border,     // BorderColor
@@ -87,13 +88,13 @@ struct AlcSampler
     };
 
     enum BorderColor {
-        TransparentBlack,
+        TransparentBlack = 0,
         OpaqueBlack,
         OpaqueWhite,
     };
 
     enum CompareFunc {
-        Never, Less,
+        Never = 0, Less,
         Equal, LessEqual,
         Greater, NotEqual,
         GreaterEqual, Always,

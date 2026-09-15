@@ -66,6 +66,8 @@ public:
 
     uint32_t m_MtlVertexBufferIndex;
 
+    std::vector<std::pair<AlcShaderStage, id<MTLSamplerState>>> m_StaticSamplers;
+
     MTLCullMode m_CullMode;
     MTLWinding  m_Winding;
 

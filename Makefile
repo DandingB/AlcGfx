@@ -53,6 +53,7 @@ compilelib:
 	$(CXX) -c AlcEngine/resources/UUID.cpp -o ./_TEMP/UUID.o -IAlcEngine
 	$(CXX) -c AlcEngine/resources/ResourceManager.cpp -o ./_TEMP/ResourceManager.o -IAlcEngine
 	$(CXX) -c AlcEngine/system/FileSystem.cpp -o ./_TEMP/FileSystem.o -IAlcEngine
+	$(CXX) -c AlcEngine/world/Scene.cpp -o ./_TEMP/Scene.o -IAlcEngine
 
 	$(CXX) -c AlcEngine/imgui/imgui_demo.cpp -o ./_TEMP/imgui_demo.o -IAlcEngine
 	$(CXX) -c AlcEngine/imgui/imgui_draw.cpp -o ./_TEMP/imgui_draw.o -IAlcEngine
@@ -62,7 +63,7 @@ compilelib:
 	$(CXX) -c AlcEngine/imgui/backends/imgui_impl_metal.mm -o ./_TEMP/imgui_impl_metal.o -IAlcEngine
 	$(CXX) -c AlcEngine/imgui/backends/imgui_impl_osx.mm -o ./_TEMP/imgui_impl_osx.o -IAlcEngine
 
-	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/ApiMtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o ./_TEMP/imgui_demo.o ./_TEMP/imgui_draw.o ./_TEMP/imgui_tables.o ./_TEMP/imgui_widgets.o ./_TEMP/imgui.o ./_TEMP/imgui_impl_metal.o ./_TEMP/imgui_impl_osx.o
+	ar rcs ./_BUILD/libAlcEngine.a ./_TEMP/Animation.o ./_TEMP/Skeleton.o ./_TEMP/Application.o ./_TEMP/InputManager.o ./_TEMP/InputComponent.o ./_TEMP/Platform_osx.o ./_TEMP/ApiMtl.o ./_TEMP/Mesh.o ./_TEMP/Material.o ./_TEMP/UUID.o ./_TEMP/FileSystem.o ./_TEMP/ResourceManager.o ./_TEMP/Scene.o ./_TEMP/imgui_demo.o ./_TEMP/imgui_draw.o ./_TEMP/imgui_tables.o ./_TEMP/imgui_widgets.o ./_TEMP/imgui.o ./_TEMP/imgui_impl_metal.o ./_TEMP/imgui_impl_osx.o
 	
 
 compileshaders:
@@ -76,6 +77,7 @@ compileshaders:
 	$(MAKE)  compileshader SHADER=./Game/shaders/CubePS.hlsl OUT=CubePS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/ColorPS.hlsl OUT=ColorPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/ParallaxPS.hlsl OUT=ParallaxPS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/M_Foliage_PS.hlsl OUT=M_Foliage_PS.shaderbin ENTRY=PSMain PROFILE=ps_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/IrradianceConvolutionCS.hlsl OUT=IrradianceConvolutionCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/PrefilterRoughnessCS.hlsl OUT=PrefilterRoughnessCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0

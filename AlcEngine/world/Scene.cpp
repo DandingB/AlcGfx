@@ -52,10 +52,10 @@ void World::ClearAndSort()
 			{
 				AlcMeshSubset& subset = mesh->GetSubsets().at(i);
 
-				AlcUUID& materialInstanceID = meshEntity->GetMaterialInstance(i);
+				const AlcUUID& materialInstanceID = meshEntity->GetMaterialInstance(i);
 				AlcMaterialInstance* materialInstance = (AlcMaterialInstance*)AlcResourceManager::GetResource(materialInstanceID);
 
-				AlcUUID& materialId = materialInstance->GetParentMaterial();
+				const AlcUUID& materialId = materialInstance->GetParentMaterial();
 
 				RenderItem item;
 				item.vertexType = mesh->GetVertexType();

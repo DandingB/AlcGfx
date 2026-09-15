@@ -1453,6 +1453,8 @@ public:
         
         for (std::string filename : files)
         {
+            if (filename == "." || filename == ".." ) continue;
+
 			filename = "./Game/assets/" + filename;
 
             FILE* file = fopen(filename.c_str(), "rb");

@@ -122,6 +122,46 @@ static const MTLWinding s_MTLWindingMap[] =
     MTLWindingCounterClockwise,
 };
 
+static const MTLSamplerMinMagFilter s_MTLMinMagFilter[] =
+{
+    MTLSamplerMinMagFilterNearest,
+    MTLSamplerMinMagFilterLinear,
+};
+
+static const MTLSamplerMipFilter s_MTLMipFilter[] =
+{
+    MTLSamplerMipFilterNearest,
+    MTLSamplerMipFilterLinear,
+};
+
+static const MTLSamplerAddressMode s_MTLAddressMode[] =
+{
+    MTLSamplerAddressModeRepeat,
+    MTLSamplerAddressModeMirrorRepeat,
+    MTLSamplerAddressModeClampToEdge,
+    MTLSamplerAddressModeClampToBorderColor,
+    MTLSamplerAddressModeMirrorClampToEdge,
+};
+
+static const MTLSamplerBorderColor s_MTLBorderColor[] =
+{
+    MTLSamplerBorderColorTransparentBlack,
+    MTLSamplerBorderColorOpaqueBlack,
+    MTLSamplerBorderColorOpaqueWhite,
+};
+
+static const MTLCompareFunction s_MTLCompareFunction[] =
+{
+    MTLCompareFunctionNever, 
+    MTLCompareFunctionLess,
+    MTLCompareFunctionEqual, 
+    MTLCompareFunctionLessEqual,
+    MTLCompareFunctionGreater, 
+    MTLCompareFunctionNotEqual,
+    MTLCompareFunctionGreaterEqual, 
+    MTLCompareFunctionAlways,
+};
+
 static const uint8_t kMaxInflightBuffers = 3;
 
 static uint64_t g_CurrentFenceValue = 0;
@@ -380,6 +420,27 @@ MtlPipelineState::MtlPipelineState(const AlcGraphicsPipelineDesc& desc, id<MTLDe
     m_CullMode = s_MTLCullModeMap[static_cast<uint32_t>(desc.cullMode)];
     m_Winding = s_MTLWindingMap[static_cast<uint32_t>(desc.windingOrder)];
 
+
+    for (int i = 0; i < desc.staticSamplers.size(); i++)
+    {
+        const AlcSampler& samplerDesc = desc.staticSamplers[i];
+
+        MTLSamplerDescriptor* mtlSamplerDesc = [[MTLSamplerDescriptor alloc] init];
+        mtlSamplerDesc.minFilter    = s_MTLMinMagFilter[static_cast<uint32_t>(samplerDesc.minFilter)];
+        mtlSamplerDesc.magFilter    = s_MTLMinMagFilter[static_cast<uint32_t>(samplerDesc.magFilter)];
+        mtlSamplerDesc.mipFilter    = s_MTLMipFilter[static_cast<uint32_t>(samplerDesc.mipFilter)]; // or MTLSamplerMipFilterNotMipmapped  
+        mtlSamplerDesc.sAddressMode = s_MTLAddressMode[static_cast<uint32_t>(samplerDesc.addressModeU)];
+        mtlSamplerDesc.tAddressMode = s_MTLAddressMode[static_cast<uint32_t>(samplerDesc.addressModeV)];
+        mtlSamplerDesc.rAddressMode = s_MTLAddressMode[static_cast<uint32_t>(samplerDesc.addressModeW)];
+        //mtlSamplerDesc.lodBias      = samplerDesc.mipLODBias;
+        mtlSamplerDesc.lodMinClamp  = samplerDesc.minLOD;
+        mtlSamplerDesc.lodMaxClamp  = samplerDesc.maxLOD;
+        mtlSamplerDesc.maxAnisotropy = samplerDesc.maxAnisotropy;
+        mtlSamplerDesc.borderColor  = s_MTLBorderColor[static_cast<uint32_t>(samplerDesc.borderColor)];
+        mtlSamplerDesc.compareFunction = s_MTLCompareFunction[static_cast<uint32_t>(samplerDesc.compareFunction)];
+        m_StaticSamplers.emplace_back( samplerDesc.stages, [device newSamplerStateWithDescriptor:(mtlSamplerDesc)] );
+    }
+
     m_MtlRenderPipelineState = [device newRenderPipelineStateWithDescriptor:pipelineDescriptor error:&error];
     if (!m_MtlRenderPipelineState) {
         NSLog(@"Failed to create render pipeline state: %@", error.localizedDescription);
@@ -465,10 +526,25 @@ void MtlCommandBuffer::SetGraphicsPipeline(AlcPipelineState* state)
 
     [m_MtlRenderCommandEncoder setRenderPipelineState: m_CurrentPipelineState->m_MtlRenderPipelineState];
     [m_MtlRenderCommandEncoder setDepthStencilState: depthStencilState];
-    [m_MtlRenderCommandEncoder setVertexSamplerState:sampler atIndex:0];
-    [m_MtlRenderCommandEncoder setFragmentSamplerState:sampler atIndex:0];
     [m_MtlRenderCommandEncoder setCullMode:(m_CurrentPipelineState->m_CullMode)];
     [m_MtlRenderCommandEncoder setFrontFacingWinding:(m_CurrentPipelineState->m_Winding)];
+
+    // Set static samplers
+    for (int i = 0; i < m_CurrentPipelineState->m_StaticSamplers.size(); i++)
+    {
+        AlcShaderStage& stages = m_CurrentPipelineState->m_StaticSamplers[i].first;
+        id<MTLSamplerState> mtlSampler = m_CurrentPipelineState->m_StaticSamplers[i].second;
+
+        if (stages & AlcShaderStage::Vertex)
+        {
+            [m_MtlRenderCommandEncoder setVertexSamplerState:mtlSampler atIndex:i];
+        }
+
+        if (stages & AlcShaderStage::Pixel)
+        {
+            [m_MtlRenderCommandEncoder setFragmentSamplerState:mtlSampler atIndex:i];
+        }
+    }
 }
 
 void MtlCommandBuffer::SetComputePipeline(AlcPipelineState* state)
