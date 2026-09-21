@@ -26,14 +26,17 @@ static const MTLVertexFormat s_MTLVertexFormatMap[] =
 static const MTLPixelFormat s_MTLPixelFormatMap[] = 
 {
     MTLPixelFormatInvalid,
-    MTLPixelFormatRGBA8Unorm,
-    MTLPixelFormatRGBA8Unorm_sRGB,
     MTLPixelFormatRGBA32Float,
     MTLPixelFormatRGBA16Float,
+    MTLPixelFormatRGBA8Unorm,
+    MTLPixelFormatRGBA8Unorm_sRGB,
     MTLPixelFormatDepth32Float,
     MTLPixelFormatBC1_RGBA,
+    MTLPixelFormatBC1_RGBA_sRGB,
     MTLPixelFormatBC2_RGBA,
+    MTLPixelFormatBC2_RGBA_sRGB,
     MTLPixelFormatBC3_RGBA,
+    MTLPixelFormatBC3_RGBA_sRGB,
 };
 
 static const uint8_t s_MTLVertexFormatSize[] = 

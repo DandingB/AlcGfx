@@ -37,20 +37,33 @@ alc::mat4 ConvertMatrixAlc(aiMatrix4x4 inMat) {
     ));
 }
 
-AlcPixelFormat ConvertToAlcPixelFormat(DDSImage::Format format)
+AlcTextureFormat ConvertToAlcPixelFormat(DDSImage::Format format, bool sRGB)
 {
-    switch (format)
+    if (!sRGB)
     {
-    case DDSImage::Format::UNKNOWN: return AlcPixelFormat::Unknown;
-    case DDSImage::Format::RGBA8_UNORM: return AlcPixelFormat::R8G8B8A8_UNORM;
-    case DDSImage::Format::BC1: return AlcPixelFormat::BC1_UNORM;
-    case DDSImage::Format::BC2: return AlcPixelFormat::BC2_UNORM;
-    case DDSImage::Format::BC3: return AlcPixelFormat::BC3_UNORM;
-    //case DDSImage::Format::BC4: return AlcPixelFormat::Unknown;
-    //case DDSImage::Format::BC5: return AlcPixelFormat::Unknown;
-    default:
-        break;
+        switch (format)
+        {
+        case DDSImage::Format::UNKNOWN: return AlcTextureFormat::Unknown;
+        case DDSImage::Format::RGBA8_UNORM: return AlcTextureFormat::R8G8B8A8_UNORM;
+        case DDSImage::Format::BC1: return AlcTextureFormat::BC1_UNORM;
+        case DDSImage::Format::BC2: return AlcTextureFormat::BC2_UNORM;
+        case DDSImage::Format::BC3: return AlcTextureFormat::BC3_UNORM;
+            //case DDSImage::Format::BC4: return AlcPixelFormat::Unknown;
+            //case DDSImage::Format::BC5: return AlcPixelFormat::Unknown;
+        }
     }
+    else
+    {
+        switch (format)
+        {
+        case DDSImage::Format::UNKNOWN: return AlcTextureFormat::Unknown;
+        case DDSImage::Format::RGBA8_UNORM: return AlcTextureFormat::R8G8B8A8_UNORM_SRGB;
+        case DDSImage::Format::BC1: return AlcTextureFormat::BC1_UNORM_SRGB;
+        case DDSImage::Format::BC2: return AlcTextureFormat::BC2_UNORM_SRGB;
+        case DDSImage::Format::BC3: return AlcTextureFormat::BC3_UNORM_SRGB;
+        }
+    }
+    return AlcTextureFormat::Unknown;
 }
 
 
@@ -106,7 +119,7 @@ void ConvertTextureBMP(std::string infile, std::string outfile)
     free_image(&image);
 }
 
-void ConvertTextureDDS(std::string infile, std::string outfile)
+void ConvertTextureDDS(std::string infile, std::string outfile, bool sRGB)
 {
 	AlcUUID uuid = GetAssetUUID(outfile);
     if (!uuid.ValidUUID())
@@ -133,7 +146,7 @@ void ConvertTextureDDS(std::string infile, std::string outfile)
     textureHeader.depth = 1;
     textureHeader.arraysize = 1;
     textureHeader.mipcount = img.mipCount;
-    textureHeader.format = (uint16_t)ConvertToAlcPixelFormat(img.format);
+    textureHeader.format = (uint16_t)ConvertToAlcPixelFormat(img.format, sRGB);
     textureHeader.sizeinbytes = img.data.size();
 
     fwrite(&textureHeader, sizeof(AlcFileTextureHeader), 1, newfile);
@@ -841,9 +854,28 @@ int main()
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\fern1_albedo.dds", "./Game/assets/fern1_albedo.AlcAsset");
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\fern1_normal.dds", "./Game/assets/fern1_normal.AlcAsset");
 
-    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall1-albedo.dds", "./Game/assets/leaf-fall1-albedo.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall3-normal.dds", "./Game/assets/leaf-fall3-normal.AlcAsset");
-    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\leaf-fall1-maps.dds", "./Game/assets/leaf-fall1-maps.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\GroundDirtWeedsPatchy004_COL_2K kopier.dds", "./Game/assets/leaf-fall1-albedo.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\soil_normal.dds", "./Game/assets/leaf-fall3-normal.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\soil_maps.dds", "./Game/assets/leaf-fall1-maps.AlcAsset");
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\forestfloor\\Forest_Floor_BaseColor.dds", "./Game/assets/Forest_Floor_BaseColor.AlcAsset", true);
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\forestfloor\\Forest_Floor_Normal.dds", "./Game/assets/Forest_Floor_Normal.AlcAsset", false);
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\forestfloor\\Forest_Floor_Maps.dds", "./Game/assets/Forest_Floor_Maps.AlcAsset", false);
+
+
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\Forest_Tree_Starter_Kit\\Textures\\Bark_GreenVariant.dds", "./Game/assets/Bark_GreenVariant.AlcAsset", true);
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\Forest_Tree_Starter_Kit\\Textures\\Bark_Normal.dds", "./Game/assets/Bark_Normal.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\Forest_Tree_Starter_Kit\\Textures\\Bark_Maps.dds", "./Game/assets/Bark_Maps.AlcAsset");
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\Forest_Tree_Starter_Kit\\Textures\\Leave\\Tree_Leaves_SummerVariant.dds", "./Game/assets/Tree_Leaves_SummerVariant.AlcAsset", true);
+    ConvertTextureDDS("C:\\Users\\danie\\Desktop\\Forest_Tree_Starter_Kit\\Textures\\Leave\\Leave_Normal.dds", "./Game/assets/Leave_Normal.AlcAsset", false);
+
+
+
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\rock1-albedo.dds", "./Game/assets/rock1-albedo.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\rock1-normal.dds", "./Game/assets/rock1-normal.AlcAsset");
+    //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\rock1-maps.dds", "./Game/assets/rock1-maps.AlcAsset");
 
 
     //ConvertTextureDDS("C:\\Users\\danie\\Desktop\\lunar_rock2_albedo.dds", "./Game/assets/lunar_rock2_albedo.AlcAsset");
@@ -902,6 +934,8 @@ int main()
     //CreateMaterialInstance("./Game/assets/MI_BaseColor.1001.AlcAsset", parentMaterial, paramDesc, paramValues);
 
 
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\DA_Forest_Tree_16018_Tris.FBX", "./Game/assets/DA_Forest_Tree_16018_Tris.AlcAsset");
+    //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\rock2.obj", "./Game/assets/rock1.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\batch_fern.fbx", "./Game/assets/fern1.AlcAsset");
     //bool result = ConvertModel("C:\\Users\\danie\\Desktop\\sphere.FBX", "./Game/assets/Sphere.AlcAsset");
 

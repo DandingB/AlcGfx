@@ -12,33 +12,33 @@ class AlcShader;
 enum class AlcPixelFormat
 {
     Unknown                 = 0,
-    R8G8B8A8_UNORM          = 1,
-    R8G8B8A8_UNORM_SRGB     = 2,
-
-    R32G32B32A32_Float      = 3,
-    R16G16B16A16_Float      = 4, 
-
-    D32_Float               = 5,
-
-    BC1_UNORM               = 6,
-    BC2_UNORM               = 7,
-    BC3_UNORM               = 8,
-
-    R10G10B10A2_UNORM       = 9,
+    R32G32B32A32_Float      = 1,
+    R16G16B16A16_Float      = 2,
+    R10G10B10A2_UNORM       = 3,
+    R8G8B8A8_UNORM          = 4,
+    R8G8B8A8_UNORM_SRGB     = 5,
+    D32_Float               = 6,
+    BC1_UNORM               = 7,
+    BC1_UNORM_SRGB          = 8,
+    BC2_UNORM               = 9,
+    BC2_UNORM_SRGB          = 10,
+    BC3_UNORM               = 11,
+    BC3_UNORM_SRGB          = 12,
+    
 };
 
 enum AlcFormat
 {
-    Unknownf = 0,
-    Float = 1,
-    Float2 = 2,
-    Float3 = 3,
-    Float4 = 4,
+    Unknownf    = 0,
+    Float       = 1,
+    Float2      = 2,
+    Float3      = 3,
+    Float4      = 4,
 
-    Int = 5,
-    Int2 = 6,
-    Int3 = 7,
-    Int4 = 8,
+    Int         = 5,
+    Int2        = 6,
+    Int3        = 7,
+    Int4        = 8,
 };
 
 enum class AlcCpuAccess 
@@ -419,12 +419,15 @@ inline size_t BytesPerRow(AlcPixelFormat fmt, uint32_t width)
         return static_cast<std::size_t>(width) * 4u;
 
     case AlcPixelFormat::BC1_UNORM:
+    case AlcPixelFormat::BC1_UNORM_SRGB:
     {
         std::uint32_t blocksX = (width + 3u) / 4u;
         return static_cast<std::size_t>(blocksX) * 8u;
     }
     case AlcPixelFormat::BC2_UNORM:
+    case AlcPixelFormat::BC2_UNORM_SRGB:
     case AlcPixelFormat::BC3_UNORM:
+    case AlcPixelFormat::BC3_UNORM_SRGB:
     {
         std::uint32_t blocksX = (width + 3u) / 4u;
         return static_cast<std::size_t>(blocksX) * 16u;

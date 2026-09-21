@@ -21,6 +21,7 @@ public:
 	alc::vec3& GetPosition() { return m_Position; }
 	alc::quat& GetRotation() { return m_Rotation; }
 	alc::vec3& GetScale()	 { return m_Scale; }
+	void Invalidate()	     { m_IsDirty = true; }
 
 	alc::mat4 GetWorldMatrix()
 	{
@@ -34,6 +35,8 @@ public:
 		}
 		return m_WorldMatrix;
 	}
+
+	alc::AABB GetTransformedAABB(const alc::AABB& aabb);
 
 private:
 	alc::vec3 m_Position = { 0,0,0 };
@@ -59,6 +62,7 @@ public:
 
 	Type		GetType()	   { return type; }
 	Transform&  GetTransform() { return transform; }
+	alc::AABB&  GetLocalAABB() { return localBounds; }
 
 protected:
     std::vector<EntityId> children;
@@ -76,14 +80,19 @@ class MeshEntity : public Entity
 public:
 	MeshEntity(AlcUUID mesh);
 
-	AlcUUID GetMeshUUID() { return m_MeshId; }
+	AlcUUID  GetMeshUUID() { return m_MeshId; }
 
-	void    SetMaterialInstance(uint8_t slot, AlcUUID matinstance) { m_MaterialInstances[slot] = matinstance; }
-	AlcUUID GetMaterialInstance(uint8_t slot)					   { return m_MaterialInstances.at(slot); }
+	void     SetMaterialInstance(uint8_t slot, AlcUUID matinstance) { m_MaterialInstances[slot] = matinstance; }
+	AlcUUID  GetMaterialInstance(uint8_t slot)					   { return m_MaterialInstances.at(slot); }
+
+	void	 SetDetailLevel(uint32_t level) { m_DetailLevel = level; }
+	uint32_t GetDetailLevel()				{ return m_DetailLevel; }
 	
 private:
 	AlcUUID m_MeshId;
 	std::unordered_map<uint8_t, AlcUUID> m_MaterialInstances;
+
+	uint32_t m_DetailLevel = 0;
 };
 
 
@@ -129,10 +138,11 @@ public:
 	}
 
 	void DestroyEntity(EntityId entity);
-
 	void ClearAndSort();
+	void Render(const alc::Frustum& frustum, const alc::mat4& viewProj, uint32_t detailLevel, AlcCommandBuffer* cmdBuffer);
 
-	void Render(const alc::mat4& view, const alc::mat4& proj, AlcCommandBuffer* cmdBuffer);
+	int GetDrawCount() { return drawCount; }
+	void ResetDrawCount() { drawCount = 0; }
 
 public:
 
@@ -153,10 +163,14 @@ public:
 		alc::mat4 world;
 		AlcMeshSubset* mesh;
 		GlobalBoneTransforms* boneData;
+		alc::AABB boundingBox;
+
+		uint32_t detailLevel;
 	};
 
-
 	std::vector<RenderItem> renderItems;
+
+	int drawCount = 0;
 };
 
 

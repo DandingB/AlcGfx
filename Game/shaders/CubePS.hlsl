@@ -47,6 +47,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     
     float3 color = float3(0.0, 0.0, 0.0); // background color (black)
     
+    float3 lightColor = float3(1.0, 1.0, 1.0) * 100.0;
     //color = DrawSunDisc(color, raydir, L, 1000000000.0);
 
     color = calculate_scattering(
@@ -55,7 +56,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
        1000000000.0, // max dist, essentially the scene depth
        color, // scene color, the color of the current pixel being rendered
        L, // light direction
-       float3(40.0, 40.0, 40.0), // light intensity, 40 looks nice
+       lightColor * 1.5, // light intensity, 40 looks nice
        PLANET_POS, // position of the planet
        PLANET_RADIUS, // radius of the planet in meters
        ATMOS_RADIUS, // radius of the atmosphere in meters

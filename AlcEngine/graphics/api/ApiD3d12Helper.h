@@ -41,6 +41,9 @@ using Microsoft::WRL::ComPtr;
 #define dx12_check(call) { if(!SUCCEEDED(call)) { __debugbreak(); } }
 
 
+AlcPixelFormat ToAlcPixelFormat(DXGI_FORMAT format);
+
+
 struct D3d12RootParameterMapping
 {
     bool isDescriptorTable;

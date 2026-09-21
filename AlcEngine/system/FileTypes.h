@@ -14,6 +14,22 @@ enum class AlcFileType
 	MATERIALINST = 5,
 };
 
+enum class AlcTextureFormat : uint16_t
+{
+	Unknown = 0,
+	R8G8B8A8_UNORM = 1,
+	R8G8B8A8_UNORM_SRGB = 2,
+	R32G32B32A32_Float = 3,
+	R16G16B16A16_Float = 4,
+
+	BC1_UNORM = 6,
+	BC2_UNORM = 7,
+	BC3_UNORM = 8,
+	BC1_UNORM_SRGB = 9,
+	BC2_UNORM_SRGB = 10,
+	BC3_UNORM_SRGB = 11,
+};
+
 struct AlcFileHeader
 {
 	uint32_t	magic = 0x31434C41;
@@ -31,6 +47,7 @@ struct AlcFileMeshSubsetHeader
 	uint32_t m_VertexCount;
 	uint32_t m_IndexCount;
 };
+
 
 struct AlcFileTextureHeader
 {

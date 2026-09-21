@@ -1,3 +1,5 @@
+#define NOMINMAX
+
 #include "application/Application.h"
 #include "platform/Platform.h"
 #include "graphics/GfxApiBase.h"
@@ -22,6 +24,7 @@
 #include <sstream>
 #include <cmath>
 #include <random>
+#include <array>
 
 static int prefilterSampleCount = 1024;
 static int atmosphereStepCount = 16;
@@ -52,7 +55,217 @@ Vertex2D quad[] = {
     {{3.0, 1.0}, {2.0, 0.0}},
 };
 
-static float specular = 0.05f;
+static constexpr int CSM_CASCADE_COUNT = 3;
+
+struct CascadedShadowData
+{
+    std::array<alc::mat4, CSM_CASCADE_COUNT> lightView;
+    std::array<alc::mat4, CSM_CASCADE_COUNT> lightProj;
+
+    // Camera-space depth at which each cascade ends.
+    std::array<float, CSM_CASCADE_COUNT> splitDepth;
+};
+
+
+static void CalculateCSM(
+    const alc::mat4& cameraView,
+    const alc::mat4& cameraProj,
+    float nearZ,
+    float farZ,
+    const alc::vec3& lightDirection,
+    CascadedShadowData& outCSM)
+{
+    constexpr float splitLambda = 0.75f;
+
+    // How far outside the camera frustum we allow shadow casters.
+    constexpr float shadowCasterPadding = 100.0f;
+
+
+    // ============================================================
+    // 1. Get the camera frustum's 8 WORLD SPACE corners
+    // ============================================================
+
+    const alc::mat4 invViewProj = alc::inverse(cameraProj * cameraView);
+
+    std::array<alc::vec3, 4> nearCorners;
+    std::array<alc::vec3, 4> farCorners;
+
+    const float ndcX[4] = { -1.0f, 1.0f, 1.0f, -1.0f };
+    const float ndcY[4] = { -1.0f, -1.0f, 1.0f, 1.0f };
+
+    for (int i = 0; i < 4; ++i)
+    {
+        {
+            alc::vec4 p = invViewProj *  alc::vec4(ndcX[i], ndcY[i], 0.0f, 1.0f);
+            p /= p.w;
+            nearCorners[i] = alc::vec3(p.x, p.y, p.z);
+        }
+
+        {
+            alc::vec4 p = invViewProj * alc::vec4( ndcX[i], ndcY[i], 1.0f, 1.0f);
+            p /= p.w;
+            farCorners[i] = alc::vec3(p.x, p.y, p.z);
+        }
+    }
+
+
+    // ============================================================
+    // 2. Calculate practical cascade splits
+    // ============================================================
+
+    std::array<float, CSM_CASCADE_COUNT> splits;
+
+    for (int i = 0; i < CSM_CASCADE_COUNT; ++i)
+    {
+        const float p = float(i + 1) / float(CSM_CASCADE_COUNT);
+
+        // Uniform split
+        const float uniformSplit = nearZ + (farZ - nearZ) * p;
+
+        // Logarithmic split
+        const float logarithmicSplit = nearZ * std::pow(farZ / nearZ, p);
+
+        // Practical split
+        splits[i] = uniformSplit * (1.0f - splitLambda) + logarithmicSplit * splitLambda;
+
+        outCSM.splitDepth[i] = splits[i];
+    }
+
+
+    // ============================================================
+    // 3. Build each cascade
+    // ============================================================
+
+    float previousSplit = nearZ;
+
+    alc::vec3 lightDir = alc::normalize(lightDirection);
+
+    for (int cascade = 0; cascade < CSM_CASCADE_COUNT; ++cascade)
+    {
+        const float cascadeNear = previousSplit;
+        const float cascadeFar = splits[cascade];
+        previousSplit = cascadeFar;
+
+        // ========================================================
+        // 3a. Calculate the 8 corners of this frustum slice
+        // ========================================================
+
+        const float nearRatio = (cascadeNear - nearZ) / (farZ - nearZ);
+        const float farRatio = (cascadeFar - nearZ) / (farZ - nearZ);
+
+        std::array<alc::vec3, 8> corners;
+
+        for (int i = 0; i < 4; ++i)
+        {
+            // Four corners on cascade near plane
+            corners[i] =  nearCorners[i] + (farCorners[i] - nearCorners[i]) * nearRatio;
+
+            // Four corners on cascade far plane
+            corners[i + 4] = nearCorners[i] + (farCorners[i] - nearCorners[i]) * farRatio;
+        }
+
+
+        // ========================================================
+        // 3b. Calculate center of the cascade
+        // ========================================================
+
+        alc::vec3 center(0.0f);
+
+        for (const auto& corner : corners)
+            center += corner;
+
+        center /= 8.0f;
+
+        // ========================================================
+        // 3c. Calculate radius
+        //
+        // Using a sphere instead of a tight X/Y box makes the
+        // cascade significantly more stable as the camera moves.
+        // ========================================================
+
+        float radius = 0.0f;
+
+        for (const auto& corner : corners)
+        {
+            radius = std::max(radius, alc::length(corner - center));
+        }
+
+
+        // ========================================================
+        // 3d. Build light camera
+        // ========================================================
+
+        const float lightDistance = radius + shadowCasterPadding + 1.0f;
+        const alc::vec3 lightPosition = center - lightDir * lightDistance;
+
+
+        // lookAt becomes unstable when forward and up are nearly
+        // parallel.
+        alc::vec3 up(0.0f, 1.0f, 0.0f);
+
+        if (std::abs(alc::dot(lightDir, up)) > 0.99f)
+        {
+            up =  alc::vec3(0.0f, 0.0f, 1.0f);
+        }
+
+        alc::mat4 lightView = alc::lookAt(lightPosition, center, up);
+
+        // ========================================================
+        // 3e. Transform cascade corners into LIGHT SPACE
+        // ========================================================
+
+        alc::vec3 minBounds(FLT_MAX, FLT_MAX, FLT_MAX);
+        alc::vec3 maxBounds(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+        for (const auto& corner : corners)
+        {
+            const alc::vec4 p = lightView * alc::vec4(corner.x, corner.y, corner.z, 1.0f);
+            const alc::vec3 lightSpacePos(p.x, p.y, p.z);
+
+            minBounds.x = std::min(minBounds.x, lightSpacePos.x);
+            minBounds.y = std::min(minBounds.y, lightSpacePos.y);
+            minBounds.z = std::min(minBounds.z, lightSpacePos.z);
+            maxBounds.x = std::max(maxBounds.x, lightSpacePos.x);
+            maxBounds.y = std::max(maxBounds.y, lightSpacePos.y);
+            maxBounds.z = std::max(maxBounds.z, lightSpacePos.z);
+        }
+
+
+        // ========================================================
+        // 3f. Create light orthographic projection
+        //
+        // RH camera:
+        //
+        //       light
+        //         |
+        //         | looking toward -Z
+        //         v
+        //
+        // Visible objects have negative light-space Z.
+        //
+        // So convert:
+        //
+        //   maxBounds.z -> nearest positive depth
+        //   minBounds.z -> farthest positive depth
+        // ========================================================
+
+        const float lightNear = -maxBounds.z - shadowCasterPadding;
+        const float lightFar = -minBounds.z + shadowCasterPadding;
+
+        alc::mat4 lightProj = alc::orthographic( minBounds.x, maxBounds.x, minBounds.y, maxBounds.y, lightNear, lightFar);
+
+        // ========================================================
+        // 3g. Store
+        // ========================================================
+
+        outCSM.lightView[cascade] = lightView;
+        outCSM.lightProj[cascade] = lightProj;
+    }
+}
+
+
+static float specular = 0.04f;
+static alc::vec4 subsurface = { 0.9f , 0.6 , 0.9 , 0.077 };
 
 
 struct FrameResources
@@ -62,6 +275,7 @@ struct FrameResources
     std::unique_ptr<AlcTexture> gBuffer_Albedo;
     std::unique_ptr<AlcTexture> gBuffer_Normal;
     std::unique_ptr<AlcTexture> gBuffer_WorldPos;
+    std::unique_ptr<AlcTexture> gBuffer_Subsurface;
     std::unique_ptr<AlcTexture> shadowMap;
     std::unique_ptr<AlcTexture> cubeMap;
     std::unique_ptr<AlcTexture> cubeMapIrradiance;
@@ -72,7 +286,9 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> gBuffer_AlbedoView;
     std::unique_ptr<AlcTextureView> gBuffer_NormalView;
     std::unique_ptr<AlcTextureView> gBuffer_WorldPosView;
-    std::unique_ptr<AlcTextureView> shadowMapView;
+    std::unique_ptr<AlcTextureView> gBuffer_SubsurfaceView;
+    std::unique_ptr<AlcTextureView> shadowMapView[CSM_CASCADE_COUNT];
+    std::unique_ptr<AlcTextureView> shadowMapViewArray;
     std::unique_ptr<AlcTextureView> cubeMapView;
     std::unique_ptr<AlcTextureView> cubeMapViewMip[10];
     std::unique_ptr<AlcTextureView> cubeMapViewRT[6];
@@ -80,7 +296,7 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView2;
     std::unique_ptr<AlcTextureView> finalView;
 
-	AlcTextureView* gBufferViews[4];
+	AlcTextureView* gBufferViews[5];
 };
 
 
@@ -124,6 +340,8 @@ class GameApp : public Application
 
     CCamera camera;
     InputComponent inputComponent;
+
+    int drawCount[4];
 
     struct
     {
@@ -196,7 +414,7 @@ public:
         camera.SetupInput();
 
         inputComponent.BindAction("BufferCycle", KeyState::KEY_PRESSED, [this]() {
-            m_BufferSelection = ++m_BufferSelection % 4;
+            m_BufferSelection = ++m_BufferSelection % 5;
         });
 
         inputComponent.BindAction("ImGuiToggle", KeyState::KEY_PRESSED, [this]() {
@@ -216,8 +434,12 @@ public:
 
         
         astronaut1 = m_GameWorld.CreateEntity<SkinnedMeshEntity>(mesh_Astronaut);
+        astronaut1->SetDetailLevel(2);
         alc::vec3& scale = astronaut1->GetTransform().GetScale();
         scale *= 0.01;
+        alc::AABB& astroAABB = astronaut1->GetLocalAABB();
+        astroAABB.center = alc::vec3(0, 100, 0);
+        astroAABB.extents = alc::vec3(30, 60, 30);
 
 
 
@@ -278,18 +500,30 @@ public:
         
         
 
-        for (int x = -10; x < 10; x++)
+        MeshEntity* sphere1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_Sphere);
+        alc::vec3& pos = sphere1->GetTransform().GetPosition();
+        pos += alc::vec3(2, 1, 0);
+        sphere1->SetMaterialInstance(0, mi_Color);
+
+
+
         {
-            for (int z = -10; z < 10; z++)
-            {
-                MeshEntity* sphere1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_Sphere);
-                alc::vec3& pos = sphere1->GetTransform().GetPosition();
-                alc::vec3& scale1 = sphere1->GetTransform().GetScale();
-                pos += alc::vec3(x, 1, z);
-                scale1 *= 0.1;
-                sphere1->SetMaterialInstance(0, mi_Color);
-            }
+            MeshEntity* ground1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_MarsGround);
+
+            mi_MarsGround = AlcUUID();
+            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
+            materialInstance2->AddTexture(AlcUUID(0x5903c0d87d6d3203));
+            materialInstance2->AddTexture(AlcUUID(0x2fba5d9579d2f3e6));
+            materialInstance2->AddTexture(AlcUUID(0x239526e34d1f70fa));
+            materialInstance2->AddData(&camera.GetPosition(), sizeof(alc::vec3));
+            AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
+            ground1->SetMaterialInstance(0, mi_MarsGround);
         }
+
+        std::random_device dev;
+        std::mt19937 rng(dev());
+        std::uniform_int_distribution<std::mt19937::result_type> dist20(1, 100);
+        std::uniform_int_distribution<std::mt19937::result_type> dist10(1, 10);
 
 
         {
@@ -299,10 +533,6 @@ public:
             materialInstanceFern->AddTexture(AlcUUID(0x480782a166663a3));
             AlcResourceManager::AddResource(mi_Fern, materialInstanceFern);
 
-            std::random_device dev;
-            std::mt19937 rng(dev());
-            std::uniform_int_distribution<std::mt19937::result_type> dist20(1, 40);
-            std::uniform_int_distribution<std::mt19937::result_type> dist10(1, 10);
 
 
             for (int i = 0; i < 500; i++)
@@ -312,34 +542,83 @@ public:
                 float ran3 = (float)dist10(rng);
 
                 MeshEntity* fern1 = m_GameWorld.CreateEntity<MeshEntity>(AlcUUID(0xa3b19c8660e4aba4));
+                fern1->SetMaterialInstance(0, mi_Fern);
+                fern1->SetDetailLevel(1);
+
                 alc::vec3& pos1 = fern1->GetTransform().GetPosition();
                 alc::vec3& scale1 = fern1->GetTransform().GetScale();
                 alc::quat& roation = fern1->GetTransform().GetRotation();
-                pos1 += alc::vec3((float)ran1 - 20, 0, (float)ran2 - 20);
+                pos1 += alc::vec3((float)ran1 - 50, 0, (float)ran2 - 50);
                 scale1 *= (ran3 / 500) + 0.1;
                 roation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), ran3);
-                fern1->SetMaterialInstance(0, mi_Fern);
+
             }
 
-           
-           
         }
-
-        MeshEntity* ground1 = m_GameWorld.CreateEntity<MeshEntity>(mesh_MarsGround);
 
 
 
         {
-            mi_MarsGround = AlcUUID();
-            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Parallax);
-            materialInstance2->AddTexture(AlcUUID(0x99cd942140278dec));
-            materialInstance2->AddTexture(AlcUUID(0x2fba5d9579d2f3e6));
-            materialInstance2->AddTexture(AlcUUID(0x60a945e565b3f82d));
-            materialInstance2->AddData(&camera.GetPosition(), sizeof(alc::vec3));
-            AlcResourceManager::AddResource(mi_MarsGround, materialInstance2);
-            ground1->SetMaterialInstance(0, mi_MarsGround);
+            AlcUUID mi_Rock = AlcUUID();
+            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Standard);
+            materialInstance2->AddTexture(AlcUUID(0x7e29f9783da01a12));
+            materialInstance2->AddTexture(AlcUUID(0x6aa1c8c66f261113));
+            materialInstance2->AddTexture(AlcUUID(0x70e479a13dd28413));
+            AlcResourceManager::AddResource(mi_Rock, materialInstance2);
 
 
+
+            for (int i = 0; i < 250; i++)
+            {
+                int ran1 = dist20(rng);
+                int ran2 = dist20(rng);
+                float ran3 = (float)dist10(rng);
+
+
+                MeshEntity* rock1 = m_GameWorld.CreateEntity<MeshEntity>(AlcUUID(0x73207fdb3885a961));
+                rock1->SetMaterialInstance(0, mi_Rock);
+                rock1->SetDetailLevel(0);
+
+                alc::vec3& pos1 = rock1->GetTransform().GetPosition();
+                alc::vec3& scale1 = rock1->GetTransform().GetScale();
+                alc::quat& roation = rock1->GetTransform().GetRotation();
+                pos1 += alc::vec3((float)ran1 - 50, 0, (float)ran2 - 50);
+                roation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), ran3);
+                scale1 *= (ran3 / 5000) + 0.01;
+                roation = alc::quat::from_axis_angle(alc::vec3(0, 1, 0), ran3);
+            }
+        }
+
+        {
+            AlcUUID mi_Bark = AlcUUID();
+            AlcMaterialInstance* materialInstance1 = new AlcMaterialInstance(m_Standard);
+            materialInstance1->AddTexture(AlcUUID(0x8bf0d9e413aba0ec));
+            materialInstance1->AddTexture(AlcUUID(0x947392491701f679));
+            materialInstance1->AddTexture(AlcUUID(0x8e8f30410c9c00b4));
+            AlcResourceManager::AddResource(mi_Bark, materialInstance1);
+
+            AlcUUID mi_Leaves = AlcUUID();
+            AlcMaterialInstance* materialInstance2 = new AlcMaterialInstance(m_Foliage);
+            materialInstance2->AddTexture(AlcUUID(0x2ded5d53adf78173));
+            materialInstance2->AddTexture(AlcUUID(0xa77d0d466476c5c9));
+            AlcResourceManager::AddResource(mi_Leaves, materialInstance2);
+
+            for (int i = 0; i < 500; i++)
+            {
+                int ran1 = dist20(rng);
+                int ran2 = dist20(rng);
+                float ran3 = (float)dist10(rng);
+
+
+                MeshEntity* tree1 = m_GameWorld.CreateEntity<MeshEntity>(AlcUUID(0x97a95f2c776af821));
+                alc::vec3& pos1 = tree1->GetTransform().GetPosition();
+                alc::vec3& scale1 = tree1->GetTransform().GetScale();
+                alc::quat& roation = tree1->GetTransform().GetRotation();
+                pos1 += alc::vec3((float)ran1 - 50, 0, (float)ran2 - 50);
+                scale1 *= 0.005;
+                tree1->SetMaterialInstance(0, mi_Bark);
+                tree1->SetMaterialInstance(1, mi_Leaves);
+            }
         }
 
         InitMeshComponent(astronaut1);
@@ -375,13 +654,16 @@ public:
         float aspectRatio = ((float)Platform::GetScreenWidth() / (float)Platform::GetScreenHeight());
         float fov = camera.GetFov() * (M_PI / 180.0f);
         float nearZ = 0.1f;
-        float farZ = 100000.0f;
+        float farZ = 100.0f;
 
         alc::mat4 View = camera.GetViewMatrix();
         alc::mat4 Proj = alc::perspective(fov, aspectRatio, nearZ, farZ);
 
-        alc::mat4 lightView = alc::lookAt(camera.GetPosition() + -m_LightDirection * 500.f, camera.GetPosition(), alc::vec3(0, 1, 0));
-        alc::mat4 lightProj = alc::orthographic(10.f, 10.f, 0.1f, 1000.0f);
+        CascadedShadowData csm;
+        CalculateCSM(View, Proj, nearZ, farZ, m_LightDirection, csm);
+
+        //alc::mat4 lightView = alc::lookAt(-m_LightDirection * 50.f, alc::vec3(0, 0, 0), alc::vec3(0, 1, 0));
+        //alc::mat4 lightProj = alc::orthographic(-10.f, 10.f, -10.f, 10.f, 0.1f, 100.f);
 
         m_GameWorld.ClearAndSort();
 
@@ -400,16 +682,16 @@ public:
 		RenderPass_Compute(cmdBuffer1);
 
         AlcCommandBuffer* cmdBuffer12 = device->BeginCommandList();
-		RenderPass_Cubemap(cmdBuffer12, View, Proj);
+		RenderPass_Cubemap(cmdBuffer12);
 
         AlcCommandBuffer* cmdBuffer2 = device->BeginCommandList();
-        RenderPass_ShadowMap(cmdBuffer2, lightView, lightProj);
+        RenderPass_ShadowMap(cmdBuffer2, csm);
 
         AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
 		RenderPass_GBuffer(cmdBuffer3, View, Proj);
 
         AlcCommandBuffer* cmdBuffer4 = device->BeginCommandList();
-		RenderPass_PBR(cmdBuffer4, View, Proj, lightView, lightProj);
+		RenderPass_PBR(cmdBuffer4, View, Proj, csm);
 
         AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1, cmdBuffer12, cmdBuffer2,cmdBuffer3,cmdBuffer4};
         device->SubmitFrame(cmdToSubmit, 5);
@@ -437,6 +719,7 @@ public:
             frameResources.gBuffer_Albedo.reset();
             frameResources.gBuffer_Normal.reset();
             frameResources.gBuffer_WorldPos.reset();
+            frameResources.gBuffer_Subsurface.reset();
      
             CreateRenderTargets(width, height);
         }
@@ -460,7 +743,7 @@ public:
         cmdBuffer->TransitionResource(texture2.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
 	}
 
-    void RenderPass_Cubemap(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj)
+    void RenderPass_Cubemap(AlcCommandBuffer* cmdBuffer)
     {
         cmdBuffer->TransitionResource(frameResources.cubeMap.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
         cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
@@ -513,7 +796,8 @@ public:
         {
             AlcTextureDesc& cubeMapDesc = frameResources.cubeMap->GetDesc();
 
-            for (uint32_t mipLevel = 1; mipLevel < cubeMapDesc.mipmapLevelCount; mipLevel++)
+            //for (uint32_t mipLevel = 1; mipLevel < cubeMapDesc.mipmapLevelCount; mipLevel++)
+            static uint32_t mipLevel = 1;
             {
 
                 uint32_t mipSize = (uint32_t)(cubeMapDesc.width / std::pow(2, mipLevel));
@@ -536,6 +820,8 @@ public:
                 cmdBuffer->BindTexture(1, frameResources.cubeMapViewMip[mipLevel].get());
                 cmdBuffer->BindDynamicBuffer(2, sizeof(params), &params);
                 cmdBuffer->Dispatch(mipSize/8, mipSize/8, 6);
+
+                mipLevel = (mipLevel + 1) % cubeMapDesc.mipmapLevelCount;
             }
         }
 
@@ -544,22 +830,28 @@ public:
 		cmdBuffer->TransitionResource(frameResources.cubeMapIrradiance.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
 	}
 
-    void RenderPass_ShadowMap(AlcCommandBuffer* cmdBuffer, alc::mat4& lightView, alc::mat4& lightProj)
+    void RenderPass_ShadowMap(AlcCommandBuffer* cmdBuffer, CascadedShadowData& csm)
     {
 
-        AlcCommandBuffer::RenderPassOptions options =
+        for (int i = 0; i < CSM_CASCADE_COUNT; i++)
         {
+            AlcCommandBuffer::RenderPassOptions options =
             {
-            },
-            frameResources.shadowMapView.get(),
-            true
-        };
+                {
+                },
+                frameResources.shadowMapView[i].get(),
+                true
+            };
 
-        cmdBuffer->BeginRenderPass(options);
+            cmdBuffer->BeginRenderPass(options);
 
+            alc::Frustum frustum(csm.lightProj[i] * csm.lightView[i]);
 
-        m_GameWorld.Render(lightView, lightProj, cmdBuffer);
+            m_GameWorld.Render(frustum, csm.lightProj[i] * csm.lightView[i], 2-i, cmdBuffer);
 
+            drawCount[i] = m_GameWorld.GetDrawCount();
+            m_GameWorld.ResetDrawCount();
+        }
     }
 
     void RenderPass_GBuffer(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj)
@@ -567,6 +859,7 @@ public:
         cmdBuffer->TransitionResource(frameResources.gBuffer_Albedo.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
         cmdBuffer->TransitionResource(frameResources.gBuffer_Normal.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
         cmdBuffer->TransitionResource(frameResources.gBuffer_WorldPos.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(frameResources.gBuffer_Subsurface.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
         AlcCommandBuffer::RenderPassOptions options =
         {
@@ -574,6 +867,7 @@ public:
                 frameResources.gBuffer_AlbedoView.get(),
                 frameResources.gBuffer_NormalView.get(),
                 frameResources.gBuffer_WorldPosView.get(),
+                frameResources.gBuffer_SubsurfaceView.get(),
             },
             frameResources.depthBufferView.get(),
             true
@@ -581,16 +875,20 @@ public:
 
         cmdBuffer->BeginRenderPass(options);
 
-        m_GameWorld.Render(view, proj, cmdBuffer);
+        alc::Frustum frustum(proj * view);
+
+        m_GameWorld.Render(frustum, proj * view, 3, cmdBuffer);
+
+        drawCount[3] = m_GameWorld.GetDrawCount();
+        m_GameWorld.ResetDrawCount();
 
         cmdBuffer->TransitionResource(frameResources.gBuffer_Albedo.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         cmdBuffer->TransitionResource(frameResources.gBuffer_Normal.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         cmdBuffer->TransitionResource(frameResources.gBuffer_WorldPos.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+        cmdBuffer->TransitionResource(frameResources.gBuffer_Subsurface.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
     }
 
-    
-
-    void RenderPass_PBR(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj, alc::mat4& lightView, alc::mat4& lightProj)
+    void RenderPass_PBR(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj, CascadedShadowData& csm)
     {
         cmdBuffer->TransitionResource(frameResources.final.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
@@ -606,13 +904,14 @@ public:
         cmdBuffer->BindTexture(0, frameResources.gBuffer_AlbedoView.get());
         cmdBuffer->BindTexture(1, frameResources.gBuffer_NormalView.get());
         cmdBuffer->BindTexture(2, frameResources.gBuffer_WorldPosView.get());
-        cmdBuffer->BindTexture(3, frameResources.shadowMapView.get());
-        cmdBuffer->BindTexture(4, frameResources.cubeMapView.get());
-        cmdBuffer->BindTexture(5, frameResources.cubeMapIrradianceView.get());
-        cmdBuffer->BindTexture(6, frameResources.depthBufferView.get());
+        cmdBuffer->BindTexture(3, frameResources.gBuffer_SubsurfaceView.get());
+        cmdBuffer->BindTexture(4, frameResources.shadowMapViewArray.get());
+        cmdBuffer->BindTexture(5, frameResources.cubeMapView.get());
+        cmdBuffer->BindTexture(6, frameResources.cubeMapIrradianceView.get());
+        cmdBuffer->BindTexture(7, frameResources.depthBufferView.get());
 
 		AlcTexture2D* bdrfLUT = (AlcTexture2D*)AlcResourceManager::GetResource(AlcUUID(0xe26a9df8bc079665));
-        cmdBuffer->BindTexture(7, bdrfLUT->GetTextureView());
+        cmdBuffer->BindTexture(8, bdrfLUT->GetTextureView());
 
         float fov2 = 90.f;
 
@@ -625,9 +924,10 @@ public:
             alc::mat4 proj;
             alc::mat4 invView;
             alc::mat4 invProj;
-            alc::mat4 lightView;
-            alc::mat4 lightProj;
+            alc::mat4 lightView[CSM_CASCADE_COUNT];
+            alc::mat4 lightProj[CSM_CASCADE_COUNT];
             alc::vec4 exposure;
+            alc::vec4 subs;
         } data = { 
             camera.GetPosition(),
             0,
@@ -637,13 +937,14 @@ public:
             proj,
             alc::inverse(view),
             alc::inverse(proj),
-            lightView,
-            lightProj,
+            { csm.lightView[0], csm.lightView[1], csm.lightView[2] },
+            { csm.lightProj[0], csm.lightProj[1], csm.lightProj[2] },
 			alc::vec4(camera.GetExposure(),specular,0,0),
+            subsurface,
         };
 
-        cmdBuffer->BindDynamicBuffer(8, sizeof(data), &data);
-        cmdBuffer->BindBuffer(9, computeWriteBuffer.get());
+        cmdBuffer->BindDynamicBuffer(9, sizeof(data), &data);
+        cmdBuffer->BindBuffer(10, computeWriteBuffer.get());
 
         //cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(3);
@@ -765,6 +1066,30 @@ public:
         {
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
+            desc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            desc.width = width;
+            desc.height = height;
+            desc.depth = 1;
+            desc.arraySize = 1;
+            desc.sampleCount = 1;
+            desc.mipmapLevelCount = 1;
+            desc.usage = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
+            desc.access = AlcCpuAccess::Private;
+            frameResources.gBuffer_Subsurface = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+            AlcTextureViewDesc viewDesc;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.pixelFormat = AlcPixelFormat::R8G8B8A8_UNORM;
+            viewDesc.baseMipLevel = 0;
+            viewDesc.mipCount = 1;
+            viewDesc.baseArrayLayer = 0;
+            viewDesc.arraySize = 1;
+            frameResources.gBuffer_SubsurfaceView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.gBuffer_Subsurface.get()));
+        }
+
+        {
+            AlcTextureDesc desc;
+            desc.type = AlcTextureDesc::TextureType2D;
             desc.pixelFormat = AlcPixelFormat::R32G32B32A32_Float;
             desc.width = width;
             desc.height = height;
@@ -786,10 +1111,13 @@ public:
             frameResources.finalView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.final.get()));
         }
 
+
+
         frameResources.gBufferViews[0] = frameResources.finalView.get();
 		frameResources.gBufferViews[1] = frameResources.gBuffer_AlbedoView.get();
 		frameResources.gBufferViews[2] = frameResources.gBuffer_NormalView.get();
 		frameResources.gBufferViews[3] = frameResources.gBuffer_WorldPosView.get();
+		frameResources.gBufferViews[4] = frameResources.gBuffer_SubsurfaceView.get();
     }
 
     void InitPipelineStates()
@@ -815,8 +1143,9 @@ public:
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 5 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 6 },
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 7 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 8 },
                 { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
-                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 8 },
+                { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 9 },
             };
             pipelineDesc.renderTargets =
             {
@@ -923,8 +1252,6 @@ public:
 
             pi_Final = std::unique_ptr<AlcPipelineState>(device->CreateGraphicsPipelineState(pipelineDesc));
         }
-
-
 
         {
             AlcBindingLayout computeBindingLayout =
@@ -1064,10 +1391,10 @@ public:
             AlcTextureDesc desc;
             desc.type = AlcTextureDesc::TextureType2D;
             desc.pixelFormat = AlcPixelFormat::D32_Float;
-            desc.width = 8192;
-            desc.height = 8192;
+            desc.width = 4096;
+            desc.height = 4096;
             desc.depth = 1;
-            desc.arraySize = 1;
+            desc.arraySize = CSM_CASCADE_COUNT;
             desc.sampleCount = 1;
             desc.mipmapLevelCount = 1;
             desc.usage = AlcTextureUsage::DepthStencil | AlcTextureUsage::ShaderRead;
@@ -1075,13 +1402,19 @@ public:
             frameResources.shadowMap = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
 
             AlcTextureViewDesc viewDesc;
-            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2DArray;
             viewDesc.pixelFormat = AlcPixelFormat::D32_Float;
             viewDesc.baseMipLevel = 0;
             viewDesc.mipCount = 1;
             viewDesc.baseArrayLayer = 0;
-            viewDesc.arraySize = 1;
-            frameResources.shadowMapView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.shadowMap.get()));
+            viewDesc.arraySize = CSM_CASCADE_COUNT;
+            frameResources.shadowMapViewArray = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.shadowMap.get()));
+            viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+            for (int i = 0; i < CSM_CASCADE_COUNT; i++)
+            {
+                viewDesc.baseArrayLayer = i;
+                frameResources.shadowMapView[i] = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, frameResources.shadowMap.get()));
+            }
         }
 
     }
@@ -1191,11 +1524,20 @@ public:
             ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
             ImGui::Text("Rendering size %d x %d", desc.width, desc.height);
             ImGui::Text("Camera position x: %f, y: %f, z: %f", camera.GetPosition().x, camera.GetPosition().y, camera.GetPosition().z);
+            ImGui::Text("Draw count shadowmap 0 %d", drawCount[0]);
+            ImGui::Text("Draw count shadowmap 1 %d", drawCount[1]);
+            ImGui::Text("Draw count shadowmap 2 %d", drawCount[2]);
+            ImGui::Text("Draw count gbuffer %d", drawCount[3]);
+            ImGui::Text("Draw count %d", drawCount[0]+drawCount[1]+drawCount[2]+drawCount[3]);
             ImGui::SliderFloat("Camera Speed", &camera.GetSpeed(), 0.0f, 24.0f);
             ImGui::SliderFloat("Camera FOV", &camera.GetFov(), 0.0f, 100.0f);
             ImGui::SliderFloat("Camera Exposure", &camera.GetExposure(), -10.0f, 10.0f);
             ImGui::SliderInt("Prefilter Sample Count", &prefilterSampleCount, 1, 4096);
-            ImGui::SliderFloat("Specular", &specular, 0.0f, 0.5f);
+            ImGui::SliderFloat("Specular", &specular, 0.0f, 1.5f);
+            ImGui::SliderFloat("SS irradiance", &subsurface.x, 0.0f, 100.f);
+            ImGui::SliderFloat("SS Scale", &subsurface.y, 0.0f, 1.5f);
+            ImGui::SliderFloat("SS SubAmbient", &subsurface.z, 0.0f, 1.5f);
+            ImGui::SliderFloat("SS thickness", &subsurface.w, 0.0f, 1.5f);
             ImGui::Text("Light Direction");
             {
                 static alc::vec2 value(0.5f, 0.5f);
@@ -1383,7 +1725,7 @@ public:
                             pos.y = value[1];
                             pos.z = value[2];
 
-                            // Mark dirty here if needed.
+                            transform.Invalidate();
                         }
                     }
 
@@ -1409,6 +1751,7 @@ public:
                             rot.z = value[2];
                             rot.w = value[3];
 
+                            transform.Invalidate();
                             // Normalize if your quat type supports it.
                         }
                     }
@@ -1433,6 +1776,7 @@ public:
                             scale.y = value[1];
                             scale.z = value[2];
 
+                            transform.Invalidate();
                             // Mark dirty here if needed.
                         }
                     }

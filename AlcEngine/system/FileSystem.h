@@ -4,6 +4,8 @@
 #include "graphics/Material.h"
 #include "animation/Animation.h"
 
+AlcPixelFormat ToAlcPixelFormat(AlcTextureFormat format);
+
 bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device);
 bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device);
 bool LoadAnimation(std::string filename, AlcAnimation** out_anim, AlcUUID* out_uuid);

@@ -45,6 +45,7 @@ AlcMaterial::AlcMaterial(const AlcMaterialDesc& desc, AlcGraphicsDevice* device)
         { AlcPixelFormat::R8G8B8A8_UNORM, false },
         { AlcPixelFormat::R32G32B32A32_Float, false },
         { AlcPixelFormat::R32G32B32A32_Float, false },
+        { AlcPixelFormat::R8G8B8A8_UNORM, false },
     };
 
     {
@@ -174,6 +175,7 @@ void AlcMaterialInstance::BindResources(AlcCommandBuffer* commandList, AlcVertex
         if (param.type == ParamType::Texture)
         {
             AlcTexture2D* texture = static_cast<AlcTexture2D*>(AlcResourceManager::GetResource(value.textureId));
+            assert(texture);
 
             commandList->BindTexture(bindingIndex, texture->GetTextureView());
         }

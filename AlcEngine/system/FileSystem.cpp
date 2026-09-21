@@ -1,5 +1,25 @@
 #include "FileSystem.h"
 
+
+AlcPixelFormat ToAlcPixelFormat(AlcTextureFormat format)
+{
+    switch (format)
+    {
+    case AlcTextureFormat::R8G8B8A8_UNORM:      return AlcPixelFormat::R8G8B8A8_UNORM;
+    case AlcTextureFormat::R8G8B8A8_UNORM_SRGB: return AlcPixelFormat::R8G8B8A8_UNORM_SRGB;
+    case AlcTextureFormat::R32G32B32A32_Float:  return AlcPixelFormat::R32G32B32A32_Float;
+    case AlcTextureFormat::R16G16B16A16_Float:  return AlcPixelFormat::R16G16B16A16_Float;
+    case AlcTextureFormat::BC1_UNORM:           return AlcPixelFormat::BC1_UNORM;
+    case AlcTextureFormat::BC2_UNORM:           return AlcPixelFormat::BC2_UNORM;
+    case AlcTextureFormat::BC3_UNORM:           return AlcPixelFormat::BC3_UNORM;
+    case AlcTextureFormat::BC1_UNORM_SRGB:      return AlcPixelFormat::BC1_UNORM_SRGB;
+    case AlcTextureFormat::BC2_UNORM_SRGB:      return AlcPixelFormat::BC2_UNORM_SRGB;
+    case AlcTextureFormat::BC3_UNORM_SRGB:      return AlcPixelFormat::BC3_UNORM_SRGB;
+    }
+    return AlcPixelFormat::Unknown;
+}
+
+
 bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGraphicsDevice* device)
 {
     FILE* file = fopen(filename.c_str(), "rb");
@@ -48,7 +68,23 @@ bool LoadMesh(std::string filename, AlcMesh** out_mesh, AlcUUID* out_uuid, AlcGr
         memcpy(vertexBuffer->Data(), vertecies.data(), sizeof(AlcVertex) * fileheader.m_VertexCount);
         memcpy(indexBuffer->Data(), indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount);
 
+        // Calculate bounding box
+        alc::vec3 minBound{ FLT_MAX, FLT_MAX, FLT_MAX };
+        alc::vec3 maxBound{ -FLT_MAX, -FLT_MAX, -FLT_MAX };
+        for (AlcVertex& vert : vertecies)
+        {
+            minBound.x = std::min(minBound.x, vert.position.x);
+            minBound.y = std::min(minBound.y, vert.position.y);
+            minBound.z = std::min(minBound.z, vert.position.z);
+            maxBound.x = std::max(maxBound.x, vert.position.x);
+            maxBound.y = std::max(maxBound.y, vert.position.y);
+            maxBound.z = std::max(maxBound.z, vert.position.z);
+        }
+        alc::AABB boundingBox = alc::AABB::FromMinMax(minBound, maxBound);
+
         meshSubsets.emplace_back( vertexBuffer, indexBuffer, fileheader.m_IndexCount );
+
+        meshSubsets.back().SetBoundingBox(boundingBox);
     }
 
     *out_mesh = new AlcMesh(std::move(meshSubsets));
@@ -106,7 +142,23 @@ bool LoadSkinnedMesh(std::string filename, AlcMeshSkinned** out_mesh, AlcUUID* o
         memcpy(vertexBuffer->Data(), vertecies.data(), sizeof(AlcVertexSkinned) * fileheader.m_VertexCount);
         memcpy(indexBuffer->Data(), indecies.data(), sizeof(uint32_t) * fileheader.m_IndexCount);
 
+        // Calculate bounding box
+        alc::vec3 minBound{ FLT_MAX, FLT_MAX, FLT_MAX };
+        alc::vec3 maxBound{ -FLT_MAX, -FLT_MAX, -FLT_MAX };
+        for (AlcVertexSkinned& vert : vertecies)
+        {
+            minBound.x = std::min(minBound.x, vert.position.x);
+            minBound.y = std::min(minBound.y, vert.position.y);
+            minBound.z = std::min(minBound.z, vert.position.z);
+            maxBound.x = std::max(maxBound.x, vert.position.x);
+            maxBound.y = std::max(maxBound.y, vert.position.y);
+            maxBound.z = std::max(maxBound.z, vert.position.z);
+        }
+        alc::AABB boundingBox = alc::AABB::FromMinMax(minBound, maxBound);
+
         meshSubsets.emplace_back(vertexBuffer, indexBuffer, fileheader.m_IndexCount);
+
+        meshSubsets.back().SetBoundingBox(boundingBox);
     }
 
     uint32_t boneCount = 0;
@@ -277,7 +329,7 @@ bool LoadTexture(std::string filename, AlcTexture2D** out_tex, AlcUUID* out_uuid
     fread(data.data(), 1, textureHeader.sizeinbytes, file);
     fclose(file);
 
-    AlcPixelFormat format = (AlcPixelFormat)textureHeader.format;
+    AlcPixelFormat format = ToAlcPixelFormat((AlcTextureFormat)textureHeader.format);
 
     AlcTextureDesc desc;
     desc.type = AlcTextureDesc::TextureType2D;

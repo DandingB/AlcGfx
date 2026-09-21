@@ -22,8 +22,7 @@ struct VertexOutput
 cbuffer TransformationData : register(b0)
 {
     float4x4 modelMatrix;
-    float4x4 viewMatrix;
-    float4x4 perspectiveMatrix;
+    float4x4 viewProjMatrix;
 };
 
 cbuffer BoneData : register(b1)
@@ -57,8 +56,7 @@ VertexOutput VSMain(VertexInput input)
 
     output.position = mul(modelMatrix, output.position);
     output.worldpos = output.position;
-    output.position = mul(viewMatrix, output.position);
-    output.position = mul(perspectiveMatrix, output.position);
+    output.position = mul(viewProjMatrix, output.position);
     
     output.texcoord = input.texcoord;
     output.normal = normalize(mul(modelMatrix, output.normal));

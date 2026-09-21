@@ -13,6 +13,7 @@ struct PS_OUTPUT
     float4 color : SV_Target0;
     float4 normal : SV_Target1;
     float4 world : SV_Target2;
+    float4 subsurface : SV_Target3;
 };
 
 Texture2D<float4> colorTexture : register(t0);
@@ -43,5 +44,6 @@ PS_OUTPUT PSMain(VertexOutput input)
     output.color = colorSample;
     output.normal = float4(bumpedNormalW, mapsSample.x);
     output.world = float4(input.worldpos.xyz, mapsSample.y);
+    output.subsurface = float4(0.0, 0.0, 0.0, 0.0);
     return output;
 }

@@ -39,13 +39,18 @@ public:
 	~AlcMeshSubset();
 
 	inline AlcBuffer* GetVertexBuffer() { return m_VertexBuffer; }
-	inline AlcBuffer* GetIndexBuffer() { return m_IndexBuffer; }
-	inline uint32_t   GetNumIndicies() { return m_NumIndicies; }
+	inline AlcBuffer* GetIndexBuffer()  { return m_IndexBuffer; }
+	inline uint32_t   GetNumIndicies()  { return m_NumIndicies; }
+
+	inline void       SetBoundingBox(alc::AABB& box)  { m_BoundingBox = box; }
+	inline alc::AABB  GetBoundingBox()  { return m_BoundingBox; }
 
 private:
 	AlcBuffer* m_VertexBuffer;
 	AlcBuffer* m_IndexBuffer;
-	uint32_t m_NumIndicies;
+	uint32_t   m_NumIndicies;
+
+	alc::AABB  m_BoundingBox;
 };
 
 

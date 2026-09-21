@@ -6,11 +6,30 @@
 #include <pix3.h>
 #endif
 
+alc::AABB Transform::GetTransformedAABB(const alc::AABB& aabb)
+{
+	const alc::mat4 world = GetWorldMatrix();
+	const alc::vec4 t = world * alc::vec4(aabb.center, 1.0f);
+
+	// Transform the center.
+	const alc::vec3 newCenter = alc::vec3(t.x, t.y, t.z);
+
+	// Rotation + scale part of the transform.
+	const alc::mat3 linear = alc::mat4::to_mat3(world);
+
+	// Absolute values are required because we're computing
+	// the axis-aligned bounds of the transformed box.
+	const alc::vec3 newExtents = alc::abs(linear) * aabb.extents;
+
+	return alc::AABB(newCenter, newExtents);
+}
+
 MeshEntity::MeshEntity(AlcUUID mesh) : m_MeshId(mesh), Entity()
 {
+
 	localBounds = alc::AABB(
-		alc::vec3(-1, -1, -1),
-		alc::vec3(1, 1, 1)
+		alc::vec3(0, 0, 0),
+		alc::vec3(0.1, 0.1, 0.1)
 	);
 
 	type = Type::Mesh;
@@ -62,6 +81,8 @@ void World::ClearAndSort()
 				item.materialId = materialId;
 				item.materialInstanceId = materialInstanceID;
 				item.world = transform.GetWorldMatrix();
+				item.boundingBox = transform.GetTransformedAABB(subset.GetBoundingBox());
+				item.detailLevel = meshEntity->GetDetailLevel();
 				
 				item.mesh = &subset;
 				item.boneData = nullptr;
@@ -95,22 +116,30 @@ void World::ClearAndSort()
 
 }
 
-void World::Render(const alc::mat4& view, const alc::mat4& proj, AlcCommandBuffer* cmdBuffer)
+void World::Render(const alc::Frustum& frustum, const alc::mat4& viewProj, uint32_t detailLevel, AlcCommandBuffer* cmdBuffer)
 {
 #ifdef _WIN32
 	PIXBeginEvent(PIX_COLOR_DEFAULT, L"World::Render");
 #endif
-
 
 	AlcVertexType lastVertexType = {};
 	AlcUUID lastMaterial = {};
 	AlcUUID lastMaterialInstance = {};
 	AlcMeshSubset* lastMeshsubset = nullptr;
 
+	//if (detailLevel < 2)
+	//	return;
+
 	bool first = true;
 
 	for (const RenderItem& item : renderItems)
 	{
+		if (item.detailLevel > detailLevel)
+			continue; 
+
+		if (!frustum.Intersects(item.boundingBox))
+			continue;
+
 		if (first || item.vertexType != lastVertexType)
 		{
 			lastVertexType = item.vertexType;
@@ -136,9 +165,8 @@ void World::Render(const alc::mat4& view, const alc::mat4& proj, AlcCommandBuffe
 		{
 			struct TransformationData {
 				alc::mat4 modelMatrix;
-				alc::mat4 viewMatrix;
-				alc::mat4 perspectiveMatrix;
-			} transformationData = { item.world, view, proj };
+				alc::mat4 viewProjMatrix;
+			} transformationData = { item.world, viewProj };
 
 			cmdBuffer->BindDynamicBuffer(0, sizeof(transformationData), &transformationData);
 
@@ -154,6 +182,7 @@ void World::Render(const alc::mat4& view, const alc::mat4& proj, AlcCommandBuffe
 				lastMeshsubset = item.mesh;
 			}
 			cmdBuffer->DrawIndexed(item.mesh->GetNumIndicies());
+			drawCount++;
 		}
 
 		first = false;

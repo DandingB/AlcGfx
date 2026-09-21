@@ -95,6 +95,8 @@ inline constexpr vec3 lerp(const vec3& a, const vec3& b, float t) {
     a.z + (b.z - a.z) * t };
 }
 
+inline vec3 abs(const vec3& v) { return { std::abs(v.x), std::abs(v.y), std::abs(v.z) }; }
+
 // --------------------- vec4 ---------------------
 struct vec4 {
     float x, y, z, w;
@@ -196,6 +198,14 @@ inline mat3 inverse(const mat3& A) {
     return R;
 }
 
+inline mat3 abs(const mat3& A) {
+    mat3 result;
+    for (int c = 0; c < 3; ++c)
+        for (int r = 0; r < 3; ++r)
+            result(r,c) = std::abs(A(r,c));
+    return result;
+}
+
 // --------------------- mat4 (4x4, column-major) ---------------------
 struct mat4 {
     float m[16]{}; // column-major: m[c*4 + r]
@@ -221,6 +231,14 @@ struct mat4 {
         r(0,1) = r0.y; r(1,1) = r1.y; r(2,1) = r2.y; r(3,1) = r3.y;
         r(0,2) = r0.z; r(1,2) = r1.z; r(2,2) = r2.z; r(3,2) = r3.z;
         r(0,3) = r0.w; r(1,3) = r1.w; r(2,3) = r2.w; r(3,3) = r3.w;
+        return r;
+    }
+
+    static mat3 to_mat3(const mat4& m) {
+        mat3 r;
+        r(0, 0) = m(0, 0); r(0, 1) = m(0, 1); r(0, 2) = m(0, 2);
+        r(1, 0) = m(1, 0); r(1, 1) = m(1, 1); r(1, 2) = m(1, 2);
+        r(2, 0) = m(2, 0); r(2, 1) = m(2, 1); r(2, 2) = m(2, 2);
         return r;
     }
 };
@@ -388,6 +406,30 @@ inline mat4 orthographic(float width, float height, float zNear, float zFar) {
     r(2,2) = fRange;
 	r(2,3) = zNear * fRange;
     r(3,3) = 1.0f;
+    return r;
+}
+
+inline mat4 orthographic(
+    float minX, float maxX,
+    float minY, float maxY,
+    float zNear, float zFar)
+{
+    mat4 r{};
+
+    r(0, 0) = 2.0f / (maxX - minX);
+    r(0, 3) = -(maxX + minX) / (maxX - minX);
+
+    r(1, 1) = 2.0f / (maxY - minY);
+    r(1, 3) = -(maxY + minY) / (maxY - minY);
+
+    // Right-handed, depth 0..1
+    // z = -zNear -> 0
+    // z = -zFar  -> 1
+    r(2, 2) = 1.0f / (zNear - zFar);
+    r(2, 3) = zNear / (zNear - zFar);
+
+    r(3, 3) = 1.0f;
+
     return r;
 }
 
@@ -581,36 +623,43 @@ inline vec3 forward(){ return {0,0,-1}; }
 
 struct AABB 
 {
-    vec3 min;
-    vec3 max;
+    vec3 center;
+    vec3 extents;
 
-    AABB() : min(FLT_MAX, FLT_MAX, FLT_MAX), max(-FLT_MAX, -FLT_MAX, -FLT_MAX) {}
-    AABB(const vec3& min_, const vec3& max_) : min(min_), max(max_) {}
+    AABB() : center(0.0, 0.0, 0.0), extents(FLT_MAX, FLT_MAX, FLT_MAX) {}
+    AABB(const vec3& center_, const vec3& extents_) : center(center_), extents(extents_) {}
 
-    static AABB FromCenterExtents(const vec3& c, const vec3& e) { return AABB(c - e, c + e); }
+    static AABB FromMinMax(const vec3& min, const vec3& max) 
+    { 
+        vec3 center = (max + min) * 0.5f;
+        return AABB(center, max - center); 
+    }
 
-    vec3 Center() const { return (min + max) * 0.5f; }
-    vec3 Extents() const { return (max - min) * 0.5f; }
-
-    bool IsValid() const { return min.x <= max.x && min.y <= max.y && min.z <= max.z; }
+    vec3 Min() const { return center - extents; }
+    vec3 Max() const { return center + extents; }
 
     bool Intersects(const AABB& b) const 
     {
-        return min.x <= b.max.x && max.x >= b.min.x &&
-            min.y <= b.max.y && max.y >= b.min.y &&
-            min.z <= b.max.z && max.z >= b.min.z;
+        vec3 d = abs(center - b.center);
+
+        return d.x <= extents.x + b.extents.x &&
+            d.y <= extents.y + b.extents.y &&
+            d.z <= extents.z + b.extents.z;
     }
 
-    bool Contains(const AABB& b) const {
-        return b.min.x >= min.x && b.max.x <= max.x &&
-            b.min.y >= min.y && b.max.y <= max.y &&
-            b.min.z >= min.z && b.max.z <= max.z;
+    bool Contains(const AABB& b) const 
+    {
+        vec3 d = abs(center - b.center);
+
+        return d.x + b.extents.x <= extents.x &&
+            d.y + b.extents.y <= extents.y &&
+            d.z + b.extents.z <= extents.z;
     }
 
-    void ExpandToInclude(const AABB& b) {
-        min.x = std::min(min.x, b.min.x); min.y = std::min(min.y, b.min.y); min.z = std::min(min.z, b.min.z);
-        max.x = std::max(max.x, b.max.x); max.y = std::max(max.y, b.max.y); max.z = std::max(max.z, b.max.z);
-    }
+    //void ExpandToInclude(const AABB& b) {
+    //    min.x = std::min(min.x, b.min.x); min.y = std::min(min.y, b.min.y); min.z = std::min(min.z, b.min.z);
+    //    max.x = std::max(max.x, b.max.x); max.y = std::max(max.y, b.max.y); max.z = std::max(max.z, b.max.z);
+    //}
 };
 
 
@@ -631,17 +680,49 @@ public:
     enum PlaneIndex { Left = 0, Right, Bottom, Top, Near, Far, Count };
 
     Frustum() {}
+    Frustum(const mat4& vp)
+    {
+        vec4 r0(vp(0, 0), vp(0, 1), vp(0, 2), vp(0, 3));
+        vec4 r1(vp(1, 0), vp(1, 1), vp(1, 2), vp(1, 3));
+        vec4 r2(vp(2, 0), vp(2, 1), vp(2, 2), vp(2, 3));
+        vec4 r3(vp(3, 0), vp(3, 1), vp(3, 2), vp(3, 3));
+
+        SetPlane(Left, MakePlane(r3 + r0));
+        SetPlane(Right, MakePlane(r3 - r0));
+
+        SetPlane(Bottom, MakePlane(r3 + r1));
+        SetPlane(Top, MakePlane(r3 - r1));
+
+        SetPlane(Near, MakePlane(r2));
+        SetPlane(Far, MakePlane(r3 - r2));
+
+    }
 
     void SetPlane(PlaneIndex i, const Plane& p) { planes_[i] = p; }
 
-    bool Intersects(const AABB& box) const {
-        for (int i = 0; i < Count; ++i) {
+    static Plane MakePlane(const vec4& p)
+    {
+        vec3 n(p.x, p.y, p.z);
+        float len = length(n);
+        return {
+            n / len,
+            p.w / len
+        };
+    }
+
+    bool Intersects(const AABB& box) const 
+    {
+        for (int i = 0; i < Count; ++i) 
+        {
             const Plane& p = planes_[i];
-            vec3 positive(
-                p.normal.x >= 0 ? box.max.x : box.min.x,
-                p.normal.y >= 0 ? box.max.y : box.min.y,
-                p.normal.z >= 0 ? box.max.z : box.min.z);
-            if (p.Distance(positive) < 0.0f) return false;
+            float distance = p.Distance(box.center);
+            float radius =
+                box.extents.x * std::abs(p.normal.x) +
+                box.extents.y * std::abs(p.normal.y) +
+                box.extents.z * std::abs(p.normal.z);
+
+            if (distance + radius < 0.0f)
+                return false;
         }
         return true;
     }
@@ -650,4 +731,4 @@ private:
     Plane planes_[Count];
 };
 
-} // namespace mgl
+}

@@ -38,6 +38,17 @@ inline T DivideByMultiple(T value, size_t alignment)
 }
 
 
+AlcPixelFormat ToAlcPixelFormat(DXGI_FORMAT format)
+{
+    switch (format)
+    {
+    case DXGI_FORMAT_UNKNOWN:               return AlcPixelFormat::Unknown;
+    case DXGI_FORMAT_R32G32B32A32_FLOAT:    return AlcPixelFormat::R32G32B32A32_Float;
+    case DXGI_FORMAT_R16G16B16A16_FLOAT:    return AlcPixelFormat::R16G16B16A16_Float;
+    }
+    return AlcPixelFormat::Unknown;
+}
+
 
 IDXGIAdapter1* GetAdapter(IDXGIFactory4* dxgiFactory)
 {
@@ -89,6 +100,29 @@ void ConvertPixelFormat(
 {
     switch (fmt)
     {
+    case AlcPixelFormat::R32G32B32A32_Float:
+        outResourceFormat = DXGI_FORMAT_R32G32B32A32_TYPELESS;
+        outSrvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
+        outRtvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
+        break;
+    case AlcPixelFormat::R16G16B16A16_Float:
+        outResourceFormat = DXGI_FORMAT_R16G16B16A16_TYPELESS;
+        outSrvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        outRtvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        break;
+
+    case AlcPixelFormat::R10G10B10A2_UNORM:
+        outResourceFormat = DXGI_FORMAT_R10G10B10A2_TYPELESS;
+        outSrvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+        outRtvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+        outDsvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+        outUavFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+        break;
+
     case AlcPixelFormat::R8G8B8A8_UNORM:
         outResourceFormat = DXGI_FORMAT_R8G8B8A8_TYPELESS;
         outSrvFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -106,24 +140,9 @@ void ConvertPixelFormat(
         outUavFormat = DXGI_FORMAT_R8G8B8A8_UNORM; // UAVs can't be sRGB.
         break;
 
-    case AlcPixelFormat::R32G32B32A32_Float:
-        outResourceFormat = DXGI_FORMAT_R32G32B32A32_TYPELESS;
-        outSrvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
-        outRtvFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
-        outDsvFormat = DXGI_FORMAT_UNKNOWN;
-        outUavFormat = DXGI_FORMAT_R32G32B32A32_FLOAT;
-        break;
-    case AlcPixelFormat::R16G16B16A16_Float:
-        outResourceFormat = DXGI_FORMAT_R16G16B16A16_TYPELESS;
-        outSrvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
-        outRtvFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
-        outDsvFormat = DXGI_FORMAT_UNKNOWN;
-        outUavFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
-        break;
-
     case AlcPixelFormat::D32_Float:
         outResourceFormat = DXGI_FORMAT_R32_TYPELESS;
-        outSrvFormat = DXGI_FORMAT_R32_FLOAT;   // if ShaderRead is set
+        outSrvFormat = DXGI_FORMAT_R32_FLOAT;
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
         outDsvFormat = DXGI_FORMAT_D32_FLOAT;
         outUavFormat = DXGI_FORMAT_UNKNOWN;
@@ -131,15 +150,32 @@ void ConvertPixelFormat(
 
     case AlcPixelFormat::BC1_UNORM:
         outResourceFormat = DXGI_FORMAT_BC1_UNORM;
-        outSrvFormat = DXGI_FORMAT_BC1_UNORM;   // if ShaderRead is set
+        outSrvFormat = DXGI_FORMAT_BC1_UNORM;
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
         outDsvFormat = DXGI_FORMAT_UNKNOWN;
         outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
 
+    case AlcPixelFormat::BC1_UNORM_SRGB:
+        outResourceFormat = DXGI_FORMAT_BC1_UNORM_SRGB;
+        outSrvFormat = DXGI_FORMAT_BC1_UNORM_SRGB;
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
+        break;
+
+
     case AlcPixelFormat::BC2_UNORM:
         outResourceFormat = DXGI_FORMAT_BC2_UNORM;
-        outSrvFormat = DXGI_FORMAT_BC2_UNORM;   // if ShaderRead is set
+        outSrvFormat = DXGI_FORMAT_BC2_UNORM;
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
+        break;
+
+    case AlcPixelFormat::BC2_UNORM_SRGB:
+        outResourceFormat = DXGI_FORMAT_BC2_UNORM_SRGB;
+        outSrvFormat = DXGI_FORMAT_BC2_UNORM_SRGB;
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
         outDsvFormat = DXGI_FORMAT_UNKNOWN;
         outUavFormat = DXGI_FORMAT_UNKNOWN;
@@ -147,18 +183,20 @@ void ConvertPixelFormat(
 
     case AlcPixelFormat::BC3_UNORM:
         outResourceFormat = DXGI_FORMAT_BC3_UNORM;
-        outSrvFormat = DXGI_FORMAT_BC3_UNORM;   // if ShaderRead is set
+        outSrvFormat = DXGI_FORMAT_BC3_UNORM;
         outRtvFormat = DXGI_FORMAT_UNKNOWN;
         outDsvFormat = DXGI_FORMAT_UNKNOWN;
         outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
-    case AlcPixelFormat::R10G10B10A2_UNORM:
-        outResourceFormat = DXGI_FORMAT_R10G10B10A2_TYPELESS;
-        outSrvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
-        outRtvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
-        outDsvFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
-        outUavFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+
+    case AlcPixelFormat::BC3_UNORM_SRGB:
+        outResourceFormat = DXGI_FORMAT_BC3_UNORM_SRGB;
+        outSrvFormat = DXGI_FORMAT_BC3_UNORM_SRGB;
+        outRtvFormat = DXGI_FORMAT_UNKNOWN;
+        outDsvFormat = DXGI_FORMAT_UNKNOWN;
+        outUavFormat = DXGI_FORMAT_UNKNOWN;
         break;
+
     default:
         outResourceFormat = DXGI_FORMAT_UNKNOWN;
         outSrvFormat = DXGI_FORMAT_UNKNOWN;
@@ -860,8 +898,6 @@ void ToD3d12StaticSampler(const AlcSampler& samplerDesc, D3D12_STATIC_SAMPLER_DE
     d3d12SamplerDesc.RegisterSpace = 0;
     d3d12SamplerDesc.ShaderVisibility = MapVisibility(samplerDesc.stages);
 }
-
-
 
 
 
