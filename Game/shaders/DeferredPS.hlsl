@@ -44,6 +44,7 @@ Texture2D<float> depth : register(t7);
 Texture2D<float4> brdfLUT : register(t8);
 
 StructuredBuffer<SHCoefficients> shCoefficients : register(t9);
+Texture2D<float4> giTexture : register(t10); // Half resolution, rgb: bounced light, a: sky visibility
 
 
 SamplerState textureSampler : register(s0);
@@ -61,6 +62,13 @@ cbuffer data : register(b0)
     float4x4 lightProj[3];
     float4 exposure;
     float4 ss;
+    float4 giParams; // x: enabled, y: bounce intensity, z: specular occlusion, w: unused
+};
+
+struct PSOutput
+{
+    float4 color : SV_Target0;
+    float4 radiance : SV_Target1; // Diffuse surface radiance, read by next frame's GI trace
 };
 
 
@@ -309,8 +317,47 @@ float GetShadow(float3 position, float3 N, float3 L, float4x4 lightView[3], floa
     return 1.0;
 }
 
+// Depth and normal aware upsample of the half resolution GI buffer.
+float4 SampleGI(float2 fragCoord, float3 P, float3 N)
+{
+    uint width, height;
+    giTexture.GetDimensions(width, height);
+    int2 maxTexel = int2(width, height) - 1;
 
-float4 PSMain(VertexOutput input) : SV_TARGET
+    // GI texel p is centered on full resolution pixel 2p
+    float2 giPos = (fragCoord - 0.5) * 0.5;
+    int2 base = int2(floor(giPos));
+    float2 f = giPos - float2(base);
+
+    float planeScale = 1.0 / (0.05 + 0.01 * distance(cameraPosition.xyz, P));
+
+    float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    float weightSum = 0.0;
+
+    [unroll]
+    for (int i = 0; i < 4; ++i)
+    {
+        int2 offset = int2(i & 1, i >> 1);
+        int2 texel = clamp(base + offset, int2(0, 0), maxTexel);
+
+        float3 Pt = world.Load(int3(texel * 2, 0)).xyz;
+        float3 Nt = normal.Load(int3(texel * 2, 0)).xyz;
+
+        float bilinear = (offset.x ? f.x : 1.0 - f.x) * (offset.y ? f.y : 1.0 - f.y);
+        float w = (bilinear + 1e-3) * pow(saturate(dot(N, Nt)), 8.0) * exp(-abs(dot(N, Pt - P)) * planeScale);
+
+        sum += giTexture.Load(int3(texel, 0)) * w;
+        weightSum += w;
+    }
+
+    if (weightSum < 1e-4)
+        return giTexture.Load(int3(clamp(int2(round(giPos)), int2(0, 0), maxTexel), 0));
+
+    return sum / weightSum;
+}
+
+
+PSOutput PSMain(VertexOutput input)
 {
     float3 tex       = albedo.Sample(textureSampler, input.texcoord).xyz;
     float3 norm      = normal.Sample(textureSampler, input.texcoord).xyz;
@@ -357,7 +404,8 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 
     // reflectance equation
     float3 Lo = float3(0, 0, 0);
-    
+    float3 directDiffuse = float3(0, 0, 0);
+
     {
         float3 L = normalize(-lightDir);
         float3 H = normalize(V + L);
@@ -391,6 +439,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
 
         // add to outgoing radiance Lo
         Lo += (kD * tex.xyz / PI + specular) * radiance * NdotL; // note that we already multiplied the BRDF by the Fresnel (kS) so we won't multiply by kS again
+        directDiffuse = kD * tex.xyz / PI * radiance * NdotL;
     }
     
     
@@ -405,7 +454,22 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //float3 irradiance = calcIrradiance(grace, N) * NDotL;
     
     float3 irradiance = cubeTextureIrr.Sample(textureSampler, N).rgb;
-    float3 diffuse = irradiance * tex.xyz;
+    float3 indirectDiffuse = irradiance;
+    float specularOcclusion = 1.0;
+
+    if (giParams.x > 0.5)
+    {
+        // Screen space rays that hit geometry return its bounced light, rays that escape see the sky.
+        float4 gi = SampleGI(input.position.xy, worldpos, N);
+        indirectDiffuse = gi.rgb * giParams.y + gi.a * irradiance;
+
+        // Specular occlusion from the sky visibility (Lagarde & de Rousiers 2014)
+        float NdotV = max(dot(N, V), 0.0);
+        float so = saturate(pow(NdotV + gi.a, exp2(-16.0 * roughness - 1.0)) - 1.0 + gi.a);
+        specularOcclusion = lerp(1.0, so, giParams.z);
+    }
+
+    float3 diffuse = indirectDiffuse * tex.xyz;
     
     // sample both the pre-filter map and the BRDF lut and combine them together as per the Split-Sum approximation to get the IBL specular part.
     const float MAX_REFLECTION_LOD = 6.0;
@@ -416,7 +480,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //        view, proj, world, normal, depth, albedo, textureSampler).rgb;
 
     float2 envBRDF = brdfLUT.Sample(textureSampler, float2(max(dot(N, V), 0.0), 1.0 - roughness)).rg;
-    float3 specular = prefilteredColor * (F * envBRDF.x + envBRDF.y);
+    float3 specular = prefilteredColor * (F * envBRDF.x + envBRDF.y) * specularOcclusion;
     float3 ambient = (kD * diffuse + specular);
     float3 color = ambient + Lo;
     
@@ -430,7 +494,7 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     float distortion = 0.6f;
     float power = 0.9f;
     float scale = ss.y;
-    float attenuation = length(radiance + irradiance * ss.x);
+    float attenuation = length(radiance + indirectDiffuse * ss.x);
     float subAmbient = ss.z;
 
     float thickness = ss.w;
@@ -444,19 +508,21 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     finalSubsurface = pow(finalSubsurface, 2.2);
 
     color = color + finalSubsurface * subsurfaceBuffer.w;
-    
-    
-    
-    
-    
-    
-    
+
+    // View independent light leaving the surface, bounced by next frame's GI
+    float3 surfaceRadiance = directDiffuse + kD * diffuse + finalSubsurface * subsurfaceBuffer.w;
+
+
+
+
+
     float dist = distance(cameraPosition.xyz, worldpos);
-    
+
     if (worldpos.x == 0.0 && worldpos.y == 0.0 && worldpos.z == 0.0)
     {
         dist = 1000000000.0;
         color = DrawSunDisc(diffuse, raydir, L, dist);
+        surfaceRadiance = float3(0, 0, 0);
     }
     
     color = calculate_scattering(
@@ -496,5 +562,9 @@ float4 PSMain(VertexOutput input) : SV_TARGET
     //color *= exp2(exposure.x);
     //color = ACESFilm(color);
     //color = pow(color, 1.0 / 2.2);
-    return float4(color, 1.0f);
+
+    PSOutput output;
+    output.color = float4(color, 1.0f);
+    output.radiance = float4(surfaceRadiance, 1.0f);
+    return output;
 }

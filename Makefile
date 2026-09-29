@@ -27,6 +27,9 @@ compileshaders:
 	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/IrradianceConvolutionCS.shaderbin ./Game/shaders/IrradianceConvolutionCS.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/PrefilterRoughnessCS.shaderbin ./Game/shaders/PrefilterRoughnessCS.hlsl
 	./tools/dxc/dxc -T cs_6_0 -E generateImage -Fo ./_BUILD/shaders/shadercompute.shaderbin ./Game/shaders/shadercompute.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/GI_TraceCS.shaderbin ./Game/shaders/GI_TraceCS.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/GI_TemporalCS.shaderbin ./Game/shaders/GI_TemporalCS.hlsl
+	./tools/dxc/dxc -T cs_6_0 -E CSMain -Fo ./_BUILD/shaders/GI_DenoiseCS.shaderbin ./Game/shaders/GI_DenoiseCS.hlsl
 else
 
 
@@ -81,6 +84,9 @@ compileshaders:
 	$(MAKE)  compileshader SHADER=./Game/shaders/IrradianceConvolutionCS.hlsl OUT=IrradianceConvolutionCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/PrefilterRoughnessCS.hlsl OUT=PrefilterRoughnessCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 	$(MAKE)  compileshader SHADER=./Game/shaders/shadercompute.hlsl OUT=shadercompute.shaderbin ENTRY=generateImage PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/GI_TraceCS.hlsl OUT=GI_TraceCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/GI_TemporalCS.hlsl OUT=GI_TemporalCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
+	$(MAKE)  compileshader SHADER=./Game/shaders/GI_DenoiseCS.hlsl OUT=GI_DenoiseCS.shaderbin ENTRY=CSMain PROFILE=cs_6_0
 
 
 

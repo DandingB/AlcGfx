@@ -280,6 +280,11 @@ struct FrameResources
     std::unique_ptr<AlcTexture> cubeMap;
     std::unique_ptr<AlcTexture> cubeMapIrradiance;
     std::unique_ptr<AlcTexture> final;
+    std::unique_ptr<AlcTexture> sceneRadiance;      // Diffuse surface radiance, the light source for next frame's GI
+    std::unique_ptr<AlcTexture> giTrace;            // Half resolution GI buffers
+    std::unique_ptr<AlcTexture> giHistory[2];
+    std::unique_ptr<AlcTexture> giMeta[2];
+    std::unique_ptr<AlcTexture> giDenoise[2];
 
 	//Texture Views
     std::unique_ptr<AlcTextureView> depthBufferView;
@@ -295,8 +300,38 @@ struct FrameResources
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView;
     std::unique_ptr<AlcTextureView> cubeMapIrradianceView2;
     std::unique_ptr<AlcTextureView> finalView;
+    std::unique_ptr<AlcTextureView> sceneRadianceView;
+    std::unique_ptr<AlcTextureView> giTraceView;
+    std::unique_ptr<AlcTextureView> giHistoryView[2];
+    std::unique_ptr<AlcTextureView> giMetaView[2];
+    std::unique_ptr<AlcTextureView> giDenoiseView[2];
 
-	AlcTextureView* gBufferViews[5];
+    AlcTextureView* giResultView;
+
+	AlcTextureView* gBufferViews[6];
+};
+
+// Must match the GIConstants cbuffer in GI_Common.hlsli
+struct GIConstants
+{
+    alc::mat4 viewProj;
+    alc::mat4 prevViewProj;
+    alc::vec4 cameraPosition;   // w: frame index
+    alc::vec4 resolution;       // xy: full resolution, zw: GI resolution
+    alc::vec4 traceParams;      // x: rays per pixel, y: max ray distance, z: thickness, w: scene radiance valid
+    alc::vec4 filterParams;     // x: history valid, y: max history length, z: a-trous step size, w: unused
+};
+
+struct GISettings
+{
+    bool  enabled = true;
+    int   raysPerPixel = 1;
+    float maxRayDistance = 8.0f;
+    float thickness = 0.35f;
+    float intensity = 1.0f;
+    int   maxHistory = 32;
+    int   denoiseIterations = 3;
+    float specularOcclusion = 1.0f;
 };
 
 
@@ -311,6 +346,9 @@ class GameApp : public Application
     std::unique_ptr<AlcPipelineState> pi_IrradanceConv;
     std::unique_ptr<AlcPipelineState> pi_PrefilterRoughness;
     std::unique_ptr<AlcPipelineState> pi_Final;
+    std::unique_ptr<AlcPipelineState> pi_GITrace;
+    std::unique_ptr<AlcPipelineState> pi_GITemporal;
+    std::unique_ptr<AlcPipelineState> pi_GIDenoise;
     std::unique_ptr<AlcBuffer> fullscreenQuad;
 
     std::unique_ptr<AlcPipelineState> computePipelineState;
@@ -357,6 +395,14 @@ class GameApp : public Application
     bool m_EnableSSR = false;
     bool m_LivePrefiltering = false;
     bool m_ShowImGui = true;
+
+    GISettings   m_GI;
+    alc::mat4    m_PrevViewProj;
+    uint32_t     m_FrameCount = 0;
+    uint32_t     m_GIHistoryIndex = 0;
+    bool         m_GIResourcesFresh = true;     // Newly created, still in the Common state
+    bool         m_GIHistoryValid = false;
+    bool         m_SceneRadianceValid = false;
 
 
 public:
@@ -414,7 +460,7 @@ public:
         camera.SetupInput();
 
         inputComponent.BindAction("BufferCycle", KeyState::KEY_PRESSED, [this]() {
-            m_BufferSelection = ++m_BufferSelection % 5;
+            m_BufferSelection = ++m_BufferSelection % 6;
         });
 
         inputComponent.BindAction("ImGuiToggle", KeyState::KEY_PRESSED, [this]() {
@@ -690,15 +736,22 @@ public:
         AlcCommandBuffer* cmdBuffer3 = device->BeginCommandList();
 		RenderPass_GBuffer(cmdBuffer3, View, Proj);
 
+        AlcCommandBuffer* cmdBufferGI = device->BeginCommandList();
+        RenderPass_GI(cmdBufferGI, Proj * View);
+
         AlcCommandBuffer* cmdBuffer4 = device->BeginCommandList();
 		RenderPass_PBR(cmdBuffer4, View, Proj, csm);
 
-        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1, cmdBuffer12, cmdBuffer2,cmdBuffer3,cmdBuffer4};
-        device->SubmitFrame(cmdToSubmit, 5);
+        AlcCommandBuffer* cmdToSubmit[] = {cmdBuffer1, cmdBuffer12, cmdBuffer2, cmdBuffer3, cmdBufferGI, cmdBuffer4};
+        device->SubmitFrame(cmdToSubmit, 6);
 
 #ifdef _WIN32
         PIXEndEvent();
 #endif
+
+        m_PrevViewProj = Proj * View;
+        m_SceneRadianceValid = true;
+        m_FrameCount++;
 
         m_Time += delta;
 
@@ -888,13 +941,128 @@ public:
         cmdBuffer->TransitionResource(frameResources.gBuffer_Subsurface.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
     }
 
+    // Screen space diffuse global illumination, at half resolution:
+    //   1. Trace:    one or more cosine distributed rays per pixel, marched against the G-buffer.
+    //                Hits pick up last frame's surface radiance (multiple bounces over time),
+    //                misses record sky visibility which scales the irradiance cube map.
+    //   2. Temporal: reproject and accumulate with last frame's result.
+    //   3. Denoise:  edge-aware a-trous filter iterations.
+    void RenderPass_GI(AlcCommandBuffer* cmdBuffer, const alc::mat4& viewProj)
+    {
+        FrameResources& fr = frameResources;
+
+        if (m_GIResourcesFresh)
+        {
+            AlcTexture* textures[] = {
+                fr.sceneRadiance.get(), fr.giTrace.get(),
+                fr.giHistory[0].get(), fr.giHistory[1].get(),
+                fr.giMeta[0].get(), fr.giMeta[1].get(),
+                fr.giDenoise[0].get(), fr.giDenoise[1].get(),
+            };
+
+            for (AlcTexture* texture : textures)
+                cmdBuffer->TransitionResource(texture, AlcResourceState::Common, AlcResourceState::ShaderRead);
+
+            m_GIResourcesFresh = false;
+        }
+
+        if (!m_GI.enabled)
+        {
+            m_GIHistoryValid = false;
+            return;
+        }
+
+        const uint32_t cur = m_GIHistoryIndex;
+        const uint32_t prev = cur ^ 1;
+
+        const AlcTextureDesc& fullDesc = fr.sceneRadiance->GetDesc();
+        const AlcTextureDesc& giDesc = fr.giTrace->GetDesc();
+        const uint32_t groupsX = (giDesc.width + 7) / 8;
+        const uint32_t groupsY = (giDesc.height + 7) / 8;
+
+        GIConstants constants;
+        constants.viewProj = viewProj;
+        constants.prevViewProj = m_PrevViewProj;
+        constants.cameraPosition = alc::vec4(camera.GetPosition().x, camera.GetPosition().y, camera.GetPosition().z, (float)(m_FrameCount % 65536));
+        constants.resolution = alc::vec4((float)fullDesc.width, (float)fullDesc.height, (float)giDesc.width, (float)giDesc.height);
+        constants.traceParams = alc::vec4((float)m_GI.raysPerPixel, m_GI.maxRayDistance, m_GI.thickness, m_SceneRadianceValid ? 1.0f : 0.0f);
+        constants.filterParams = alc::vec4(m_GIHistoryValid ? 1.0f : 0.0f, (float)m_GI.maxHistory, 1.0f, 0.0f);
+
+        // 1. Trace
+        {
+            cmdBuffer->TransitionResource(fr.giTrace.get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+
+            cmdBuffer->SetComputePipeline(pi_GITrace.get());
+            cmdBuffer->BindDynamicBuffer(0, sizeof(constants), &constants);
+            cmdBuffer->BindTexture(1, fr.gBuffer_NormalView.get());
+            cmdBuffer->BindTexture(2, fr.gBuffer_WorldPosView.get());
+            cmdBuffer->BindTexture(3, fr.sceneRadianceView.get());
+            cmdBuffer->BindTexture(4, fr.giTraceView.get());
+            cmdBuffer->Dispatch(groupsX, groupsY, 1);
+
+            cmdBuffer->TransitionResource(fr.giTrace.get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
+        }
+
+        // 2. Temporal accumulation
+        {
+            cmdBuffer->TransitionResource(fr.giHistory[cur].get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+            cmdBuffer->TransitionResource(fr.giMeta[cur].get(), AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+
+            cmdBuffer->SetComputePipeline(pi_GITemporal.get());
+            cmdBuffer->BindDynamicBuffer(0, sizeof(constants), &constants);
+            cmdBuffer->BindTexture(1, fr.giTraceView.get());
+            cmdBuffer->BindTexture(2, fr.giHistoryView[prev].get());
+            cmdBuffer->BindTexture(3, fr.giMetaView[prev].get());
+            cmdBuffer->BindTexture(4, fr.gBuffer_NormalView.get());
+            cmdBuffer->BindTexture(5, fr.gBuffer_WorldPosView.get());
+            cmdBuffer->BindTexture(6, fr.giHistoryView[cur].get());
+            cmdBuffer->BindTexture(7, fr.giMetaView[cur].get());
+            cmdBuffer->Dispatch(groupsX, groupsY, 1);
+
+            cmdBuffer->TransitionResource(fr.giHistory[cur].get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
+            cmdBuffer->TransitionResource(fr.giMeta[cur].get(), AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
+        }
+
+        // 3. Denoise, ping-ponging between the two denoise targets with a growing step size
+        AlcTextureView* result = fr.giHistoryView[cur].get();
+
+        for (int i = 0; i < m_GI.denoiseIterations; i++)
+        {
+            AlcTexture* target = fr.giDenoise[i % 2].get();
+            AlcTextureView* targetView = fr.giDenoiseView[i % 2].get();
+
+            constants.filterParams.z = (float)(1 << i);
+
+            cmdBuffer->TransitionResource(target, AlcResourceState::ShaderRead, AlcResourceState::ShaderWrite);
+
+            cmdBuffer->SetComputePipeline(pi_GIDenoise.get());
+            cmdBuffer->BindDynamicBuffer(0, sizeof(constants), &constants);
+            cmdBuffer->BindTexture(1, result);
+            cmdBuffer->BindTexture(2, fr.gBuffer_NormalView.get());
+            cmdBuffer->BindTexture(3, fr.gBuffer_WorldPosView.get());
+            cmdBuffer->BindTexture(4, targetView);
+            cmdBuffer->Dispatch(groupsX, groupsY, 1);
+
+            cmdBuffer->TransitionResource(target, AlcResourceState::ShaderWrite, AlcResourceState::ShaderRead);
+
+            result = targetView;
+        }
+
+        fr.giResultView = result;
+        fr.gBufferViews[5] = result;
+
+        m_GIHistoryIndex = prev;
+        m_GIHistoryValid = true;
+    }
+
     void RenderPass_PBR(AlcCommandBuffer* cmdBuffer, alc::mat4& view, alc::mat4& proj, CascadedShadowData& csm)
     {
         cmdBuffer->TransitionResource(frameResources.final.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
+        cmdBuffer->TransitionResource(frameResources.sceneRadiance.get(), AlcResourceState::ShaderRead, AlcResourceState::RenderTarget);
 
-        AlcCommandBuffer::RenderPassOptions options = 
+        AlcCommandBuffer::RenderPassOptions options =
         {
-            { frameResources.finalView.get()},
+            { frameResources.finalView.get(), frameResources.sceneRadianceView.get() },
             nullptr,
             true
         };
@@ -928,7 +1096,8 @@ public:
             alc::mat4 lightProj[CSM_CASCADE_COUNT];
             alc::vec4 exposure;
             alc::vec4 subs;
-        } data = { 
+            alc::vec4 giParams;
+        } data = {
             camera.GetPosition(),
             0,
             m_LightDirection,
@@ -941,16 +1110,19 @@ public:
             { csm.lightProj[0], csm.lightProj[1], csm.lightProj[2] },
 			alc::vec4(camera.GetExposure(),specular,0,0),
             subsurface,
+            alc::vec4(m_GI.enabled ? 1.0f : 0.0f, m_GI.intensity, m_GI.specularOcclusion, 0),
         };
 
         cmdBuffer->BindDynamicBuffer(9, sizeof(data), &data);
         cmdBuffer->BindBuffer(10, computeWriteBuffer.get());
+        cmdBuffer->BindTexture(11, frameResources.giResultView);
 
         //cmdBuffer->BindVertexBuffer(fullscreenQuad.get());
         cmdBuffer->Draw(3);
 
 
         cmdBuffer->TransitionResource(frameResources.final.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
+        cmdBuffer->TransitionResource(frameResources.sceneRadiance.get(), AlcResourceState::RenderTarget, AlcResourceState::ShaderRead);
         cmdBuffer->TransitionResource(device->GetCurrentBackbuffer(), AlcResourceState::Present, AlcResourceState::RenderTarget);
 
         AlcCommandBuffer::RenderPassOptions options2 =
@@ -1113,11 +1285,64 @@ public:
 
 
 
+        // Global illumination targets
+        {
+            FrameResources& fr = frameResources;
+
+            const AlcTextureUsage rt = AlcTextureUsage::RenderTarget | AlcTextureUsage::ShaderRead;
+            const AlcTextureUsage rw = AlcTextureUsage::ShaderWrite | AlcTextureUsage::ShaderRead;
+            const uint32_t giWidth = (width + 1) / 2;
+            const uint32_t giHeight = (height + 1) / 2;
+
+            CreateTexture2D(width, height, AlcPixelFormat::R16G16B16A16_Float, rt, fr.sceneRadiance, fr.sceneRadianceView);
+            CreateTexture2D(giWidth, giHeight, AlcPixelFormat::R16G16B16A16_Float, rw, fr.giTrace, fr.giTraceView);
+
+            for (int i = 0; i < 2; i++)
+            {
+                CreateTexture2D(giWidth, giHeight, AlcPixelFormat::R16G16B16A16_Float, rw, fr.giHistory[i], fr.giHistoryView[i]);
+                CreateTexture2D(giWidth, giHeight, AlcPixelFormat::R16G16B16A16_Float, rw, fr.giMeta[i], fr.giMetaView[i]);
+                CreateTexture2D(giWidth, giHeight, AlcPixelFormat::R16G16B16A16_Float, rw, fr.giDenoise[i], fr.giDenoiseView[i]);
+            }
+
+            fr.giResultView = fr.giTraceView.get();
+
+            m_GIResourcesFresh = true;
+            m_GIHistoryValid = false;
+            m_SceneRadianceValid = false;
+        }
+
         frameResources.gBufferViews[0] = frameResources.finalView.get();
 		frameResources.gBufferViews[1] = frameResources.gBuffer_AlbedoView.get();
 		frameResources.gBufferViews[2] = frameResources.gBuffer_NormalView.get();
 		frameResources.gBufferViews[3] = frameResources.gBuffer_WorldPosView.get();
 		frameResources.gBufferViews[4] = frameResources.gBuffer_SubsurfaceView.get();
+		frameResources.gBufferViews[5] = frameResources.giResultView;
+    }
+
+    void CreateTexture2D(uint32_t width, uint32_t height, AlcPixelFormat format, AlcTextureUsage usage,
+        std::unique_ptr<AlcTexture>& outTexture, std::unique_ptr<AlcTextureView>& outView)
+    {
+        AlcTextureDesc desc;
+        desc.type = AlcTextureDesc::TextureType2D;
+        desc.pixelFormat = format;
+        desc.width = width;
+        desc.height = height;
+        desc.depth = 1;
+        desc.arraySize = 1;
+        desc.sampleCount = 1;
+        desc.mipmapLevelCount = 1;
+        desc.usage = usage;
+        desc.access = AlcCpuAccess::Private;
+        outTexture = std::unique_ptr<AlcTexture>(device->CreateTexture(desc));
+
+        AlcTextureViewDesc viewDesc;
+        viewDesc.viewType = AlcTextureViewDesc::TextureViewType2D;
+        viewDesc.pixelFormat = format;
+        viewDesc.baseMipLevel = 0;
+        viewDesc.mipCount = 1;
+        viewDesc.baseArrayLayer = 0;
+        viewDesc.arraySize = 1;
+        outView = std::unique_ptr<AlcTextureView>(device->CreateTextureView(viewDesc, outTexture.get()));
     }
 
     void InitPipelineStates()
@@ -1146,10 +1371,12 @@ public:
                 { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 8 },
                 { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Pixel, 0 },
                 { AlcBindingType::Buffer, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 9 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Pixel, 10 },
             };
             pipelineDesc.renderTargets =
             {
-                { AlcPixelFormat::R32G32B32A32_Float, false }
+                { AlcPixelFormat::R32G32B32A32_Float, false },
+                { AlcPixelFormat::R16G16B16A16_Float, false },
             };
             pipelineDesc.windingOrder = AlcFrontFace::CounterClockwise;
             pipelineDesc.cullMode = AlcCullMode::Back;
@@ -1263,6 +1490,53 @@ public:
 
             AlcShader cs1("_BUILD/shaders/shadercompute.shaderbin");
             computePipelineState = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
+        }
+
+        // Global illumination pipeline states
+        // Texture registers are unique across t# and u#, they share one index space on Metal.
+        {
+            AlcShader cs1("_BUILD/shaders/GI_TraceCS.shaderbin");
+            AlcBindingLayout computeBindingLayout =
+            {
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },   // G-buffer normal
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 1 },   // G-buffer world position
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 2 },   // Previous frame scene radiance
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 3 },  // Trace output
+            };
+
+            pi_GITrace = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
+        }
+
+        {
+            AlcShader cs1("_BUILD/shaders/GI_TemporalCS.shaderbin");
+            AlcBindingLayout computeBindingLayout =
+            {
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },   // Trace
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 1 },   // Previous history
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 2 },   // Previous history metadata
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 3 },   // G-buffer normal
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 4 },   // G-buffer world position
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 5 },  // History output
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 6 },  // Metadata output
+            };
+
+            pi_GITemporal = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
+        }
+
+        {
+            AlcShader cs1("_BUILD/shaders/GI_DenoiseCS.shaderbin");
+            AlcBindingLayout computeBindingLayout =
+            {
+                { AlcBindingType::Buffer, AlcBindingUsage::Uniform, AlcShaderStage::Compute, 0 },
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 0 },   // Input
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 1 },   // G-buffer normal
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderRead, AlcShaderStage::Compute, 2 },   // G-buffer world position
+                { AlcBindingType::Texture, AlcBindingUsage::ShaderWrite, AlcShaderStage::Compute, 3 },  // Output
+            };
+
+            pi_GIDenoise = std::unique_ptr<AlcPipelineState>(device->CreateComputePipelineState(computeBindingLayout, &cs1));
         }
     }
 
@@ -1575,6 +1849,18 @@ public:
                     p_min.y + value.y * size.y
                 );
                 draw->AddCircleFilled(cursor, 5.0f, IM_COL32(255, 255, 255, 255));
+            }
+            if (ImGui::CollapsingHeader("Global Illumination", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                ImGui::Checkbox("Enable GI", &m_GI.enabled);
+                ImGui::SliderFloat("Bounce Intensity", &m_GI.intensity, 0.0f, 4.0f);
+                ImGui::SliderFloat("Specular Occlusion", &m_GI.specularOcclusion, 0.0f, 1.0f);
+                ImGui::SliderInt("Rays Per Pixel", &m_GI.raysPerPixel, 1, 8);
+                ImGui::SliderFloat("Max Ray Distance", &m_GI.maxRayDistance, 0.5f, 30.0f);
+                ImGui::SliderFloat("Thickness", &m_GI.thickness, 0.01f, 2.0f);
+                ImGui::SliderInt("Max History", &m_GI.maxHistory, 1, 128);
+                ImGui::SliderInt("Denoise Iterations", &m_GI.denoiseIterations, 0, 5);
+                ImGui::TextDisabled("Press E to cycle buffers, the 6th view shows GI");
             }
             ImGui::CollapsingHeader("Color Parameters");
             ImGui::ColorPicker4("Albedo", (float*)&colorParams.color);
